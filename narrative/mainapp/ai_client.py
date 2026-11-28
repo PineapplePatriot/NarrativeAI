@@ -677,6 +677,7 @@ def stream(user, task, messages, timeout=None, **params):
         resp.encoding = "utf-8"
         calls, details = {}, []
         wrote, stop = False, ""  # any text at all; why it stopped (a provider's block often comes as just this)
+        usage = None  # the token counts, from the last chunk (what a length stop is logged with)
         try:
             # chunk_size=1: hand over every line as soon as it arrives. The default waits for 512 bytes,
             # and chunk_size=None waits for the whole reply on servers that don't use chunked encoding.
@@ -700,6 +701,7 @@ def stream(user, task, messages, timeout=None, **params):
                     raise AIError(f"{label}: {profile.name} stopped with an error: {msg}")
                 if isinstance(event.get("usage"), dict):
                     record_cost(user, task, model, event["usage"].get("cost"))
+                    usage = event["usage"]
                 choices = event.get("choices") or []
                 if choices:
                     stop = str(choices[0].get("native_finish_reason") or choices[0].get("finish_reason") or stop)
@@ -729,6 +731,12 @@ def stream(user, task, messages, timeout=None, **params):
             _diagnostic(profile, payload, task, operation, "cut_by_filter", resp, {"choices": [{"finish_reason": stop}]})
             logging.getLogger(__name__).warning("%s: %s cut the reply off partway (stop reason %s)", label, model, stop)
             _cut.reason = stop  # the page says so (take_cut), rather than showing it as a finished short reply
+        if wrote and str(stop).lower() in LENGTH_STOPS:  # the reply length limit ended it mid-way (thinking counts too)
+            details = (usage or {}).get("completion_tokens_details") or {}
+            logging.getLogger(__name__).warning(
+                "%s: %s hit the reply length limit (max_tokens %s; written %s tokens, of them thinking %s)", label, model,
+                payload.get("max_tokens"), (usage or {}).get("completion_tokens"), details.get("reasoning_tokens"))
+            _cut.length = True
         if not wrote and not calls and _blocking_stop(stop):  # blocked without an error: say so, not "empty"
             _diagnostic(profile, payload, task, operation, "blocked_stream", resp,
                         {"choices": [{"finish_reason": stop}]})
@@ -767,6 +775,16 @@ def _blocking_stop(stop):
 
 
 _cut = threading.local()  # a stream the provider's filter stopped partway, on this thread (one reply at a time)
+
+
+LENGTH_STOPS = ("length", "max_tokens")
+
+
+def take_length():
+    """True if the last stream on this thread stopped at the reply length limit after writing (then forgotten)."""
+    hit = getattr(_cut, "length", False)
+    _cut.length = False
+    return hit
 
 
 def take_cut():

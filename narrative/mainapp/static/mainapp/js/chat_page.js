@@ -826,6 +826,7 @@ function handleReply(data) {
                 avatarToUse = data.photo_second;
             }
             placeReply(data, avatarToUse);
+            if (data.cut_by_length && !data.cut_by_filter) showChatError(`This reply hit the reply length limit, so it stopped mid-way. Raise “reply length” (max tokens) in your preset's Samplers, or press ⏯ Continue. Thinking models count their hidden thinking against it too.`, true);
             if (data.cut_by_filter) showChatError(`The model's own safety filter stopped this reply partway (${data.cut_by_filter}), so it ends early. No setting in the app switches that filter off.`, true);
             setDirected(lastAssistant(), data.directed);
             setSwipes(data.swipes);
@@ -1482,6 +1483,7 @@ function continueGeneration(direction) {
                 messageTextDiv.setAttribute('data-raw', encodeURIComponent(data.reply));
                 hiddenTextarea.value = data.reply;
                 setPolish(lastMsgElement, null);
+                if (data.cut_by_length && !data.cut_by_filter) showChatError(`This reply hit the reply length limit, so it stopped mid-way. Raise “reply length” (max tokens) in your preset's Samplers, or press ⏯ Continue. Thinking models count their hidden thinking against it too.`, true);
                 if (data.cut_by_filter) showChatError(`The model's own safety filter stopped this continuation partway (${data.cut_by_filter}), so it ends early. No setting in the app switches that filter off.`, true);
                 if (data.translated) setOriginal(lastMsgElement, data.original);  // only the new part was translated
                 else afterReplyText(lastMsgElement, data.polish_due);

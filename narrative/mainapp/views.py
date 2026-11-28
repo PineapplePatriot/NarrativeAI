@@ -487,6 +487,19 @@ def _write_mine(request, data, character, chat_obj, chat_state, messages, text_r
                                    generation="impersonate",
                                    tail=[{"role": "user", "content": ask + (
                                        "\n\n" + english["content"] if english else "")}])
+        # what a new reply also gets and fits their message too: the detail the story keeps returning to, real
+        # specifics, MiMo's leash (not the character's voice examples: those would make it sound like the character)
+        plain = [m for m in messages if isinstance(m, (list, tuple)) and len(m) > 2 and not chats.is_note(m)]
+        stale = fresh_details.repeated(
+            [m[2] for m in plain if m[0] == "assistant"], theirs=[m[2] for m in plain if m[0] == "user"][-fresh_details.WINDOW:],
+            names=[character.name, character.second_name or "", names.get("user", ""), names.get("char", "")])
+        built = {**built, "messages": fresh_details.add_before_note(built["messages"], fresh_details.note(stale))}
+        built = {**built, "messages": fresh_details.add_before_note(
+            built["messages"], texture.for_reply(request.user, [m[2] for m in plain[-4:]]))}
+        _, write_model = ai_client.resolve(request.user, "chat")
+        if thinking.needs_leash(write_model, samplers.thinking_now(request.user)):
+            leashed, leash_params = thinking.leash(built["messages"], built["params"])
+            built = {**built, "messages": leashed, "params": leash_params}
         message, _ = ai_client.complete_message(request.user, "chat", built["messages"], **built["params"])
         thought, written = thinking.split(message.get("content") or "")
         if not written.strip() and (thought or message.get("reasoning")):  # all thinking: once more without it
@@ -1823,13 +1836,14 @@ def chat(request, slug):
                 built = {**built, "messages": moved}
                 # streamed when replies are (the page asks, the preset allows), collected here: a filter that stops it
                 # partway keeps what came before, and says so
-                ai_client.take_cut()
+                ai_client.take_cut(), ai_client.take_length()
                 if bool(data.get("stream")) and preset["options"].get("streaming", True):
                     new_chunk = "".join(p for p in ai_client.stream(request.user, "chat", built["messages"], **built["params"])
                                         if isinstance(p, str) and not isinstance(p, ai_client.Reasoning))
                 else:
                     new_chunk = ai_client.complete(request.user, "chat", built["messages"], **built["params"])
                 cut = ai_client.take_cut()
+                cut_length = ai_client.take_length()
                 new_chunk = thinking.split(new_chunk)[1] if "<think" in new_chunk else new_chunk
             except ai_client.AIError as e:
                 return JsonResponse({"success": False, "error": str(e)})
@@ -1869,7 +1883,7 @@ def chat(request, slug):
             save_messages(messages)
             return JsonResponse({"success": True, "reply": shown, "translated": shown != full_text,
                                  "original": full_text if shown != full_text else "",
-                                 "cut_by_filter": cut,
+                                 "cut_by_filter": cut, "cut_by_length": cut_length,
                                  "polish_due": False})  # the new part is cleaned already; the rest stays
         elif action == "chat_persona":  # who the user is in this chat only; empty name = their usual persona
             name = str(data.get("name") or "").strip()[:100]
@@ -2315,6 +2329,8 @@ def chat(request, slug):
                         cut = ai_client.take_cut()  # ✂️ the model's own filter stopped it partway: the page says so
                         if cut and not payload.get("refused"):
                             payload["cut_by_filter"] = cut
+                        if ai_client.take_length() and not payload.get("refused"):  # 📏 the reply length limit, mid-way
+                            payload["cut_by_length"] = True
                         finished = True
                         yield json.dumps({"type": "done", **payload}, ensure_ascii=False) + "\n"
                     except GeneratorExit:

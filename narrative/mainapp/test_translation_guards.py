@@ -55,3 +55,23 @@ class FilterCutTests(SimpleTestCase):
         ai_client._cut.reason = "PROHIBITED_CONTENT"
         self.assertEqual(ai_client.take_cut(), "PROHIBITED_CONTENT")
         self.assertEqual(ai_client.take_cut(), "")  # once
+
+
+class CutTranslationTests(SimpleTestCase):
+    def test_a_translation_missing_its_end_stays_english(self):
+        english = "\n\n".join(["She opens the door and steps into the hall, shaking the rain from her coat.",
+                                "He follows her in, quietly, and leans against the frame to watch her.",
+                                "\"Stay,\" she says, and smiles at him over her shoulder."] * 2)
+        full = "\n\n".join(["Вона відчиняє двері й заходить до передпокою, струшуючи дощ із пальта.",
+                             "Він заходить слідом, тихо, і спирається на одвірок, щоб дивитися на неї.",
+                             "«Лишися», — каже вона й усміхається йому через плече."] * 2)
+        with mock.patch.object(translation.ai_client, "complete", return_value=reply(full)):
+            self.assertEqual(translation.translate(None, english, "uk"), full)  # all of it: fine
+        dropped = full.rsplit("\n\n", 1)[0] + " Він мовчить, і вона мовчить, і так минає довга хвилина в передпокої."
+        with mock.patch.object(translation.ai_client, "complete", return_value=reply(dropped)):
+            with self.assertRaisesRegex(translation.TranslationError, "left out part"):
+                translation.translate(None, english, "uk")
+        cut = full[:-1].rsplit(" ", 1)[0] + " і тоді"
+        with mock.patch.object(translation.ai_client, "complete", return_value=reply(cut)):
+            with self.assertRaisesRegex(translation.TranslationError, "mid-sentence"):
+                translation.translate(None, english, "uk")

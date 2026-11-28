@@ -61,6 +61,14 @@ def check(text, translated, target):
     if len(text) >= CHECK_FROM and len(translated) < MIN_LENGTH.get(target, MIN_LENGTH_DEFAULT) * len(text):
         raise TranslationError("The translation came back much shorter than the English (parts were left out), "
                                "so it shows in English.")
+    # Cut off before the end: fewer paragraphs than the English, or it stops mid-sentence where the English doesn't
+    paras = lambda t: [p for p in re.split(r"\n\s*\n", t.strip()) if p.strip()]
+    if len(paras(text)) >= 2 and len(paras(translated)) < len(paras(text)):
+        raise TranslationError(f"The translation left out part of the reply ({len(paras(translated))} of "
+                               f"{len(paras(text))} paragraphs), so it shows in English.")
+    ends = re.compile(r"[.!?…»\"”'*_)\]~。！？]\s*$")
+    if len(text) >= CHECK_FROM and ends.search(text) and not ends.search(translated):
+        raise TranslationError("The translation stopped mid-sentence, so the reply shows in English.")
 
 
 def fingerprint(text):
