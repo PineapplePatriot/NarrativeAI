@@ -84,3 +84,13 @@ class AlreadyInTheirLanguageTests(SimpleTestCase):
         with mock.patch.object(translation.ai_client, "complete") as call:
             self.assertEqual(translation.translate(None, text, "uk"), text)
         call.assert_not_called()
+
+
+class DirectLanguageTests(SimpleTestCase):
+    def test_gemini_writes_in_their_language_others_in_english(self):
+        user = mock.Mock(display_language="uk")
+        gemini = translation.english_note(user, "google/gemini-4-argon")["content"]
+        self.assertIn("Write your reply in Ukrainian", gemini)
+        self.assertNotIn("English", gemini.split(":")[0])
+        self.assertIn("Write your reply in English", translation.english_note(user, "xiaomi/mimo-v2.6-pro")["content"])
+        self.assertIsNone(translation.english_note(mock.Mock(display_language="en"), "google/gemini-4-argon"))
