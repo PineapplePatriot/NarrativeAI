@@ -81,6 +81,8 @@ def translate(user, text, target, *, source="en", glossary=None):
         raise TranslationError("Unsupported translation language.")
     if not text or source == target:
         return text
+    if source == "en" and already_in(text, target):  # written in their language already: nothing to translate
+        return text
     raw = ai_client.complete(user, "translation", [
         {"role": "system", "content": _instructions(user, INSTRUCTIONS)},
         {"role": "user", "content": json.dumps({"source_language": LANGUAGES[source],
@@ -218,7 +220,8 @@ SCRIPTS = {"uk": r"[Ѐ-ӿ]", "ja": r"[぀-ヿ一-鿿]", "ko": r"[가-힯]",
 def already_in(text, lang):
     """Whether this text is already written in `lang` (most of its letters are in that language's alphabet)."""
     script = SCRIPTS.get(lang)
-    letters = re.findall(r"[^\W\d_]", str(text or ""))
+    plain = re.sub(r"<[^>]*>|\{\{.*?\}\}|\[\[.*?\]\]", " ", str(text or ""))  # tags and markers aren't the language
+    letters = re.findall(r"[^\W\d_]", plain)
     if not script or len(letters) < 10:
         return False
     return sum(1 for ch in letters if re.match(script, ch)) / len(letters) > 0.5

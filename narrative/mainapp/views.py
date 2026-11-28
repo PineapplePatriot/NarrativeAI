@@ -2911,8 +2911,8 @@ def reply_notes(user, chat_obj, character, messages, built, chat_model, names):
     built = {**built, "messages": fresh_details.add_before_note(built["messages"], polish_mod.avoid_line(
         user, chat_obj, [m[2] for m in plain if m[0] == "assistant"], len(messages)))}
     english = translation.english_note(user)  # read in another language: written in English
-    if english:
-        built = {**built, "messages": built["messages"] + [english]}
+    if english:  # in their turn, where every model reads it (a late system message is moved out, or ignored)
+        built = {**built, "messages": fresh_details.add_before_note(built["messages"], english["content"])}
     if speaker_colors.settings(character)["mode"] == "story":  # near the end, where MiMo listens
         built = {**built, "messages": speaker_colors.remind(built["messages"])}
     if thinking.needs_leash(chat_model, samplers.thinking_now(user)):  # MiMo: think briefly, then write
@@ -2958,8 +2958,8 @@ def build_chat_request(user, chat_obj, preset=None, character=None, drop_last_re
     built = recall.assemble_with_recall(presets.assemble, preset, prompt_slots(user, character, prompt, persona),
                                       history, names, model, generation=generation)[0]
     english = translation.english_note(user)
-    if english:
-        built = {**built, "messages": built["messages"] + [english]}
+    if english:  # in the last turn (see reply_notes)
+        built = {**built, "messages": fresh_details.add_before_note(built["messages"], english["content"])}
     return built
 
 

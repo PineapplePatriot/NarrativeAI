@@ -75,3 +75,12 @@ class CutTranslationTests(SimpleTestCase):
         with mock.patch.object(translation.ai_client, "complete", return_value=reply(cut)):
             with self.assertRaisesRegex(translation.TranslationError, "mid-sentence"):
                 translation.translate(None, english, "uk")
+
+
+class AlreadyInTheirLanguageTests(SimpleTestCase):
+    def test_tags_dont_count_and_a_ukrainian_reply_isnt_translated_again(self):
+        text = '<plum>«Лишися»</plum>, — каже вона. <teal:whisper>«Я нікуди не піду»</teal>, — відповідає він.'
+        self.assertTrue(translation.already_in(text, "uk"))
+        with mock.patch.object(translation.ai_client, "complete") as call:
+            self.assertEqual(translation.translate(None, text, "uk"), text)
+        call.assert_not_called()
