@@ -438,15 +438,19 @@ def _link_chat(user, other, how):
 NOTE_FRAME = "[Director's note, outside the story (not something said or done in it): {text}]"
 
 
-def write_mine_length(theirs):
-    """How long "Write for me" should write: about as long as their own recent messages (a full paragraph or two
-    when there are none yet), never a line where they usually write a paragraph."""
+def write_mine_length(theirs, replies=()):
+    """How long "Write for me" should write: at least as long as their own recent messages, and never far below the
+    character's replies (half their typical length, up to 250 words) or 80 words, so a run of short messages can't
+    pull every message, and then every reply, shorter and shorter."""
     import statistics
     counts = [len(str(t).split()) for t in theirs[-6:] if str(t).strip()]
-    if len(counts) >= 2:
-        words = max(40, int(statistics.median(counts)))
-        return (f"Length: about {words} words, like {{{{user}}}}'s usual messages in this story; not shorter.")
-    return "Length: a full message, a paragraph or two (about 120 words), not a single line."
+    answers = [len(str(t).split()) for t in replies[-3:] if str(t).strip()]
+    if len(counts) < 2 and not answers:
+        return "Length: a full message, a paragraph or two (about 120 words), not a single line."
+    words = max(80, int(statistics.median(counts)) if len(counts) >= 2 else 0,
+                min(250, int(statistics.median(answers) / 2)) if answers else 0)
+    return (f"Length: at least {words} words: a full message, with what {{{{user}}}} says and does and how; "
+            "not shorter than that.")
 
 
 def _write_mine(request, data, character, chat_obj, chat_state, messages, text_rules):
@@ -462,7 +466,9 @@ def _write_mine(request, data, character, chat_obj, chat_state, messages, text_r
                 "and point of view, for as long as the moment needs. Keep their intent; don't add other characters' "
                 "reactions or outcomes. Write only the new part, without repeating what's there.]\n" + draft)
     elif not draft:  # their usual length (a written message that's too short makes the replies shorter too)
-        ask += "\n\n[" + write_mine_length(theirs) + "]"
+        replies = [m[2] for m in messages if isinstance(m, (list, tuple)) and len(m) > 2 and m[0] == "assistant"
+                   and not chats.is_note(m)]
+        ask += "\n\n[" + write_mine_length(theirs, replies) + "]"
     if draft and not more:
         ask += ("\n\n[{{user}} sketched their next move below. Write it out as their full message, in the "
                 "story's language and style and about as long as their earlier messages: what they say, "

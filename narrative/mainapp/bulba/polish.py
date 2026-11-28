@@ -213,6 +213,8 @@ def avoid_line(user, chat_obj=None, replies=None, at=None):
     if keep_out:
         parts.append("Keep out of it: " + "; ".join(MEANING[h].split(":")[0].split(" (")[0] for h in keep_out)
                      + ". Write what this person specifically does and says instead.")
+    if parts:  # swaps, not cuts: a model (MiMo especially) otherwise writes less to stay clear of the list
+        parts.append("Replace each with something specific of your own, and keep the reply as full and long as usual.")
     return ("[" + " ".join(parts) + "]") if parts else ""
 
 

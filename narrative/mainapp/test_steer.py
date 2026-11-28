@@ -18,6 +18,7 @@ class SteerTests(TestCase):
         self.assertIn("Stay in the present", line)
         self.assertNotIn("lingering on small physical details", line)  # naming it primes it
         self.assertIn("Keep out of it", line)  # the witty-writing family, as before
+        self.assertIn("keep the reply as full and long as usual", line)  # swaps, not cuts
 
     def test_what_watch_caught_in_this_chat_is_steered_for_a_while(self):
         chat = object()
@@ -64,9 +65,12 @@ class NegatedActionTests(TestCase):
 class WriteMineAndModelSteerTests(TestCase):
     def test_write_for_me_keeps_their_usual_length(self):
         from mainapp.views import write_mine_length
-        self.assertIn("about 150 words", write_mine_length(["word " * 150, "word " * 140, "word " * 160]))
-        self.assertIn("about 40 words", write_mine_length(["hi", "ok then"]))  # never a line
+        self.assertIn("at least 150 words", write_mine_length(["word " * 150, "word " * 140, "word " * 160]))
+        self.assertIn("at least 80 words", write_mine_length(["hi", "ok then"]))  # never a line
         self.assertIn("a paragraph or two", write_mine_length([]))
+        # short messages lately, long replies: the replies hold it up (no drift down)
+        self.assertIn("at least 200 words", write_mine_length(["ok"] * 4, ["word " * 400] * 3))
+        self.assertIn("at least 250 words", write_mine_length(["ok"] * 4, ["word " * 900] * 3))  # capped
 
     def test_mimo_is_kept_with_their_character(self):
         user = get_user_model().objects.create_user(username="mimo", password="pw12345!")
