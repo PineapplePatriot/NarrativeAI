@@ -61,6 +61,14 @@ def check(text, translated, target):
     if len(text) >= CHECK_FROM and len(translated) < MIN_LENGTH.get(target, MIN_LENGTH_DEFAULT) * len(text):
         raise TranslationError("The translation came back much shorter than the English (parts were left out), "
                                "so it shows in English.")
+    # Cut off before the end: fewer paragraphs than the English, or it stops mid-sentence where the English doesn't
+    paras = lambda t: [p for p in re.split(r"\n\s*\n", t.strip()) if p.strip()]
+    if len(paras(text)) >= 2 and len(paras(translated)) < len(paras(text)):
+        raise TranslationError(f"The translation left out part of the reply ({len(paras(translated))} of "
+                               f"{len(paras(text))} paragraphs), so it shows in English.")
+    ends = re.compile(r"[.!?…»\"”'*_)\]~。！？]\s*$")
+    if len(text) >= CHECK_FROM and ends.search(text) and not ends.search(translated):
+        raise TranslationError("The translation stopped mid-sentence, so the reply shows in English.")
 
 
 def fingerprint(text):
@@ -72,6 +80,8 @@ def translate(user, text, target, *, source="en", glossary=None):
     if source not in LANGUAGES or target not in LANGUAGES:
         raise TranslationError("Unsupported translation language.")
     if not text or source == target:
+        return text
+    if source == "en" and already_in(text, target):  # written in their language already: nothing to translate
         return text
     raw = ai_client.complete(user, "translation", [
         {"role": "system", "content": _instructions(user, INSTRUCTIONS)},
@@ -210,7 +220,8 @@ SCRIPTS = {"uk": r"[Ѐ-ӿ]", "ja": r"[぀-ヿ一-鿿]", "ko": r"[가-힯]",
 def already_in(text, lang):
     """Whether this text is already written in `lang` (most of its letters are in that language's alphabet)."""
     script = SCRIPTS.get(lang)
-    letters = re.findall(r"[^\W\d_]", str(text or ""))
+    plain = re.sub(r"<[^>]*>|\{\{.*?\}\}|\[\[.*?\]\]", " ", str(text or ""))  # tags and markers aren't the language
+    letters = re.findall(r"[^\W\d_]", plain)
     if not script or len(letters) < 10:
         return False
     return sum(1 for ch in letters if re.match(script, ch)) / len(letters) > 0.5
