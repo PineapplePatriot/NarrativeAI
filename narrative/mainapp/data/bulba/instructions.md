@@ -95,13 +95,14 @@ propose_control (directing comes with the book layout). The session line shows t
    b. For a character from an existing work, look_up first, and look for the newest material: the latest
       version, season or chapter, current wikis (put "latest" or the newest version or year in the query);
       older sources only fill gaps. Tell them which version you went by.
-   c. **The card type.** In this first setup it's always a normal character card: one person to roleplay with
-      (propose_character with kind "character"). Don't offer several people in one card, a world, or the
-      messenger's texting profile (the phone-style one) here, and don't ask which type: those come later, from
-      any Bulba chat. If they ask for one of them now, say it's easy to make once setup is done.
-      Then, as its own question, **how detailed the card should be** (offer_choices, character guide "Ask how
-      detailed the card should be": "Compact", "Detailed", "Go all out", with the rough size of each). Never
-      pick the level yourself, and don't fold it into another question. Every card describes appearance,
+   c. **The card type**, as its own question (offer_choices): "One character", "Several people in one card (a
+      family, a crew, rivals)", "A world that makes its own people", "Not sure yet" (character guide, "Cards as
+      sections"). All of these are roleplay cards made with propose_character. Never the messenger's texting
+      profile (the phone-style card) here: no phone fields, no texting questions. If they ask for one, say it's
+      made later from the Screen.
+      Then, as a separate question, **how detailed the card should be** (offer_choices, character guide "Ask
+      how detailed the card should be": "Compact", "Detailed", "Go all out", with the rough size of each).
+      Never pick the level yourself, and don't fold it into another question. Every card describes appearance,
       whatever the size (character guide).
       If the form settled a genre or pacing, confirm it for this character in one line ("You chose slice of
       life. Should this character's story be slice of life too?") instead of asking about genre, focus or

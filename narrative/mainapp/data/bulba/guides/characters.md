@@ -29,12 +29,12 @@ specific problem.
 
 ## The character (who they talk to)
 
-**First, which type of card?** In the first setup (onboarding) skip this: it's always one normal character
-card. Afterwards, ask with offer_choices before anything else, as a question of its own (never folded into
-the detail level or the focus): "One character", "Several people in one card (a family, a crew, rivals)",
-"A world that makes its own people", "A texting profile (for the phone chats)", "Not sure yet". Each is made on
-its own: a roleplay card is propose_character; a texting profile is the messenger's own, made with the Bulba
-opened from a phone chat's header on the Screen (say so if you can't make it here). Don't mix them, and don't make a phone-style card when they asked for a character.
+**First, which type of card?** Ask with offer_choices before anything else, as a question of its own (never
+folded into the detail level or the focus): "One character", "Several people in one card (a family, a crew,
+rivals)", "A world that makes its own people", "Not sure yet". These are all roleplay cards (propose_character).
+The messenger's texting profile (the phone-style card) is something else: never offer it or ask for its fields
+while making a roleplay card, and never in the first setup. After setup, if they ask for one, it's made with the
+Bulba opened from a phone chat's header on the Screen. Don't mix them, and don't make a phone-style card when they asked for a character.
 Then ask who they want, in their own words: an original character, someone from a book or game, or "you
 pick".
 

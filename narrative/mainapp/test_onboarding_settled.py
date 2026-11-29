@@ -34,13 +34,12 @@ class SettledTests(base.BulbaTests):
         self.assertIn("No in-story panels", section)
         self.assertNotIn("drawn by the app", section)
 
-    def test_onboarding_makes_only_a_normal_character(self):
+    def test_onboarding_allows_several_people(self):
         session = self._session()
         session.stage = "character"
         result, events = agent.tool_propose_character(session, {"name": "The Crew", "sections": {
             "kind": "ensemble", "people": [{"name": "A", "appearance": "tall"}, {"name": "B", "appearance": "short"}]}})
-        self.assertIn("one normal character", result.get("error", ""))
-        self.assertEqual(events, [])
+        self.assertNotIn("one normal character", result.get("error", ""))
 
     def test_a_promised_apply_without_a_card(self):
         session = self._session()

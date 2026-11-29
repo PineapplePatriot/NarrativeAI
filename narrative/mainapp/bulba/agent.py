@@ -1068,20 +1068,12 @@ def tool_propose_persona(session, args):
     return {"proposal": p["id"], "status": "waiting for Apply"}, [{"type": "proposal", "id": p["id"]}]
 
 
-def in_onboarding(session):
-    """The first-run setup, before its last stage."""
-    return getattr(session, "mode", "setup") == "setup" and session.stage != "done"
-
-
 def tool_propose_character(session, args):
     from mainapp import card_sections
     name = str(args.get("name", "")).strip()[:100]
     sections = card_sections.clean(args.get("sections")) if isinstance(args.get("sections"), dict) else None
     if sections and sections["people"] and not sections["people"][0]["name"] and sections["kind"] != "simulation":
         sections["people"][0]["name"] = name
-    if sections and sections["kind"] != "character" and in_onboarding(session):
-        return {"error": "In the first setup the card is one normal character (kind \"character\"). Several "
-                         "people or a world can be made once setup is done."}, []
     if sections and not card_sections.compose(sections):
         sections = None
     if not name or not (sections or str(args.get("description", "")).strip()):
