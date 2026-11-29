@@ -6435,7 +6435,7 @@ def vn_scenes_api(request):
                                 "chosen": looks[0].pk if looks else None,
                                 "has_reference": bool(episode_looks.references(request.user, character, setting)[:1])})
                 return JsonResponse({"cast": out, "core_moods": episode_looks.CORE_MOODS, "poses": episode_looks.POSES,
-                                     "picture_models": [["", "Nano Banana (Google): the app's default"],
+                                     "picture_models": [["", "MAI-Image-2.7 (Microsoft): the app's default"],
                                                         *[[k, v] for k, v in messenger.PICTURE_MODELS.items()],
                                                         *[[m["id"], m["name"]] for m in episode_looks.editing_models()
                                                           if m["id"] not in messenger.PICTURE_MODELS]],

@@ -559,7 +559,7 @@ def tool_defs(fn, STR):
             "why": STR}, ["why"]),
         fn("offer_persona_pictures", "Show a button that makes pictures of their persona for the chat scene (the "
            "neutral one from the persona's description if there's none, then eight moods; a few cents each, on their "
-           "key). Offer it once, after their persona is set, if character pictures are on.",
+           "key). Offer it once, after their persona is set (if character pictures are off, say they show once those are on).",
            {"redo": {"type": "boolean", "description": "Make the moods again"}}),
         fn("offer_mood_pictures", "Show a button that makes the missing mood pictures from the neutral one with an "
            "image model (a few cents each, on their key). They press it; say what it costs first.",

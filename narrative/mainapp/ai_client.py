@@ -853,14 +853,21 @@ def image_models():
     return found or _IMAGE_MODELS["list"]
 
 
-def default_image_model(models=None):
-    """settings.SPRITE_IMAGE_MODEL if OpenRouter lists it, else the newest-looking Nano Banana."""
+def default_image_model(models=None, several_references=False):
+    """settings.SPRITE_IMAGE_MODEL (MAI-Image) if OpenRouter lists it, else settings.BACKUP_IMAGE_MODEL (Nano Banana 2),
+    else the newest-looking Nano Banana. A picture drawn from several reference pictures (two people, a scene with
+    the persona) goes to the backup: MAI-Image reads only the first one."""
     from django.conf import settings
-    wanted = getattr(settings, "SPRITE_IMAGE_MODEL", "google/gemini-3.1-flash-image")
+    wanted = getattr(settings, "SPRITE_IMAGE_MODEL", "microsoft/mai-image-2.7")
+    backup = getattr(settings, "BACKUP_IMAGE_MODEL", "google/gemini-3.1-flash-image")
+    if several_references and wanted.startswith("microsoft/mai-image"):
+        wanted = backup
     models = image_models() if models is None else models
     ids = [m["id"] for m in models]
     if not ids or wanted in ids:
         return wanted
+    if backup in ids:
+        return backup
     banana = [m for m in models if "nano banana" in m["name"].lower() and "preview" not in m["name"].lower()]
     return (banana or models)[0]["id"]
 
@@ -929,7 +936,7 @@ def _nanogpt_image(user, profile, prompt, reference, reference_type, timeout, re
 
 def generate_image(user, prompt, reference=None, reference_type="image/png", timeout=180, model=None, references=None):
     """
-    One picture from an image model on OpenRouter (Nano Banana: settings.SPRITE_IMAGE_MODEL), optionally
+    One picture from an image model on OpenRouter (MAI-Image by default: settings.SPRITE_IMAGE_MODEL), optionally
     starting from 1..5 reference pictures (1 neutral + up to 4 extra references). Returns (PNG/JPEG bytes, cost or None).
     """
     import base64
@@ -940,8 +947,8 @@ def generate_image(user, prompt, reference=None, reference_type="image/png", tim
         return _nanogpt_image(user, profile, prompt, reference, reference_type, timeout, references=references, chosen=model)
     if profile is None or profile.provider != ConnectionProfile.PROVIDER_OPENROUTER or not profile.api_key:
         raise AIError("Making pictures needs an OpenRouter or NanoGPT key (set it on the welcome page).")
-    model = model or default_image_model()
     ref_list = _normalize_references(reference, reference_type, references)
+    model = model or default_image_model(several_references=len(ref_list) > 1)
     is_mai = model.startswith("microsoft/mai-image")
     if is_mai and len(ref_list) > 1:
         ref_list = ref_list[:1]
