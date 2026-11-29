@@ -125,6 +125,7 @@ def system_prompt(session):
         model_knowledge(profile) if profile else "",
         "## Session\n" + progress,
         BESIDE_QUICK if getattr(session, "beside_quick", False) else "",
+        settled_section(session),
         "Preferences so far:\n" + "\n".join(prefs) if prefs else "",
         analyst.RULES,
         flow.ORDER,
@@ -704,6 +705,11 @@ def apply_basics(session, answers):
         error = mature.switch(session.user, answers["mature"] == "on", adult_confirmed=answers["mature"] == "on")
         lines.append("Adult scenes: " + (error or ("allowed (the mature-content rule is on in every preset they "
                                                     "get from now on)" if answers["mature"] == "on" else "kept out")))
+        if not error:
+            tool_record_preference(session, {"wording": "Basics form: adult scenes",
+                                             "interpretation": "Adult scenes allowed (18+ confirmed)" if answers["mature"] == "on"
+                                             else "Keep it clean: no adult scenes",
+                                             "scope": "general", "strength": "firm", "status": "confirmed"})
     for key, (label, options) in BASICS.items():
         if key == "genres":
             picked = [g for g in (answers.get(key) or []) if isinstance(g, str) and g in options][:6]
@@ -738,6 +744,7 @@ def apply_basics(session, answers):
         if options is None:
             if key == "language" and raw.lower() in ("english", "en"):
                 lines.append(f"{label}: English")
+                _record_language(session, "English")
                 continue
             if key == "language":
                 from mainapp import translation
@@ -747,9 +754,16 @@ def apply_basics(session, answers):
                     session.user.save(update_fields=["display_language"])
                     lines.append(f"{label}: {translation.LANGUAGES[code]}. Set on their profile: replies are written in "
                                  "English and translated for them, so write no language rule into the preset")
+                    _record_language(session, translation.LANGUAGES[code] + " (written in English, translated for them)")
                     continue
             text = (f"Write the whole story in {raw}." if key == "language" else f"Keep out: {raw}.")
             scope = "boundary" if key == "keep_out" else "general"
+        elif key == "panels" and raw == "off":
+            text = "No in-story panels (letters, notes, phone screens): they said no on the form."
+            lines.append(f"{label}: {text}")
+            tool_record_preference(session, {"wording": "Basics form: in-story panels", "interpretation": text,
+                                             "scope": "general", "strength": "firm", "status": "confirmed"})
+            continue
         elif key == "panels" and raw == "on":  # drawn by the app (mainapp/extras.py), not written as HTML
             from mainapp import extras
             extras.set_kinds(session.user, sorted(set(extras.kinds_for(session.user)) | {"documents", "messages"}))
@@ -887,6 +901,36 @@ LENGTHS = {"short": "Keep replies short: two to four paragraphs.",
 
 
 GENRE_MODULES = {"smut": "explicit_intimacy", "dead_dove": "dark_themes"}  # genre picks that come with a module
+
+
+def _record_language(session, name):
+    tool_record_preference(session, {"wording": "Basics form: story language", "interpretation": f"Story language: {name}",
+                                     "scope": "general", "strength": "firm", "status": "confirmed"})
+
+
+# The setup form's answers, set apart in the prompt so later steps confirm them instead of asking again
+SETTLED_RULES = (
+    "These were answered on the setup form. Never ask about them again as if they were new, and never offer them "
+    "again as open choices (genre, pacing, who writes their character, adult scenes, language, story extras). "
+    "When a step touches one, name the choice and confirm it in one short offer_choices question, e.g. \"You chose "
+    "slice of life on the form. Should this character's story be slice of life too?\" (\"Yes\", \"Something else "
+    "for this one\"). Use them as the starting point for the character, the persona and the story step.")
+
+
+def settled_section(session):
+    """What the setup form settled, as a prompt section (empty if they never filled it in)."""
+    seen, lines = set(), []
+    for p in reversed(session.preferences):
+        wording = str(p.get("wording") or "")
+        if not wording.startswith("Basics form") or p.get("status") in ("rejected", "superseded"):
+            continue
+        if wording in seen:
+            continue  # the latest answer wins
+        seen.add(wording)
+        lines.append(f"- {wording[len('Basics form: '):] or 'form'}: {p.get('interpretation')}")
+    if not lines:
+        return ""
+    return "## What the setup form settled\n" + SETTLED_RULES + "\n" + "\n".join(reversed(lines))
 
 
 def _record_modules(session, keys, wording):
@@ -1442,6 +1486,24 @@ def remove_failed(session):
     _cut_to_last_user(session, keep_it=False)
 
 
+# Bulba said "press Apply" without making the card (the model only wrote about it): one more round to make it
+APPLY_WORDS = re.compile(r"\bApply\b|«Застосувати»|\bЗастосувати\b")  # the button's name, not the verb
+NO_CARD_NOTE = ("[App note, not from them: you told them to press Apply, but no card with an Apply button was made "
+                "this turn and none is waiting on the page. Make the proposal now with its tool (one card), or, if "
+                "you meant something else, say so in one line.]")
+
+
+def promised_apply(session, content, new_events):
+    """Its words point to an Apply button, but no proposal card came this turn and none is waiting on the page."""
+    if not content or not APPLY_WORDS.search(content):
+        return False
+    if any(e.get("type") == "proposal" for e in new_events):
+        return False
+    shown = {e.get("id") for e in session.events or [] if isinstance(e, dict) and e.get("type") == "proposal"}
+    return not any(isinstance(p, dict) and p.get("status") == "pending" and p.get("id") in shown
+                   for p in session.proposals or [])
+
+
 def run_turn(session, user_text, action_note=None, model_note=None):
     """
     Adds the user's message (or a note about something they did, like pressing Apply), lets Bulba
@@ -1456,7 +1518,7 @@ def run_turn(session, user_text, action_note=None, model_note=None):
         session.messages.append({"role": "user", "content": user_text})
         new_events.append({"type": "user", "text": user_text})
 
-    pending_choices = None
+    pending_choices, nudged = None, False
     try:
         for _ in range(MAX_TOOL_ROUNDS):
             _check_budget(session)
@@ -1484,6 +1546,10 @@ def run_turn(session, user_text, action_note=None, model_note=None):
             if content:
                 new_events.append({"type": "bulba", "text": content})
             if not calls:
+                if not nudged and promised_apply(session, content, new_events):
+                    nudged = True  # it told them to press Apply on a card that isn't there: make the card now
+                    session.messages.append({"role": "user", "content": NO_CARD_NOTE})
+                    continue
                 break
             waiting_for_user = False
             for call in calls:

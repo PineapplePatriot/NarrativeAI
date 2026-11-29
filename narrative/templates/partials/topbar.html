@@ -57,13 +57,13 @@
   fit(); if (narrow.addEventListener) narrow.addEventListener('change', fit);
   document.addEventListener('click', function (e) {
     if (narrow.matches) return;
-    document.querySelectorAll('.na-group[open]').forEach(function (g) { if (!g.contains(e.target)) g.removeAttribute('open'); });
+    document.querySelectorAll('.na-group[open]').forEach(function (g) { if (!g.contains(e.target) && !g.hasAttribute('data-tour-open')) g.removeAttribute('open'); });  // the tour opened it: it closes it
   });
 })();
 </script>
 <script src="{% static 'js/tomato.js' %}?v=12" data-pit="{% url 'tomato_pit' %}" data-state="{% url 'tomato_state' %}"></script>
 <script src="{% static 'js/help_text.js' %}?v=15" defer></script>
-<script src="{% static 'js/tour.js' %}?v=6" defer></script>
+<script src="{% static 'js/tour.js' %}?v=7" defer></script>
 <script src="{% static 'js/radio_carry.js' %}?v=1" defer></script>
 <script src="{% static 'js/messenger_notify.js' %}?v=4" data-poll="{% url 'messenger_api' %}?action=poll" data-screen="{% url 'screen_hub' %}" defer></script>
 {% if feedback_url %}<script>window.NA_FEEDBACK = {url: "{{ feedback_url|escapejs }}", done: "{% url 'users:feedback_done' %}", csrf: "{{ csrf_token }}"};</script>

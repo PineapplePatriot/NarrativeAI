@@ -36,6 +36,12 @@
     function closeLinks() {
         const bar = topbar();
         if (bar && bar.classList.contains('na-tour-opened')) bar.classList.remove('open', 'na-tour-opened');
+        document.querySelectorAll('.na-group[data-tour-open]').forEach(g => { g.removeAttribute('open'); g.removeAttribute('data-tour-open'); });
+    }
+    // A link inside the ⚙ Setup dropdown: the step opens it (and closeLinks shuts it again)
+    function openGroup(node) {
+        const group = node.closest('details.na-group');
+        if (group && !group.open && !node.closest('summary')) { group.open = true; group.setAttribute('data-tour-open', ''); }
     }
     function find(item) {
         if (!item || item.center) return null;
@@ -44,6 +50,7 @@
             for (const node of item.last ? all.reverse() : all) {
                 const bar = node.closest('.na-links') && topbar();
                 if (bar && !visible(node) && !bar.classList.contains('open')) bar.classList.add('open', 'na-tour-opened');
+                openGroup(node);  // a closed dropdown can still report a size for its links: open it either way
                 if (visible(node)) return node;
             }
         }

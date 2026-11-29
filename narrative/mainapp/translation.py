@@ -172,10 +172,35 @@ ENGLISH_NOTE = ("[Write your reply in English, whatever language the messages, t
                 "the story spells them.]")
 
 
-def english_note(user):
-    """The last system message of a story request in the translation workflow, or None."""
+# Models that write other languages as well as English (Gemini): with them the story is written straight in the
+# reader's language, no translation step (no second model call, cost or filter in between; usually better prose)
+DIRECT_FOR = ("google/",)
+DIRECT_NOTE = ("[Write your reply in {language}: natural, idiomatic {language} prose and dialogue, the way a native "
+               "author writes it (not translated English). Keep names, titles and terms exactly as the story spells "
+               "them.]")
+
+
+def writes_directly(user, model=None):
+    """Whether the story is written straight in the language they read (their chat model is one that writes it well)."""
+    if not reading_language(user):
+        return False
+    if model is None:
+        from mainapp import ai_client
+        try:
+            _, model = ai_client.resolve(user, "chat")
+        except ai_client.AIError:
+            return False
+    return str(model or "").startswith(DIRECT_FOR)
+
+
+def english_note(user, model=None):
+    """The language note at the end of a story request for someone reading in another language (or None): write in
+    English (it's translated afterwards), or, with a model that writes their language well, write in it directly."""
     lang = reading_language(user)
-    return {"role": "system", "content": ENGLISH_NOTE.format(language=LANGUAGES[lang])} if lang else None
+    if not lang:
+        return None
+    note = DIRECT_NOTE if writes_directly(user, model) else ENGLISH_NOTE
+    return {"role": "system", "content": note.format(language=LANGUAGES[lang])}
 
 
 LANGUAGE_RULE = re.compile(r"\s*Write the whole story in [^.\n]{2,40}\.")

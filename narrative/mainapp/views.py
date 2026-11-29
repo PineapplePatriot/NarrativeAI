@@ -438,15 +438,19 @@ def _link_chat(user, other, how):
 NOTE_FRAME = "[Director's note, outside the story (not something said or done in it): {text}]"
 
 
-def write_mine_length(theirs):
-    """How long "Write for me" should write: about as long as their own recent messages (a full paragraph or two
-    when there are none yet), never a line where they usually write a paragraph."""
+def write_mine_length(theirs, replies=()):
+    """How long "Write for me" should write: at least as long as their own recent messages, and never far below the
+    character's replies (half their typical length, up to 250 words) or 80 words, so a run of short messages can't
+    pull every message, and then every reply, shorter and shorter."""
     import statistics
     counts = [len(str(t).split()) for t in theirs[-6:] if str(t).strip()]
-    if len(counts) >= 2:
-        words = max(40, int(statistics.median(counts)))
-        return (f"Length: about {words} words, like {{{{user}}}}'s usual messages in this story; not shorter.")
-    return "Length: a full message, a paragraph or two (about 120 words), not a single line."
+    answers = [len(str(t).split()) for t in replies[-3:] if str(t).strip()]
+    if len(counts) < 2 and not answers:
+        return "Length: a full message, a paragraph or two (about 120 words), not a single line."
+    words = max(80, int(statistics.median(counts)) if len(counts) >= 2 else 0,
+                min(250, int(statistics.median(answers) / 2)) if answers else 0)
+    return (f"Length: at least {words} words: a full message, with what {{{{user}}}} says and does and how; "
+            "not shorter than that.")
 
 
 def _write_mine(request, data, character, chat_obj, chat_state, messages, text_rules):
@@ -462,7 +466,9 @@ def _write_mine(request, data, character, chat_obj, chat_state, messages, text_r
                 "and point of view, for as long as the moment needs. Keep their intent; don't add other characters' "
                 "reactions or outcomes. Write only the new part, without repeating what's there.]\n" + draft)
     elif not draft:  # their usual length (a written message that's too short makes the replies shorter too)
-        ask += "\n\n[" + write_mine_length(theirs) + "]"
+        replies = [m[2] for m in messages if isinstance(m, (list, tuple)) and len(m) > 2 and m[0] == "assistant"
+                   and not chats.is_note(m)]
+        ask += "\n\n[" + write_mine_length(theirs, replies) + "]"
     if draft and not more:
         ask += ("\n\n[{{user}} sketched their next move below. Write it out as their full message, in the "
                 "story's language and style and about as long as their earlier messages: what they say, "
@@ -2910,7 +2916,7 @@ def reply_notes(user, chat_obj, character, messages, built, chat_model, names):
     # 🛡 the habits to keep out, before it writes
     built = {**built, "messages": fresh_details.add_before_note(built["messages"], polish_mod.avoid_line(
         user, chat_obj, [m[2] for m in plain if m[0] == "assistant"], len(messages)))}
-    english = translation.english_note(user)  # read in another language: written in English
+    english = translation.english_note(user, chat_model)  # read in another language: English, or theirs directly
     if english:  # in their turn, where every model reads it (a late system message is moved out, or ignored)
         built = {**built, "messages": fresh_details.add_before_note(built["messages"], english["content"])}
     if speaker_colors.settings(character)["mode"] == "story":  # near the end, where MiMo listens
@@ -2957,7 +2963,7 @@ def build_chat_request(user, chat_obj, preset=None, character=None, drop_last_re
                                 generation=generation)
     built = recall.assemble_with_recall(presets.assemble, preset, prompt_slots(user, character, prompt, persona),
                                       history, names, model, generation=generation)[0]
-    english = translation.english_note(user)
+    english = translation.english_note(user, model)
     if english:  # in the last turn (see reply_notes)
         built = {**built, "messages": fresh_details.add_before_note(built["messages"], english["content"])}
     return built
@@ -3562,12 +3568,9 @@ class AddCharacter(CharacterBaseView, CreateView):
     def form_valid(self, form):
         a = form.save(commit=False)
         a.author = self.request.user
-        # Формуємо slug: username + "-" + slugified name
-        username = self.request.user.username
-        base = f"{username}-{slugify(a.name) or 'character'}"
-        a.slug, n = base, 2
-        while Character.objects.filter(slug=a.slug).exists():  # same name twice gets -2, -3...
-            a.slug, n = f"{base}-{n}", n + 1
+        # the address: their name part and the character's, unique and always valid (no email in it)
+        from mainapp.cards import character_slug
+        a.slug = character_slug(self.request.user, a.name)
         a.save()
         return super().form_valid(form)
 
@@ -6432,7 +6435,7 @@ def vn_scenes_api(request):
                                 "chosen": looks[0].pk if looks else None,
                                 "has_reference": bool(episode_looks.references(request.user, character, setting)[:1])})
                 return JsonResponse({"cast": out, "core_moods": episode_looks.CORE_MOODS, "poses": episode_looks.POSES,
-                                     "picture_models": [["", "Nano Banana (Google): the app's default"],
+                                     "picture_models": [["", "MAI-Image-2.7 (Microsoft): the app's default"],
                                                         *[[k, v] for k, v in messenger.PICTURE_MODELS.items()],
                                                         *[[m["id"], m["name"]] for m in episode_looks.editing_models()
                                                           if m["id"] not in messenger.PICTURE_MODELS]],

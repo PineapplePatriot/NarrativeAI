@@ -227,7 +227,7 @@
         const data = await post({action: "episode_looks", thread_id: thread.id});
         this.cast = data.cast || [];
         this.coreMoods = data.core_moods || [];
-        this.models = data.picture_models || [["", "Nano Banana (Google): the app's default"]];
+        this.models = data.picture_models || [["", "MAI-Image-2.7 (Microsoft): the app's default"]];
         this.poses = data.poses || [];
         this.defaultModel = data.default_model || "";
         this.cast.forEach((m) => {
@@ -515,7 +515,7 @@
     },
 
     modelOptions(chosen) {
-      return (this.models || [["", "Nano Banana (Google): the app's default"]]).map(([id, label]) =>
+      return (this.models || [["", "MAI-Image-2.7 (Microsoft): the app's default"]]).map(([id, label]) =>
         `<option value="${esc(id)}" ${id === (chosen || "") ? "selected" : ""}>${esc(label.split(":")[0])}</option>`).join("");
     },
 

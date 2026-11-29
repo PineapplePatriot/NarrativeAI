@@ -117,8 +117,10 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": DATA_DIR / "db.sqlite3",
-        # Streaming replies and background jobs write at the same time: wait for the lock, use WAL
-        "OPTIONS": {"timeout": 20, "init_command": "PRAGMA journal_mode=WAL;"},
+        # Streaming replies and background jobs write at the same time: wait for the lock, use WAL. Transactions start
+        # as writers (BEGIN IMMEDIATE): one that read first and then wrote could fail at once with "database is
+        # locked" when someone else had written meanwhile (the 20 seconds of waiting don't apply to that upgrade)
+        "OPTIONS": {"timeout": 20, "init_command": "PRAGMA journal_mode=WAL;", "transaction_mode": "IMMEDIATE"},
     }
 }
 
@@ -199,7 +201,9 @@ SUBSCRIPTION_LIMIT_ENFORCED = True
 
 # The default image model for character pictures (Nano Banana 2, through OpenRouter). The character page
 # lists every image model OpenRouter offers; if this id isn't among them, the newest Nano Banana is used.
-SPRITE_IMAGE_MODEL = "google/gemini-3.1-flash-image"
+SPRITE_IMAGE_MODEL = "microsoft/mai-image-2.7"  # the default picture model (OpenRouter)
+# When the default isn't listed, or a picture needs several reference pictures (MAI takes only one): Nano Banana 2
+BACKUP_IMAGE_MODEL = "google/gemini-3.1-flash-image"
 
 
 # Errors and warnings from the app go to the console (the host's log viewer)

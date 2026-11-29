@@ -4106,7 +4106,8 @@ class SpriteMakerTests(ChatPromptTests):
         self.character.refresh_from_db()
         with self.character.photo_happy.open("rb") as f:
             self.assertEqual(f.read(), b"\x89PNG happy")
-        self.assertEqual(seen[0]["modalities"], ["image", "text"])
+        self.assertEqual(seen[0]["model"], "microsoft/mai-image-2.7")  # the default picture model: image only
+        self.assertEqual(seen[0]["modalities"], ["image"])
         self.assertEqual(seen[0]["messages"][0]["content"][1]["type"], "image_url")
         self.assertAlmostEqual(data["spending"]["spent"], 0.04)
         bad = self.client.post(url, json.dumps({"emotion": "neutral"}), content_type="application/json")
@@ -4196,9 +4197,14 @@ class ImageModelTests(SimpleTestCase):
         with mock.patch("mainapp.ai_client.requests.get", return_value=resp):
             models = ai_client.image_models()
         self.assertEqual([m["id"] for m in models], ["google/gemini-2.5-flash-image", "google/gemini-3.1-flash-image"])
+        # MAI-Image isn't on this list: the backup, Nano Banana 2
         self.assertEqual(ai_client.default_image_model(models), "google/gemini-3.1-flash-image")
-        with override_settings(SPRITE_IMAGE_MODEL="google/not-there"):
+        with override_settings(SPRITE_IMAGE_MODEL="google/not-there", BACKUP_IMAGE_MODEL="google/gone"):
             self.assertEqual(ai_client.default_image_model(models), "google/gemini-2.5-flash-image")
+        listed = models + [{"id": "microsoft/mai-image-2.7", "name": "Microsoft: MAI-Image-2.7"}]
+        self.assertEqual(ai_client.default_image_model(listed), "microsoft/mai-image-2.7")
+        # several reference pictures: MAI reads only one, so Nano Banana 2
+        self.assertEqual(ai_client.default_image_model(listed, several_references=True), "google/gemini-3.1-flash-image")
         ai_client._IMAGE_MODELS.update(at=0, list=[])
 
 
@@ -9607,6 +9613,9 @@ class CardSectionsTests(BulbaTests):
                                {"name": "Ilko", "sections": {"identity": "Her nephew.", "appearance": "Gangly, freckled."}}]}
         self.script = [("Here they are.", [self.call("propose_character", name="Marta", greeting="*The bell rings.*",
                                                      sections=sections)])]
+        from mainapp.models import BulbaSession
+        self.client.get(reverse("bulba"))
+        BulbaSession.objects.filter(user=self.user, mode="setup").update(stage="done")  # several people: after onboarding
         data = self.api(action="say", text="two of them please").json()
         proposal = data["state"]["proposals"][0]
         self.assertIn("2 people in one card: Marta, Ilko", json.dumps(proposal))
