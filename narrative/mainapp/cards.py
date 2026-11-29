@@ -180,7 +180,26 @@ def normalize(data):
 # Creating a character
 # ---------------------------------------------------------------------------
 
+SAFE_SLUG = re.compile(r"^[-a-zA-Z0-9_]+$")  # what a page address takes (urls.py: <slug:...>)
+
+
+def owner_part(user):
+    """The username's part of a character's address: an email login gives only what's before the @ (an address
+    can't hold @ or dots, and an email has no business in a link)."""
+    from django.utils.text import slugify
+    return slugify(str(user.username).split("@")[0]) or f"u{user.pk}"
+
+
+def character_slug(user, name):
+    """A new character's address: their name part and the character's, unique, always a valid page address."""
+    from django.utils.text import slugify
+    from mainapp.models import Character
+    return _unique_slug(Character, f"{owner_part(user)}-{slugify(name or '') or 'character'}")
+
+
 def _unique_slug(model, base):
+    from django.utils.text import slugify
+    base = slugify(str(base or "")) or "item"  # whatever it's given: a valid address
     slug, n = base, 2
     while model.objects.filter(slug=slug).exists():
         slug, n = f"{base}-{n}", n + 1
@@ -202,7 +221,7 @@ def create_character(user, card, image=None, slug_base=None):
         post_history_instructions=card["post_history_instructions"], creator_notes=card["creator_notes"],
         card_creator=card["creator"], card_version=card["character_version"], card_data=card["extra"],
     )
-    character.slug = _unique_slug(Character, slug_base or f"{user.username}-{slugify(card['name']) or 'character'}")
+    character.slug = _unique_slug(Character, slug_base) if slug_base else character_slug(user, card["name"])
 
     if card["character_book"]:
         book = normalize_book({"spec": "chara_card_v2", "data": {"name": card["name"],

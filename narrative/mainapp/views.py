@@ -3568,12 +3568,9 @@ class AddCharacter(CharacterBaseView, CreateView):
     def form_valid(self, form):
         a = form.save(commit=False)
         a.author = self.request.user
-        # Формуємо slug: username + "-" + slugified name
-        username = self.request.user.username
-        base = f"{username}-{slugify(a.name) or 'character'}"
-        a.slug, n = base, 2
-        while Character.objects.filter(slug=a.slug).exists():  # same name twice gets -2, -3...
-            a.slug, n = f"{base}-{n}", n + 1
+        # the address: their name part and the character's, unique and always valid (no email in it)
+        from mainapp.cards import character_slug
+        a.slug = character_slug(self.request.user, a.name)
         a.save()
         return super().form_valid(form)
 

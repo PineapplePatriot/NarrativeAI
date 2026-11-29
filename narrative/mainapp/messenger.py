@@ -1194,7 +1194,7 @@ def split_card(user, character):
     setting goes into each one's background, what's between them into their relationships), and a group chat
     with all of them. The original card stays as it is. Returns the group chat."""
     from django.utils.text import slugify
-    from mainapp.cards import _unique_slug
+    from mainapp.cards import _unique_slug, character_slug
     from mainapp.models import Character
     data = card_sections.clean(character.sections)
     if not card_people(character):
@@ -1214,7 +1214,7 @@ def split_card(user, character):
             rel["text"] = (rel["text"] + "\n\nBetween them: " + between).strip()
             person["sections"]["relationships"] = rel
         one = Character(name=p["name"], author=user, initial_message="", scenario=character.scenario or "",
-                        slug=_unique_slug(Character, f"{user.username}-{slugify(p['name']) or 'character'}"))
+                        slug=character_slug(user, p["name"]))
         card_sections.apply(one, {"kind": "character", "people": [person], "shared": {}})
         one.save()
         made.append(one)
