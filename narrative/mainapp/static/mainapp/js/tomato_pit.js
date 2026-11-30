@@ -388,6 +388,18 @@
     function paint(b) {
         if (!b || !b.me) return;
         $('boardMine').textContent = fmt(b.me.wild);
+        const monthName = (key) => key ? new Date(key + '-15T12:00:00Z').toLocaleDateString([], { month: 'long', year: 'numeric' }) : '';
+        if ($('boardMonth')) $('boardMonth').textContent = b.month ? '· ' + monthName(b.month) : '';
+        if ($('boardPrizes') && b.prizes) $('boardPrizes').textContent =
+            `Starts again each month (London time). The top three on the board get free pulls: ${b.prizes.map((n, i) => ['🥇', '🥈', '🥉'][i] + ' ' + n).join(' · ')}. `
+            + `Your all-time count stays: ${fmt(b.me.total)}.`;
+        const mineWon = (b.me.trophies || []).slice(-1)[0];
+        if ($('boardLast')) {
+            const last = b.last_month;
+            $('boardLast').hidden = !last;
+            if (last) $('boardLast').textContent = `${monthName(last.month)}: ` + last.winners.map(w => `${['🥇', '🥈', '🥉'][w.place - 1]} ${w.name} (${fmt(w.wild)}, +${w.pulls} pulls)`).join(' · ')
+                + (mineWon && mineWon.month === last.month ? ` · You came #${mineWon.place}: your ${mineWon.pulls} pulls are waiting at the machine!` : '');
+        }
         if ($('sumWild')) {
             $('sumWild').textContent = fmt(b.me.wild);
             $('sumRank').textContent = b.me.wild ? (b.me.on_board ? `at chats · #${b.me.rank}` : `at chats · you'd be #${b.me.rank}`) : 'at chats and Bulba';

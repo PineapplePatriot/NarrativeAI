@@ -15,6 +15,11 @@ from pathlib import Path as _Path
 from django.db import transaction
 from django.utils import timezone
 
+# 🏆 The leaderboard is monthly (London time; the all-time count, `wild`, which pays for spins, never resets). When a
+# month is over, its top three on the board get free pulls at the Sauce-o-Matic, once (TomatoMonth).
+PRIZES = (10, 5, 3)
+BOARD_TZ = "Europe/London"
+
 RATE = 12       # throws a second: faster than anyone's clicking, slower than a script's
 BURST = 60      # allowed on top, whatever the time since the last sync
 DAY_MAX = 5000  # chat + Bulba throws counted per day
@@ -38,10 +43,56 @@ def allowed(score, now):
     return max(0, min(by_time, DAY_MAX - used))
 
 
+def month_key(now=None):
+    from zoneinfo import ZoneInfo
+    return (now or timezone.now()).astimezone(ZoneInfo(BOARD_TZ)).strftime("%Y-%m")
+
+
+def previous_month(key):
+    year, month = (int(x) for x in key.split("-"))
+    return f"{year - 1}-12" if month == 1 else f"{year}-{month - 1:02d}"
+
+
+_settled = set()  # months this process already checked (one query a month, not one a throw)
+
+
+def settle(now=None):
+    """Once the month changes: the month before's top three on the board get their free pulls (10, 5, 3). Runs
+    before anything counts toward the new month, so last month's numbers are still there. Returns the winners
+    given pulls now ([] when it was already done)."""
+    from mainapp.models import TomatoMonth, TomatoScore
+    from mainapp import tomato_machine as M
+    prev = previous_month(month_key(now))
+    if prev in _settled:
+        return []
+    with transaction.atomic():
+        record, made = TomatoMonth.objects.get_or_create(month=prev)
+        if not made:
+            _settled.add(prev)
+            return []
+        top = (TomatoScore.objects.select_for_update().filter(on_board=True, month=prev, month_wild__gt=0)
+               .select_related("user").order_by("-month_wild", "synced_at", "id")[:len(PRIZES)])
+        winners = []
+        for place, (score, pulls) in enumerate(zip(top, PRIZES), 1):
+            m = M._state(score)
+            m["bonus"] += pulls
+            m["trophies"] = (list(score.machine.get("trophies") or []) + [{"month": prev, "place": place, "pulls": pulls}])[-24:]
+            score.machine = m
+            score.save(update_fields=["machine"])
+            winners.append({"place": place, "user_id": score.user_id, "name": score.user.username,
+                            "wild": score.month_wild, "pulls": pulls})
+        record.winners = winners
+        record.save(update_fields=["winners"])
+    _settled.add(prev)
+    return winners
+
+
 def add_wild(user, sent):
     """Count `sent` chat + Bulba throws (bounded as above); returns the saved score."""
     from mainapp.models import TomatoScore
     now = timezone.now()
+    settle(now)  # a new month: last month's prizes first, while its numbers are still there
+    this_month = month_key(now)
     with transaction.atomic():
         score_of(user)  # make sure the row exists before locking it
         score = TomatoScore.objects.select_for_update().get(user=user)
@@ -49,7 +100,10 @@ def add_wild(user, sent):
         today = now.date()
         if score.day != today:
             score.day, score.day_wild = today, 0
+        if score.month != this_month:
+            score.month, score.month_wild = this_month, 0
         score.wild += add
+        score.month_wild += add
         score.day_wild += add
         score.synced_at = now
         from mainapp import tomato_garden
@@ -59,18 +113,27 @@ def add_wild(user, sent):
 
 
 def board(user):
-    """The leaderboard: the top BOARD_SIZE who joined, and where this user stands (or would stand if they joined)."""
-    from mainapp.models import TomatoScore
+    """The leaderboard: this month's top BOARD_SIZE who joined, and where this user stands (or would stand if they
+    joined). "wild" in it is the month's count; the all-time one is me["total"]."""
+    from mainapp.models import TomatoMonth, TomatoScore
+    settle()
     me = score_of(user)
-    joined = TomatoScore.objects.filter(on_board=True, wild__gt=0).select_related("user")
+    month = month_key()
+    mine = me.month_wild if me.month == month else 0
+    joined = TomatoScore.objects.filter(on_board=True, month=month, month_wild__gt=0).select_related("user")
     from mainapp import tomato_machine
-    top = [{"name": s.user.username, "wild": s.wild, "me": s.user_id == user.id,
+    top = [{"name": s.user.username, "wild": s.month_wild, "me": s.user_id == user.id,
             "badge": tomato_machine.worn(s).get("badge", "")}
-           for s in joined.order_by("-wild", "synced_at", "id")[:BOARD_SIZE]]
-    ahead = joined.filter(wild__gt=me.wild).exclude(user=user).count()
-    return {"top": top, "me": {"wild": me.wild, "on_board": me.on_board, "rank": ahead + 1 if me.wild else None,
-                               "today": me.day_wild if me.day == timezone.now().date() else 0},
-            "players": joined.count(), "day_max": DAY_MAX}
+           for s in joined.order_by("-month_wild", "synced_at", "id")[:BOARD_SIZE]]
+    ahead = joined.filter(month_wild__gt=mine).exclude(user=user).count()
+    last = TomatoMonth.objects.filter(month=previous_month(month)).first()
+    trophies = [t for t in (me.machine or {}).get("trophies") or [] if isinstance(t, dict)]
+    return {"top": top, "me": {"wild": mine, "total": me.wild, "on_board": me.on_board, "rank": ahead + 1 if mine else None,
+                               "today": me.day_wild if me.day == timezone.now().date() else 0,
+                               "trophies": trophies[-3:]},
+            "players": joined.count(), "day_max": DAY_MAX, "month": month, "prizes": list(PRIZES),
+            "last_month": {"month": last.month, "winners": [{k: w[k] for k in ("place", "name", "wild", "pulls")}
+                                                            for w in last.winners]} if last and last.winners else None}
 
 
 def join(user, on):

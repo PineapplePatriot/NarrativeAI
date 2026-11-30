@@ -23,6 +23,12 @@ def fired(book, messages):
     return [r["label"] for r in result["report"] if r["status"] == "included"]
 
 
+
+def tomatoes_month():
+    """This month's leaderboard key (the board is monthly: mainapp/tomatoes.py)."""
+    from mainapp import tomatoes
+    return tomatoes.month_key()
+
 class KeywordMatchingTests(SimpleTestCase):
     def test_keyword_fires_case_insensitive(self):
         book = make_book([{"comment": "Dottore", "keys": ["Dottore"], "content": "A mad scientist."}])
@@ -9040,7 +9046,8 @@ class TomatoMachineTests(TestCase):
         from mainapp.models import TomatoScore
         self.assertEqual(self.machine(action="equip", slot="hat", id="hat_crown").status_code, 400)  # not won yet
         TomatoScore.objects.filter(user=self.user).update(
-            wild=10, on_board=True, machine={"items": {"hat_crown": 1, "badge_fire": 1, "pickle": 1}})
+            wild=10, month=tomatoes_month(), month_wild=10, on_board=True,
+            machine={"items": {"hat_crown": 1, "badge_fire": 1, "pickle": 1}})
         self.assertEqual(self.machine(action="equip", slot="hat", id="badge_fire").status_code, 400)  # wrong slot
         self.machine(action="equip", slot="hat", id="hat_crown")
         self.machine(action="equip", slot="badge", id="badge_fire")
@@ -9211,8 +9218,8 @@ class TomatoBoardTests(TestCase):
         from mainapp.models import TomatoScore
         other = get_user_model().objects.create_user(username="lurker", password="pw12345!")
         champ = get_user_model().objects.create_user(username="champ", password="pw12345!")
-        TomatoScore.objects.create(user=other, wild=900)                  # didn't join: never shown
-        TomatoScore.objects.create(user=champ, wild=500, on_board=True)
+        TomatoScore.objects.create(user=other, wild=900, month=tomatoes_month(), month_wild=900)  # didn't join: never shown
+        TomatoScore.objects.create(user=champ, wild=500, month=tomatoes_month(), month_wild=500, on_board=True)
         self.post({"add": 40, "add_wild": 40})
         b = self.board()
         self.assertEqual([r["name"] for r in b["top"]], ["champ"])
@@ -10378,7 +10385,7 @@ class OrderBoardTests(TestCase):
         G._harvest(g, m, "5,0", rng=self.Rolls())
         self.assertEqual(g["shelf"]["seed_carrot"], G.SHELF_MAX)  # a full shelf: composted
         self.score.machine, self.score.garden = m, g
-        self.score.wild = 200
+        self.score.wild, self.score.month, self.score.month_wild = 200, tomatoes_month(), 200
         self.score.save()
         self.assertEqual(M.spins_left(self.score), 2)  # one on the house + (200 thrown + 160 earned) // 300
         self.assertEqual(M.public(self.score)["toward"], 60)
