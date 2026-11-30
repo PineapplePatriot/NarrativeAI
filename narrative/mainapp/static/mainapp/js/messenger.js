@@ -375,8 +375,11 @@
       );
     }
 
-    var lastUserId = null;
-    msgs.forEach(function (m) { if (m.role === "user") lastUserId = m.id; });
+    var lastUserId = null, unreadIds = {};
+    msgs.forEach(function (m) {
+      if (m.role === "user") { lastUserId = m.id; if (t.waiting && !t.waiting_seen) unreadIds[m.id] = true; }
+      else if (m.role === "assistant") unreadIds = {};  // 🙈 busy: what they sent since their last reply isn't read yet
+    });
     msgs.forEach(function (m) {
       if (m.role === "system" && m.episode && m.episode.id) {  // 🎬 an episode played in person: its card
         var ep = m.episode, pic = ep.cg_url || ep.backdrop || "";
@@ -538,8 +541,9 @@
         '<div class="tg-bubble-meta">' +
           (m.edited ? "<span>edited</span>" : "") +
           "<span>" + esc(m.time || "") + "</span>" +
-          (isUser ? '<span style="color:#a78bfa;font-weight:700;">✓✓</span>' : "") +
-          (isUser && t.waiting && m.id === lastUserId ? '<span class="tg-seen">Seen</span>' : "") +
+          (isUser ? (unreadIds[m.id] ? '<span style="color:var(--tg-muted);font-weight:700;" title="Delivered, not read yet">✓</span>'
+                                     : '<span style="color:#a78bfa;font-weight:700;">✓✓</span>') : "") +
+          (isUser && t.waiting && t.waiting_seen && m.id === lastUserId ? '<span class="tg-seen">Seen</span>' : "") +
         "</div>"
       );
 
@@ -705,17 +709,14 @@
 
       var charPicker = "";
       if (members.length > 1) {
-        charPicker =
-          '<div class="tg-field-group">' +
-            "<label>Character in this chat</label>" +
-            '<select class="tg-select" onchange="TG.selectDrawerChar(this.value)">' +
-              members
-                .map(function (m) {
-                  return '<option value="' + esc(m.slug) + '" ' + (m.slug === cur.slug ? "selected" : "") + ">" + esc(m.name) + "</option>";
-                })
-                .join("") +
-            "</select>" +
-          "</div>";
+        charPicker =  // 👥 everyone in the chat, one tap away (their setup and pictures below)
+          '<div class="tg-field-group"><label>Who you\'re editing</label><div class="tg-group-tabs">' +
+            members.map(function (m) {
+              return '<button type="button" class="tg-group-tab' + (m.slug === cur.slug ? " on" : "") + '" aria-pressed="' + (m.slug === cur.slug) +
+                '" onclick="TG.selectDrawerChar(\'' + esc(m.slug) + '\')">' + avatarHtml(m.avatar_url, m.name, "tg-msg-avatar") +
+                "<span><b>" + esc(m.display_name || m.name) + "</b></span></button>";
+            }).join("") +
+          "</div></div>";
       }
 
       var voices = STATE.voices || [];
@@ -951,7 +952,7 @@
           '<label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;cursor:pointer;">' +
             '<input type="checkbox" id="drwThreadLeaveOnRead" ' + (t.leave_on_read ? "checked" : "") + ' style="margin-top:3px">' +
             "<span>🙈 <b>They can leave me on read</b><br><small style=\"color:var(--tg-muted)\">Now and then, when it fits (they were busy, " +
-            "or teasing, annoyed, petty), they answer up to 5 real minutes later. Your message shows as Seen meanwhile.</small></span>" +
+            "or teasing, annoyed, petty), they answer up to 5 real minutes later. Left on purpose, your message shows as Seen; busy, it stays unread.</small></span>" +
           "</label>" +
           '<label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;cursor:pointer;margin-top:8px;">' +
             '<input type="checkbox" id="drwThreadSubtextLive" ' + (t.subtext_live ? "checked" : "") + ' style="margin-top:3px">' +
@@ -1274,18 +1275,66 @@
     return '<div class="tg-setup"><div class="tg-setup-head">🥔 <b>Bulba</b> · the group</div>' + body + err + "</div>";
   }
 
+  // 📇 One person's card: the texting profile, every picture they have, their roleplay card (filled in after)
+  function personCard(m, rpId) {
+    var you = (STATE.user_profile && STATE.user_profile.display_name) || "you";
+    var fill = function (x) { return String(x || "").replace(/\{\{user\}\}/gi, you).replace(/\{\{char\}\}/gi, m.name); };
+    var row = function (label, text) { return text ? "<dt>" + esc(label) + "</dt><dd>" + esc(fill(text)) + "</dd>" : ""; };
+    var pics = [m.neutral_url].concat(m.extra_refs || []).filter(Boolean);
+    return '<div class="tg-card-top">' + (m.avatar_url || m.neutral_url ? '<img src="' + esc(m.avatar_url || m.neutral_url) + '" alt="" onclick="TG.viewImage(this.src)">' : '<div class="tg-card-noimg">' + esc((m.name || "?")[0]) + "</div>") +
+        '<div><h3>' + esc(m.display_name || m.name) + " " + esc(m.status_emoji || "") + "</h3>" +
+        '<div class="tg-card-handle">' + esc(m.handle || "") + ' · <span class="tg-card-mode">' + (m.mode === "modern_au" ? "🌆 Modern AU" : "🏰 Their own world") + "</span>" +
+        (m.set_up ? "" : ' · <span class="tg-card-warn">not set up for texting yet</span>') + "</div>" +
+        (m.bio ? '<p class="tg-card-bio">' + esc(m.bio) + "</p>" : "") + "</div></div>" +
+      '<h4>📱 On the phone</h4><dl class="tg-card-dl">' +
+        row("Why you text", m.scenario) + row("Who they are here", m.modern_persona) + row("How they text", m.texting_style) +
+        row("How they look", m.appearance_notes) + row("Voice", m.voice_id) + "</dl>" +
+      (pics.length ? '<h4>🖼️ Their pictures</h4><div class="tg-card-pics">' + pics.map(function (u) { return '<img src="' + esc(u) + '" alt="" onclick="TG.viewImage(this.src)">'; }).join("") + "</div>" : "") +
+      '<h4>📖 Their roleplay card</h4><div id="' + rpId + '" class="tg-card-rp">Loading…</div>' +
+      '<div class="tg-card-actions"><button type="button" class="tg-setup-go" onclick="document.getElementById(\'tgCard\').classList.remove(\'open\'); selectedDrawerCharSlugSet(\'' + esc(m.slug) + '\'); TG.openDrawer(\'char\')">⚙️ Edit texting setup & pictures</button>' +
+      '<a class="tg-setup-ghost" href="' + esc(m.edit_url || "#") + '" target="_blank" rel="noopener">✏️ Edit their card ↗</a>' +
+      '<button type="button" class="tg-setup-ghost" onclick="document.getElementById(\'tgCard\').classList.remove(\'open\'); TG.openBulba()">🥔 Ask Bulba</button></div>';
+  }
+  function fillRoleplayCard(m, rpId) {
+    fetch(window.TG_CFG.quick.replace("__slug__", encodeURIComponent(m.slug)), { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (q) {
+        var el = document.getElementById(rpId); if (!el) return;
+        if (!q) { el.textContent = "Couldn't load the card."; return; }
+        var people = (q.people || []).map(function (p) {
+          return "<p><b>" + esc(p.name) + "</b>" + (p.identity ? ": " + esc(p.identity) : "") + "</p>" + (p.temperament ? '<p class="tg-card-small">' + esc(p.temperament) + "</p>" : "");
+        }).join("");
+        el.innerHTML = (q.tagline ? '<p class="tg-card-bio">' + esc(q.tagline) + "</p>" : "") + people +
+          (q.about ? "<p>" + esc(q.about) + "</p>" : "") +
+          '<a class="tg-card-link" href="' + esc(q.edit_url) + '" target="_blank" rel="noopener">Open the full card ↗</a>';
+      })
+      .catch(function () { var el = document.getElementById(rpId); if (el) el.textContent = "Couldn't load the card."; });
+  }
+
   // --- 🧭 Before you start: memory, leave-on-read, who you are in this chat (once per chat) ---
   var startSkipped = {}, startState = {};
+  var newChatKind = "chat";
+  var groupCardSlug = null;  // 👥 whose card the group panel shows
   function startCard(t) {
     var st = startState[t.id] || (startState[t.id] = { share: t.share_memory !== false, lor: !!t.leave_on_read, mode: t.group_mode || "conversation",
-      sl: !!t.subtext_live, stt: !!t.subtext_talk,
+      sl: !!t.subtext_live, stt: !!t.subtext_talk, scenario: t.scenario_override || "",
       own: !!(t.persona && (t.persona.name || t.persona.description)), name: (t.persona || {}).name || "", desc: (t.persona || {}).description || "" });
     var who = t.is_group ? "them" : esc((t.members && t.members[0] && t.members[0].name) || "them");
     var radio = function (name, val, on, label) {
       return '<label class="tg-start-opt' + (on ? " on" : "") + '"><input type="radio" name="' + name + '" ' + (on ? "checked" : "") +
         ' onchange="TG.startSet(' + t.id + ', \'' + name + '\', ' + val + ')">' + label + "</label>";
     };
+    var ideas = function (list, pick) {
+      return list && list.length ? '<div class="tg-suggest">' + list.map(function (x, i) {
+        return '<button type="button" onclick="TG.' + pick + '(' + t.id + ', ' + i + ')">' + esc(x) + "</button>";
+      }).join("") + "</div>" : "";
+    };
     return '<div class="tg-setup tg-start" id="tgStart"><div class="tg-setup-head">🧭 <b>Before you start</b></div>' +
+      // 🥔 this chat's own story: what it's about (each chat has its own, even with someone already set up)
+      "<p><b>📍 What's this chat about?</b> <small>(optional)</small></p>" +
+      '<textarea rows="2" placeholder="How you know each other here, what\'s going on when it starts…" oninput="TG.startSet(' + t.id + ', \'scenario\', this.value, true)">' + esc(st.scenario) + "</textarea>" +
+      '<div class="tg-setup-row"><button type="button" class="tg-setup-ghost" onclick="TG.startIdeas(' + t.id + ', \'scenario\', this)">🥔 Ideas from Bulba</button></div>' +
+      ideas(st.scenarioIdeas, "startUseScenario") +
       "<p><b>🧠 Memory.</b> Should " + who + " remember what happened in your roleplay chats?</p>" +
       '<div class="tg-start-row">' + radio("share", "true", st.share, "Yes, share story memory") + radio("share", "false", !st.share, "No, texting stands apart") + "</div>" +
       (t.is_group ? "<p><b>👥 How should the group talk?</b></p>" +
@@ -1303,7 +1352,9 @@
       '<div class="tg-start-row">' + radio("own", "false", !st.own, "My usual persona" + (t.usual_persona ? " (" + esc(t.usual_persona) + ")" : "")) +
         radio("own", "true", st.own, "Someone else, for this chat only") + "</div>" +
       (st.own ? '<input type="text" class="tg-input" placeholder="Name" value="' + esc(st.name) + '" oninput="TG.startSet(' + t.id + ', \'name\', this.value, true)">' +
-        '<textarea rows="3" placeholder="Who you are in this chat: age, job, how you know them, anything they should know" oninput="TG.startSet(' + t.id + ', \'desc\', this.value, true)">' + esc(st.desc) + "</textarea>" : "") +
+        '<textarea rows="3" placeholder="Who you are in this chat: age, job, how you know them, anything they should know" oninput="TG.startSet(' + t.id + ', \'desc\', this.value, true)">' + esc(st.desc) + "</textarea>" +
+        '<div class="tg-setup-row"><button type="button" class="tg-setup-ghost" onclick="TG.startIdeas(' + t.id + ', \'persona\', this)">🥔 Ideas from Bulba</button></div>' +
+        ideas(st.personaIdeas, "startUsePersona") : "") +
       '<div class="tg-setup-row"><button type="button" class="tg-setup-go" onclick="TG.startSave(' + t.id + ')">Start texting</button>' +
       '<button type="button" class="tg-setup-ghost" onclick="TG.startLater(' + t.id + ')">Later</button></div>' +
       '<p class="tg-card-small">All of it can be changed later in Time & Look.</p></div>';
@@ -1686,17 +1737,22 @@
         '<div class="tg-card-top"><div class="tg-avatar tg-group-pic">' + threadAvatarInner(t) + "</div>" +
           "<div><h3>" + esc(t.title) + '</h3><div class="tg-card-handle">👥 ' + (t.members || []).length + " members</div></div></div>" +
         (t.scenario_override ? '<p class="tg-card-small"><b>Their story:</b> ' + esc(t.scenario_override) + "</p>" : "") +
-        '<div class="tg-group-members">' + (t.members || []).map(function (m) {
-          return '<button type="button" class="tg-group-member" onclick="TG.openCard(\'' + esc(m.slug) + '\')">' +
-            avatarHtml(m.avatar_url, m.name, "tg-msg-avatar") + "<span><b>" + esc(m.display_name || m.name) + "</b>" +
-            (about(m) ? "<small>" + esc(about(m)) + "</small>" : "") + "</span></button>";
+        '<div class="tg-group-tabs" role="tablist" aria-label="Members">' + (t.members || []).map(function (m) {
+          return '<button type="button" role="tab" class="tg-group-tab' + (m.slug === groupCardSlug ? " on" : "") + '" aria-selected="' + (m.slug === groupCardSlug) +
+            '" onclick="TG.groupCardTab(\'' + esc(m.slug) + '\')">' + avatarHtml(m.avatar_url, m.name, "tg-msg-avatar") +
+            "<span><b>" + esc(m.display_name || m.name) + "</b>" + (about(m) ? "<small>" + esc(about(m)) + "</small>" : "") + "</span></button>";
         }).join("") + "</div>" +
+        (groupCardSlug ? '<div class="tg-group-person">' + personCard((t.members || []).find(function (m) { return m.slug === groupCardSlug; }) || {}, "tgGroupRp") + "</div>"
+                       : '<p class="tg-card-small">Tap someone to see their whole card here: how they text, their pictures, their roleplay card.</p>') +
         '<div class="tg-group-pic-actions"><label class="tg-setup-ghost">📤 Upload a group picture<input type="file" accept="image/*" hidden onchange="TG.groupPicUpload(this.files[0])"></label>' +
           '<button type="button" class="tg-setup-ghost" onclick="TG.groupPicMake()">✨ Make one of them together</button>' +
           (t.avatar_url ? '<button type="button" class="tg-setup-ghost" onclick="TG.groupPicClear()">↺ Their own pictures, side by side</button>' : "") +
         "</div><p class=\"tg-card-small\" id=\"tgGroupPicNote\">Members may change it themselves now and then, like their own profile pictures.</p></div>";
       box.classList.add("open");
+      var shown = (t.members || []).find(function (m) { return m.slug === groupCardSlug; });
+      if (shown) fillRoleplayCard(shown, "tgGroupRp");
     },
+    groupCardTab: function (slug) { groupCardSlug = groupCardSlug === slug ? null : slug; TG.openGroupCard(); },
     groupPicDone: function (res) {
       if (res && res.thread) { STATE.active_thread = res.thread; renderActiveThread(); TG.openGroupCard(); }
     },
@@ -1733,39 +1789,11 @@
         document.addEventListener("keydown", function (e) { if (e.key === "Escape") box.classList.remove("open"); });
         document.body.appendChild(box);
       }
-      var you = (STATE.user_profile && STATE.user_profile.display_name) || "you";
-      var fill = function (x) { return String(x || "").replace(/\{\{user\}\}/gi, you).replace(/\{\{char\}\}/gi, m.name); };
-      var row = function (label, text) { return text ? "<dt>" + esc(label) + "</dt><dd>" + esc(fill(text)) + "</dd>" : ""; };
-      var pics = [m.neutral_url].concat(m.extra_refs || []).filter(Boolean);
       box.innerHTML = '<div class="tg-card" role="dialog" aria-label="' + esc(m.name) + '">' +
         '<button type="button" class="tg-card-x" onclick="document.getElementById(\'tgCard\').classList.remove(\'open\')" aria-label="Close">✕</button>' +
-        '<div class="tg-card-top">' + (m.avatar_url || m.neutral_url ? '<img src="' + esc(m.avatar_url || m.neutral_url) + '" alt="" onclick="TG.viewImage(this.src)">' : '<div class="tg-card-noimg">' + esc((m.name || "?")[0]) + "</div>") +
-          '<div><h3>' + esc(m.display_name || m.name) + " " + esc(m.status_emoji || "") + "</h3>" +
-          '<div class="tg-card-handle">' + esc(m.handle || "") + ' · <span class="tg-card-mode">' + (m.mode === "modern_au" ? "🌆 Modern AU" : "🏰 Their own world") + "</span>" +
-          (m.set_up ? "" : ' · <span class="tg-card-warn">not set up for texting yet</span>') + "</div>" +
-          (m.bio ? '<p class="tg-card-bio">' + esc(m.bio) + "</p>" : "") + "</div></div>" +
-        '<h4>📱 On the phone</h4><dl class="tg-card-dl">' +
-          row("Why you text", m.scenario) + row("Who they are here", m.modern_persona) + row("How they text", m.texting_style) +
-          row("How they look", m.appearance_notes) + row("Voice", m.voice_id) + "</dl>" +
-        (pics.length ? '<div class="tg-card-pics">' + pics.map(function (u) { return '<img src="' + esc(u) + '" alt="" onclick="TG.viewImage(this.src)">'; }).join("") + "</div>" : "") +
-        '<h4>📖 Their roleplay card</h4><div id="tgCardRp" class="tg-card-rp">Loading…</div>' +
-        '<div class="tg-card-actions"><button type="button" class="tg-setup-go" onclick="document.getElementById(\'tgCard\').classList.remove(\'open\'); selectedDrawerCharSlugSet(\'' + esc(m.slug) + '\'); TG.openDrawer(\'char\')">⚙️ Edit texting setup</button>' +
-        '<button type="button" class="tg-setup-ghost" onclick="document.getElementById(\'tgCard\').classList.remove(\'open\'); TG.openBulba()">🥔 Ask Bulba</button></div>' +
-        "</div>";
+        personCard(m, "tgCardRp") + "</div>";
       box.classList.add("open");
-      fetch(window.TG_CFG.quick.replace("__slug__", encodeURIComponent(m.slug)), { credentials: "same-origin" })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (q) {
-          var el = document.getElementById("tgCardRp"); if (!el) return;
-          if (!q) { el.textContent = "Couldn't load the card."; return; }
-          var people = (q.people || []).map(function (p) {
-            return "<p><b>" + esc(p.name) + "</b>" + (p.identity ? ": " + esc(p.identity) : "") + "</p>" + (p.temperament ? '<p class="tg-card-small">' + esc(p.temperament) + "</p>" : "");
-          }).join("");
-          el.innerHTML = (q.tagline ? '<p class="tg-card-bio">' + esc(q.tagline) + "</p>" : "") + people +
-            (q.about ? "<p>" + esc(q.about) + "</p>" : "") +
-            '<a class="tg-card-link" href="' + esc(q.edit_url) + '" target="_blank" rel="noopener">Open the full card ↗</a>';
-        })
-        .catch(function () { var el = document.getElementById("tgCardRp"); if (el) el.textContent = "Couldn't load the card."; });
+      fillRoleplayCard(m, "tgCardRp");
     },
 
     // 💬 Chat files: every chat with the same character(s), a new one, branches, rename, delete
@@ -1834,10 +1862,27 @@
       if (!quiet) renderActiveThread();
     },
     startLater: function (id) { startSkipped[id] = true; renderActiveThread(); },
+    startIdeas: function (id, what, btn) {  // 🥔 Bulba's ideas for this chat's scenario, or who you are in it
+      var st = startState[id]; if (!st) return;
+      btn.disabled = true; btn.textContent = "🥔 Thinking…";
+      apiPost({ action: "suggest", thread_id: id, what: what, hint: what === "persona" ? st.scenario || "" : "" }).then(function (res) {
+        st[what === "persona" ? "personaIdeas" : "scenarioIdeas"] = res.ideas; renderActiveThread();
+      }).catch(function (e) { btn.disabled = false; btn.textContent = "🥔 Ideas from Bulba"; alert(e.message); });
+    },
+    startUseScenario: function (id, i) {
+      var st = startState[id]; if (!st || !st.scenarioIdeas) return;
+      st.scenario = st.scenarioIdeas[i]; st.scenarioIdeas = null; renderActiveThread();
+    },
+    startUsePersona: function (id, i) {  // "Name — who they are"
+      var st = startState[id]; if (!st || !st.personaIdeas) return;
+      var x = st.personaIdeas[i], cut = x.split(/\s+[—–-]\s+/);
+      st.own = true; st.name = cut[0].trim().slice(0, 80); st.desc = (cut.slice(1).join(" — ") || x).trim();
+      st.personaIdeas = null; renderActiveThread();
+    },
     startSave: function (id) {
       var st = startState[id]; if (!st) return;
       apiPost({ action: "thread_settings", thread_id: id, started: true, share_memory: st.share, leave_on_read: st.lor,
-                subtext_live: !!st.sl, subtext_talk: !!st.stt,
+                subtext_live: !!st.sl, subtext_talk: !!st.stt, scenario_override: st.scenario || "",
                 group_mode: st.mode || "conversation",
                 persona: st.own ? { name: st.name, description: st.desc } : {} })
         .then(function (res) { STATE.active_thread = res.thread; renderActiveThread(); })
@@ -3239,7 +3284,7 @@
           .map(function (c) {
             return (
               '<label class="tg-char-pick-row">' +
-                '<input type="checkbox" name="newChatChar" value="' + esc(c.slug) + '">' +
+                '<input type="' + (newChatKind === "group" ? "checkbox" : "radio") + '" name="newChatChar" value="' + esc(c.slug) + '">' +
                 avatarHtml(c.avatar_url, c.display_name || c.name, "tg-msg-avatar") +
                 "<div>" +
                   '<div style="font-weight:600;font-size:13.5px;">' + esc(c.display_name || c.name) + "</div>" +
@@ -3254,13 +3299,29 @@
       document.getElementById("newChatScenario").value = "";
       document.getElementById("modalNewChat").classList.add("open");
     },
+    newChatKind: function (kind) {  // 💬 one person, or 👥 a group: different chats, different settings
+      newChatKind = kind;
+      document.querySelectorAll(".tg-newchat-kind [data-kind]").forEach(function (b) {
+        b.classList.toggle("on", b.dataset.kind === kind); b.setAttribute("aria-checked", b.dataset.kind === kind);
+      });
+      document.getElementById("newChatTitleLabel").textContent = kind === "group" ? "Group name (optional)" : "Chat name (optional)";
+      document.getElementById("newChatHint").textContent = kind === "group"
+        ? "Tick two or more. They text you and each other; whether they also talk among themselves is asked when it starts."
+        : "Pick who you're texting. Each chat is its own: its own scenario, and who you are in it.";
+      document.getElementById("newChatScenario").placeholder = kind === "group"
+        ? "e.g. Everyone is stuck in the city during a power cut and texting in the group…"
+        : "e.g. You met at the night market last week and swapped numbers…";
+      var title = document.getElementById("newChatTitle").value, scenario = document.getElementById("newChatScenario").value;
+      TG.openNewChatModal();
+      document.getElementById("newChatTitle").value = title; document.getElementById("newChatScenario").value = scenario;
+    },
 
     submitNewChat: function () {
       var checked = Array.from(document.querySelectorAll('input[name="newChatChar"]:checked')).map(function (el) {
         return el.value;
       });
-      if (!checked.length) {
-        alert("Tick at least one character.");
+      if (!checked.length || (newChatKind === "group" && checked.length < 2)) {
+        alert(newChatKind === "group" ? "Tick at least two for a group." : "Pick who you're texting.");
         return;
       }
       var title = document.getElementById("newChatTitle").value.trim();
@@ -3268,8 +3329,8 @@
       apiPost({
         action: "create_thread",
         character_slugs: checked,
-        is_group: checked.length > 1 || Boolean(title),
-        force_new: checked.length > 1 || Boolean(title) || Boolean(scenario),
+        is_group: newChatKind === "group",
+        force_new: true,  // + always makes a new chat; an existing one is opened from the list
         title: title,
         scenario_override: scenario,
       }).then(function (res) {

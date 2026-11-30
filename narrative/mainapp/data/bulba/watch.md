@@ -41,6 +41,9 @@ note nothing for it. Never invent a slip to have something to say.
 - **negated_action**: a beat that opens with what a character does NOT do before what they do ("She doesn't
   step back. She tips her chin up instead."; "He doesn't answer. He just looks at her."). Quote the "doesn't"
   sentence. Not a slip when not doing something IS the event (a refusal, a promise kept, a door left shut on purpose).
+- **coy_evasion**: a direct question met with a coy dodge instead of an answer ("wouldn't you like to know",
+  "maybe 😏", "that's for me to know", "guess"), reply after reply. Quote the dodge. Not a slip when keeping it
+  secret is the point of the moment, or the tease comes with a real answer.
 - **ending_formula**: the reply ends the same kind of way every time: a question to them, a cliffhanger, an
   interruption, or a profound one-liner ("You're either very brave or very cruel"). Quote the ending.
 - **pet_phrase**: one of this model's known stock phrases or habits (listed below), or any phrase

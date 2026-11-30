@@ -28,6 +28,7 @@ PROTECTED = re.compile(r"\[\[extra \d+\]\]|<[^>]{1,80}>|\{\{(?:char|user)\}\}")
 MEANING = {
     "same_openings": "sentence after sentence starts the same way (he… he… he…)",
     "staccato": "drama made of fragments (\"The key. His hand. Still.\"): join them into complete sentences",
+    "coy_evasion": "dodging questions with coy non-answers (\"wouldn't you like to know\", \"maybe 😏\"): answer them",
     "negated_action": "telling what a character doesn't do before what they do (\"She doesn't step back. She tips her "
                       "chin up instead.\"): keep only what they do",
     "corrective_contrast": "feelings defined by what they're not (\"It wasn't anger. It was something older.\"): say it directly",
@@ -112,7 +113,7 @@ def due(user, chat_obj, messages):
 
 # 🛡 Prevention: what the reply itself is asked to avoid (cheaper than fixing it afterwards). The witty-writing
 # family always; the habits they asked polish to fix, too
-ALWAYS_AVOID = ("theme_saturation", "quiet_menace", "absolutes", "epigram", "quip_loop", "negated_action")
+ALWAYS_AVOID = ("theme_saturation", "quiet_menace", "absolutes", "epigram", "quip_loop", "negated_action", "coy_evasion")
 
 
 # 🧭 Habits a "don't" doesn't cure (models, Gemini and MiMo especially, drift back to what they're told to avoid, and
@@ -128,10 +129,14 @@ STEER = {
     "decorative_stacking": "One precise description per thing, then move on.",
     "ending_formula": "End on the scene's own last beat, not on a question or a cliffhanger line.",
     "same_openings": "Vary how sentences begin: not two in a row starting with the same word or name.",
+    "theme_saturation": "Talk about people, plans and feelings in plain everyday words, the way anyone would; the "
+                        "vocabulary of their job only when they're at work, talking about work.",
+    "coy_evasion": "When asked something, answer it: yes, no, or the actual thing. A tease is fine on top of a real "
+                   "answer, never instead of one.",
     "negated_action": "Describe what each character does, start each beat on the action itself; leave out what "
                       "they don't do or hold back from doing.",
 }
-STEER_MAX = 4
+STEER_MAX = 6
 FLAGGED_FOR = 20  # replies a habit Watch caught in this chat keeps being steered against
 
 
@@ -211,6 +216,11 @@ def others_before(messages, index, role="assistant"):
 # then only the flagged sentences. English and Ukrainian/Russian forms where they're common.
 _I = re.I | re.U
 DETECTORS = {
+    # "wouldn't you like to know" / "maybe 😏" / "that's classified": a dodge where an answer should be
+    "coy_evasion": re.compile(
+        r"\b(wouldn'?t you like to know|that'?s for me to know|that'?s classified|guess you'?ll (?:have to|never) "
+        r"(?:find out|know)|a lady never tells|a gentleman never tells|i'?ll never tell|you'?ll see\b|"
+        r"maybe,? maybe not|wouldn'?t you want to know|хотів би знати|хотіла б знати|багато будеш знати)", _I),
     "stock_reactions": re.compile(
         r"\b(jaw (?:tighten|clench|set)|clench(?:es|ed|ing)? (?:his|her|their) (?:jaw|fists?|hands?)|"
         r"unclench|breath (?:caught|hitched|he didn't know|she didn't know)|swallow(?:s|ed)? hard|"

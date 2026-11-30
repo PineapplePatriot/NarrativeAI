@@ -1782,3 +1782,17 @@ body.tg-bulba-open .tg-header-actions .tg-hdr-btn > span, body.tg-bulba-open #hd
 .tg-group-member small { color: var(--tg-muted, #94a3b8); font-size: 12.5px; line-height: 1.4; }
 .tg-group-pic-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .tg-group-pic-actions label { cursor: pointer; }
+/* 💬 / 👥 the new-chat modal's two kinds */
+.tg-newchat-kind { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tg-newchat-kind button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; border-radius: 12px;
+  border: 1px solid var(--tg-border); background: var(--tg-panel-alt); color: var(--tg-text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.tg-newchat-kind button small { font-weight: 400; color: var(--tg-muted); font-size: 12px; }
+.tg-newchat-kind button.on { border-color: var(--tg-accent); background: rgba(167, 139, 250, 0.15); }
+/* 👥 the group panel: a tab per member, their whole card below */
+.tg-group-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.tg-group-tab { flex: 0 0 auto; display: flex; gap: 8px; align-items: center; max-width: 230px; text-align: left; padding: 8px 10px;
+  border-radius: 12px; border: 1px solid var(--tg-border); background: var(--tg-panel-alt); color: var(--tg-text); font: inherit; cursor: pointer; }
+.tg-group-tab span { display: flex; flex-direction: column; min-width: 0; font-size: 13px; }
+.tg-group-tab small { color: var(--tg-muted); font-size: 11.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tg-group-tab.on { border-color: var(--tg-accent); background: rgba(167, 139, 250, 0.14); }
+.tg-group-person { border-top: 1px solid var(--tg-border); padding-top: 12px; margin-top: 4px; }

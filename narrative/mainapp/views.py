@@ -5050,6 +5050,15 @@ def messenger_api(request):
                         continue
                     break
 
+            # 🎉 a lively group talks among themselves after a few quiet minutes (one group per poll)
+            for t in threads:
+                try:
+                    if t.is_group and messenger.lively_due(t, messenger.thread_data(t)):
+                        messenger.among_themselves(request.user, t)
+                        break
+                except Exception as e:  # noqa: BLE001 - the poll must answer
+                    log.info("messenger: lively round skipped: %s", e)
+
             # 🌐 Subtext on its own, in chats that said yes when they started (a shared daily cap)
             subtext_state = None
             try:
@@ -5216,14 +5225,18 @@ def messenger_api(request):
         picked = [char_by_slug[s] for s in slugs if s in char_by_slug]
         if not picked:
             return JsonResponse({"error": "Pick at least one character."}, status=400)
-        is_group = bool(body.get("is_group")) or len(picked) > 1
+        is_group = len(picked) > 1  # a chat is one person; two or more is a group (a name doesn't make one)
+        title = str(body.get("title") or "").strip()
         if not is_group and len(picked) == 1 and not body.get("force_new"):
             thread = messenger.ensure_thread_for_character(request.user, picked[0])
         else:
+            if not title and not is_group:  # a second chat with the same person gets told apart
+                same = sum(1 for t in MessengerThread.objects.filter(user=request.user, is_group=False, characters=picked[0]))
+                title = f"{picked[0].name} · chat {same + 1}" if same else ""
             thread = messenger.create_thread(
                 request.user,
                 picked,
-                title=str(body.get("title") or "").strip(),
+                title=title,
                 is_group=is_group,
                 scenario_override=str(body.get("scenario_override") or "").strip(),
             )
@@ -5717,7 +5730,7 @@ def messenger_api(request):
         thread = MessengerThread.objects.filter(user=request.user, id=body.get("thread_id")).prefetch_related("characters").first()
         if not thread:
             return JsonResponse({"error": "Chat not found."}, status=404)
-        what = body.get("what") if body.get("what") in ("reply", "my_picture", "their_picture", "reminders", "status", "bio", "persona") else "reply"
+        what = body.get("what") if body.get("what") in ("reply", "my_picture", "their_picture", "reminders", "status", "bio", "persona", "scenario") else "reply"
         try:
             ideas = messenger.suggest(request.user, thread, what, body.get("hint") or "")
         except ai_client.AIError as e:

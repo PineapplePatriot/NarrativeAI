@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Screen Hub · Messenger — Narrative AI</title>
   <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=9">
-  <link rel="stylesheet" href="{% static 'mainapp/css/messenger.css' %}?v=43">
+  <link rel="stylesheet" href="{% static 'mainapp/css/messenger.css' %}?v=44">
   <link rel="stylesheet" href="{% static 'mainapp/css/subtext.css' %}?v=5">
   <link rel="stylesheet" href="{% static 'mainapp/css/vn_scenes.css' %}?v=28">
   <link rel="stylesheet" href="{% static 'mainapp/css/cutout.css' %}?v=1">
@@ -283,21 +283,25 @@
   <div class="tg-modal-backdrop" id="modalNewChat">
     <div class="tg-modal">
       <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h3 style="margin:0;">💬 New Chat or Group</h3>
+        <h3 style="margin:0;">💬 Start a chat</h3>
         <button type="button" class="tg-fmt-btn" onclick="TG.closeModals()">✕</button>
       </div>
+      <div class="tg-newchat-kind" role="radiogroup" aria-label="Kind of chat">
+        <button type="button" role="radio" data-kind="chat" class="on" aria-checked="true" onclick="TG.newChatKind('chat')">💬 A chat<small>one person</small></button>
+        <button type="button" role="radio" data-kind="group" aria-checked="false" onclick="TG.newChatKind('group')">👥 A group<small>two or more</small></button>
+      </div>
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-        <p style="margin:0; font-size:13px; color:var(--tg-muted);">Pick one character for 1-on-1, or tick several for a Group Chat.</p>
+        <p style="margin:0; font-size:13px; color:var(--tg-muted);" id="newChatHint">Pick who you're texting. Each chat is its own: its own scenario, and who you are in it.</p>
         <button type="button" class="tg-fmt-btn" onclick="TG.closeModals(); TG.openCreateCharModal();">🥔 Create New Character with Bulba</button>
       </div>
       <div class="tg-char-pick-list" id="newChatCharList"></div>
       <div class="tg-field-group">
-        <label>Group / Chat Title (optional — auto-named if blank)</label>
-        <input type="text" class="tg-input" id="newChatTitle" placeholder="e.g. Late Night Lab Crew">
+        <label id="newChatTitleLabel">Chat name (optional)</label>
+        <input type="text" class="tg-input" id="newChatTitle" placeholder="Named after them if blank">
       </div>
       <div class="tg-field-group">
-        <label>Starting Scenario / Topic (optional)</label>
-        <textarea class="tg-textarea" id="newChatScenario" placeholder="e.g. Everyone is stuck in the city during a power cut and texting in the group chat…"></textarea>
+        <label>Scenario (optional; Bulba can help once it starts)</label>
+        <textarea class="tg-textarea" id="newChatScenario" placeholder="e.g. You met at the night market last week and swapped numbers…"></textarea>
       </div>
       <div style="display:flex; justify-content:flex-end; gap:8px;">
         <button type="button" class="tg-fmt-btn" onclick="TG.closeModals()">Cancel</button>
@@ -426,7 +430,7 @@
     };
   </script>
   <script src="{% static 'users/js/persona_parts.js' %}?v=2"></script>
-  <script src="{% static 'mainapp/js/messenger.js' %}?v=49"></script>
+  <script src="{% static 'mainapp/js/messenger.js' %}?v=50"></script>
   <script src="{% static 'mainapp/js/screen_drafts.js' %}?v=1"></script>
   <script src="{% static 'mainapp/js/screen_lore.js' %}?v=2"></script>
   <script src="{% static 'mainapp/js/subtext.js' %}?v=5"></script>

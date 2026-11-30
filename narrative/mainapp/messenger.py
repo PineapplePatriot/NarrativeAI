@@ -18,6 +18,7 @@ Key capabilities:
   in-world files, ElevenLabs voice notes with `[ >A ]` transcript toggle, Nano Banana casual/tease photos
   using the character's neutral sprite as reference, and profile/bio/status updates by both characters and user.
 """
+from django.urls import reverse
 import base64
 import hashlib
 import json
@@ -882,6 +883,10 @@ def create_messenger_character_with_bulba(user, idea, name="", mode="modern_au",
 # Thread Data & Real-Time Clock / Events
 # ---------------------------------------------------------------------------
 
+def _place_photos(raw):
+    return {str(k)[:120]: str(v)[:500] for k, v in (raw if isinstance(raw, dict) else {}).items() if v}
+
+
 def thread_data(thread):
     raw = thread.data if isinstance(thread.data, dict) else {}
     return {
@@ -919,6 +924,8 @@ def thread_data(thread):
         # 📍 right now, for everyone in the chat: {name: {"where", "around", "wearing"}}; scene_upto = messages read
         "scene": clean_scene(raw.get("scene")),
         "places": clean_places(raw.get("places")),
+        # 📷 the first photo taken at each place: later photos there keep the same room (background reference)
+        "place_photos": _place_photos(raw.get("place_photos")),
         "scene_upto": max(0, int(raw.get("scene_upto") or 0)),
         "continuity_note": raw.get("continuity_note") if isinstance(raw.get("continuity_note"), dict) else None,
         "context_size": raw.get("context_size") if raw.get("context_size") in CONTEXT_SIZES else 30,
@@ -1274,6 +1281,8 @@ def linked_block(user, thread, data):
             if what:
                 lines.append(f"  {who}: {what[:240]}")
         when = _human_elapsed(max(0, chat_now(data) - ts_of(msgs[-1]))) + " ago" if msgs and ts_of(msgs[-1]) else ""
+        if msgs and msgs[-1].get("role") == "user":  # the last word there was theirs: it's answered there, not here
+            lines.append("  (That last message is still unanswered in that chat. It gets its answer there; don't answer it here.)")
         parts.append(f"From your other chat “{other.title}” (with {', '.join(c.name for c in other.characters.all())}"
                      + (f"; last message {when}" if when else "") + "):"
                      + (f"\n  What happened there: {od['memory'][:1200]}" if od["memory"] else "")
@@ -1573,9 +1582,8 @@ def build_messenger_prompt(user, thread, extra_instruction=""):
         time_block += ("\n- LEAVING ON READ IS ALLOWED in this chat: a character may decide not to answer right away, when "
                        "it truly fits: they were busy doing something, or for an emotional reason (teasing, annoyed, "
                        "petty, needing a minute). Then still write their reply now, as they'll send it when they get "
-                       "back to the phone, and put `[LATER: N, why]` at its very start, N = minutes before they answer (1 "
-                       "to 5), why = a word or two (busy at work, asleep, petty). Most replies come at once; don't use it "
-                       "twice in a row.")
+                       "back to the phone, and put `[LATER: why]` at its very start, why = a word or two (busy at work, "
+                       "asleep, petty). Most replies come at once; don't use it twice in a row.")
 
     # ⌨️ models almost never make typos unasked: now and then a fast texter is invited to (never a careful one)
     import random as _r
@@ -1640,7 +1648,9 @@ def build_messenger_prompt(user, thread, extra_instruction=""):
     messages = [{"role": "system", "content": sys_content}]
 
     # Recent conversation history (last 30 bubbles)
-    for m in data["messages"][-data["context_size"]:]:
+    now_ts = time.time()
+    for m in [x for x in data["messages"] if not (x.get("deliver_at") and x["deliver_at"] > now_ts)][-data["context_size"]:]:
+        # (a reply still waiting to arrive isn't sent yet: it isn't part of what was said)
         role = m.get("role")
         if role == "system":
             messages.append({"role": "system", "content": f"[Messenger notice: {m.get('text', '')}]"})
@@ -2344,11 +2354,15 @@ def generate_character_references_from_description(user, character, count=2):
 
     # Step 2: Generate additional reference angles/expressions up to requested count (max 4 extra)
     extra_refs = list(prof.get("extra_refs") or [])
-    extra_variants = [
-        "waist-up candid three-quarter angle showing everyday posture, outfit silhouette, and signature attitude",
-        "close-up angled portrait with a subtle in-character smirk or expressive sideways glance, dynamic lighting",
-        "relaxed candid medium shot in their typical daily environment showing hands, clothing texture, and build",
-        "over-the-shoulder or slightly low-angle candid character reference showing profile and hairstyle details",
+    extra_variants = [  # 🖼️ each one a different shot: distance, angle, pose, expression and light all change
+        "FULL BODY, head to feet in frame, standing three-quarter turned, weight on one leg, arms relaxed; the whole "
+        "outfit and shoes visible; plain light-grey background, even daylight",
+        "SIDE PROFILE, head and shoulders, facing left, looking off into the distance; the hair, ear and jawline from "
+        "the side; dim evening light from one side, dark background",
+        "WAIST-UP, seated at a table, leaning forward on their forearms, mid-laugh or visibly annoyed (whatever is "
+        "truer to them), a real emotion; warm indoor lamp light, a softly blurred room behind",
+        "FROM BEHIND, three-quarter back view, turning their head back over the shoulder toward the camera, slightly "
+        "low angle; cool outdoor overcast light, an out-of-focus street or landscape behind",
     ]
     needed_extra = max(0, min(4 - len(extra_refs), int(count or 2) - (0 if prof.get("neutral_url") else 1)))
     if needed_extra == 0 and len(extra_refs) < 4 and int(count or 1) >= 1 and prof.get("neutral_url"):
@@ -2357,10 +2371,12 @@ def generate_character_references_from_description(user, character, count=2):
     for i in range(needed_extra):
         variant_desc = extra_variants[(len(extra_refs) + i) % len(extra_variants)]
         ref_prompt = (
-            f"Create an additional character reference sheet image of {character.name} keeping the EXACT same face, hair, eyes, "
-            f"proportions, and art style ({style_text}) as the reference portrait.\n"
+            f"Create another reference picture of {character.name}: the SAME PERSON as the attached portrait (exact "
+            f"face, hair, eyes, build, skin, and art style: {style_text}), in a deliberately DIFFERENT shot.\n"
             f"Appearance details: {app_text[:800]}\n"
-            f"Pose & angle: {variant_desc}."
+            f"This shot: {variant_desc}.\n"
+            "Do NOT repeat the portrait's pose, framing, camera angle, expression, background or lighting: the attached "
+            "picture only says who they are. One person, no text, no border, no collage."
         )
         img_bytes, cost = make_picture(user, ref_prompt, references=[neutral_item] if neutral_item else None)
         total_cost += float(cost or 0.0)
@@ -2387,7 +2403,7 @@ SELFIE_CAMERA_ANGLES = (
 
 POV_CAMERA_ANGLES = (
     "first-person point-of-view (POV) rear-camera smartphone snapshot taken from eye level looking down at what is in front of them",
-    "casual rear-camera tabletop / overhead 45-degree angle smartphone photo (maybe their hand or sleeve edge visible near the frame)",
+    "casual rear-camera tabletop / overhead 45-degree angle smartphone photo",
     "rear-camera smartphone snapshot looking out through a window or across their current environment, candid framing",
 )
 
@@ -2446,7 +2462,7 @@ Recent chat messages:
 
 Decide whether {char} is snapping:
 - "selfie" (a photo of themselves in this moment), OR
-- "pov_object" (a rear-camera photo of their food, drink, desk, book, street, pet, or view—without their face, or only their hand/sleeve in frame), OR
+- "pov_object" (a rear-camera photo of their food, drink, desk, book, street, pet, or view, with nobody in it: no face, no hands), OR
 - "candid_medium" (a timer/mirror/friend shot showing {char} in their environment).
 
 Rules:
@@ -2609,6 +2625,11 @@ def generate_messenger_photo(user, character, description="", kind="casual", thr
     refs = load_character_references(character)
     setting_note = "modern-day setting" if prof["mode"] == "modern_au" else "in-world setting"
     here = scene_line(thread_data(thread), character.name) if thread else ""  # 📍 where they are and what they wear
+    # 📷 the place they're at, as an earlier photo showed it: the same room every time
+    where = ((thread_data(thread).get("scene") or {}).get(character.name) or {}).get("where", "").strip() if thread else ""
+    place_key = where.lower()[:120]
+    place_url = thread_data(thread)["place_photos"].get(place_key) if thread and place_key else ""
+    place_img = _read_storage_image(place_url) if place_url else None
 
     if shot_type == "pov_object":
         # No people in it: their portraits stay out (image models copy whoever is in a reference). With an art style in
@@ -2616,9 +2637,10 @@ def generate_messenger_photo(user, character, description="", kind="casual", thr
         refs = [] if prof.get("art_style_notes") else refs[:1]
         subject = re.sub(r"^\s*no people\s*:\s*", "", desc_clean, flags=re.I)
         prompt = (
-            f"Create a candid smartphone photo taken by {character.name} in a {setting_note}, of what they're looking at.\n"
-            f"NO PEOPLE: nobody is in this photo. {character.name} does not appear (no face, no body, no reflection); "
-            f"at most a hand holding something, if that's natural.\n"
+            f"Create a candid photo taken by {character.name} with their phone's camera in a {setting_note}, of what "
+            f"they're looking at.\n"
+            f"NO PEOPLE: nobody is in this photo. {character.name} does not appear: no face, no body, no reflection, "
+            f"and no hands or arms either (a hand in frame never looks like theirs).\n"
             + (f"The attached picture is a STYLE REFERENCE ONLY: copy its art style, rendering, lighting and colours, and "
                f"never the person in it.\n" if refs else "")
             + f"CRITICAL STYLE LOCK: art style: {art_style}. Do NOT switch to stock photorealism if the style is illustrated/anime, and vice versa.\n"
@@ -2628,9 +2650,9 @@ def generate_messenger_photo(user, character, description="", kind="casual", thr
         )
     else:
         style_note = (
-            "candid smartphone photo / selfie sent in a private chat app, natural atmospheric lighting, expressive and in-character"
+            "candid photo / selfie taken with a phone's camera, natural atmospheric lighting, expressive and in-character"
             if kind != "tease"
-            else "teasing candid smartphone photo / mirror selfie sent in a private chat app, atmospheric lighting, in-character"
+            else "teasing candid photo / mirror selfie taken with a phone's camera, atmospheric lighting, in-character"
         )
         prompt = (
             f"Create a {style_note} ({setting_note}) of {character.name}.\n"
@@ -2646,6 +2668,15 @@ def generate_messenger_photo(user, character, description="", kind="casual", thr
             + (f"\nHOW FAR IT GOES (binding): {PHOTO_MOODS[mood][1]}." if kind == "tease" else "")
         )
 
+    if place_img and len(refs) < 5:  # 📷 the same place as before
+        refs = refs + [place_img]
+        prompt += (f"\nPLACE REFERENCE: attached picture {len(refs)} is an earlier photo of {where}. Keep that place the "
+                   "same (layout, furniture, objects, colours, light); a different angle or spot in it is fine. It is "
+                   "a reference for the place only: never copy anyone in it.")
+    # 📱 image models like to draw a phone showing the photo: the picture IS the photo
+    prompt += ("\nOUTPUT: the photo itself, filling the whole frame. Not a picture of a phone or screen showing the "
+               "photo: no chat app, no camera interface, no status bar, no frame or border around it. (A phone they "
+               "hold in a mirror selfie is fine.)")
     other = plus_one(character, thread, desc_clean, also) if shot_type != "pov_object" else None
     if other:  # 👥 the second person's own picture, so they look like themselves too
         their = load_character_references(other)[:1]
@@ -2668,7 +2699,22 @@ def generate_messenger_photo(user, character, description="", kind="casual", thr
         people=character.name + (f" and {other.name}" if other else ""))
     rel_path = f"messenger/photos/{character.slug}-{uuid.uuid4().hex[:8]}.png"
     saved_path = default_storage.save(rel_path, ContentFile(img_bytes))
-    return default_storage.url(saved_path), cost
+    url = default_storage.url(saved_path)
+    if thread and place_key and not place_url and shot_type == "pov_object" and not other:
+        remember_place_photo(thread, place_key, url)  # the first photo of the place: later ones match it
+    return url, cost
+
+
+def remember_place_photo(thread, key, url):
+    """📷 Keep the first no-people photo taken at a place as that place's look (read fresh, only this key changes)."""
+    thread.refresh_from_db(fields=["data"])
+    raw = dict(thread.data or {})
+    photos = _place_photos(raw.get("place_photos"))
+    if key not in photos:
+        photos[key] = url
+        raw["place_photos"] = dict(list(photos.items())[-30:])
+        thread.data = raw
+        thread.save(update_fields=["data"])
 
 
 # ---------------------------------------------------------------------------
@@ -2855,12 +2901,15 @@ def post_own_status(user, character, thread=None):
     return story
 
 
-ONE_REF_SHOTS = (
+ONE_REF_SHOTS = (  # the neutral portrait, then four shots that each change distance, angle, pose, emotion and light
     "a clean chest-up three-quarter portrait, calm in-character expression",
-    "a waist-up candid shot that shows their outfit and posture",
-    "a close-up with an expressive in-character look, dynamic light",
-    "a relaxed medium shot in their usual surroundings, hands and clothes visible",
-    "a three-quarter view from a slightly low angle, profile and hair visible",
+    "FULL BODY, head to feet in frame, standing three-quarter turned, weight on one leg; the whole outfit and shoes "
+    "visible; plain light-grey background, even daylight",
+    "SIDE PROFILE, head and shoulders, facing left, looking off into the distance; dim evening light from one side",
+    "WAIST-UP, seated, leaning forward on their forearms, mid-laugh or visibly annoyed (whatever is truer to them); "
+    "warm lamp light, a softly blurred room behind",
+    "FROM BEHIND, three-quarter back view, turning their head back over the shoulder toward the camera, slightly low "
+    "angle; cool overcast outdoor light",
 )
 
 
@@ -2964,6 +3013,9 @@ def one_reference(user, character, slot):
             raise ai_client.AIError("Make the neutral portrait first: the other references are made from it.")
         refs, shot = [neutral], ONE_REF_SHOTS[1 + min(slot, 3)]
     same = "Keep them the SAME person as in the reference pictures: same face, hair, eyes, skin and build. " if refs else ""
+    if slot >= 0:
+        same += ("Do NOT repeat the reference's pose, framing, angle, expression, background or light: it only says "
+                 "who they are. ")
     img, _ = make_picture(user, f"{same}Draw {character.name} in {setting}: {shot}.\nHow they look: {look}\n"
                                 f"Art style: {style}.", references=refs)
     url = default_storage.url(default_storage.save(f"messenger/refs/{character.slug}-{uuid.uuid4().hex[:8]}.png", ContentFile(img)))
@@ -3065,6 +3117,10 @@ def suggest(user, thread, what, hint=""):
         task = (f"Suggest 3 different people {me} could be in this chat, fitting what's set up (the scenario, how they "
                 f"know each other): each as \"Name — one or two sentences: who they are here and what they're to "
                 f"{names}\". Vary them (one close and familiar, one with some friction, one surprising).")
+    elif what == "scenario":  # 🥔 a new chat with someone already set up: what this chat is about
+        task = (f"Suggest 3 different scenarios for this new chat between {me} and {names}: each 1-2 sentences on how "
+                f"they know each other here and what's going on when the texting starts, true to who they are. Vary "
+                f"them (one easy and familiar, one with something unresolved, one that starts with a small event).")
     elif what == "status":
         task = (f"Suggest 3 statuses {me} could post on their messenger profile right now (one emoji, a space, then "
                 "a short line, like a real status), from what's going on in the chat and their day.")
@@ -3310,6 +3366,24 @@ def delivered(messages, now=None):
     return [m for m in messages if not m.get("deliver_at") or m["deliver_at"] <= now]
 
 
+BUSY_REASON = re.compile(r"busy|work|meeting|class|sleep|asleep|shift|lab|driving|gym|shower|out|phone died|"
+                         r"зайнят|робот|сплю|зайня|за кермом", re.I)
+
+
+def waiting_seen(data, now=None):
+    """While a reply waits: did they read the message (left on read on purpose) or haven't they seen it yet (busy)?"""
+    now = now or time.time()
+    waiting = [m for m in data["messages"] if m.get("deliver_at") and m["deliver_at"] > now]
+    return bool(waiting) and not any(BUSY_REASON.search(str(m.get("late_reason") or "")) for m in waiting)
+
+
+def late_minutes(reason, rnd):
+    """How long a reply waits, chosen by the app (models always pick the longest): mostly a minute or two; someone
+    busy or asleep takes longer."""
+    busy = bool(BUSY_REASON.search(str(reason or "")))
+    return rnd.choices([1, 2, 3, 4, 5], weights=[10, 20, 30, 22, 18] if busy else [34, 30, 18, 11, 7])[0]
+
+
 def waiting_reply(data, now=None):
     """Seconds until a reply left on read arrives (0: nothing waiting)."""
     now = now or time.time()
@@ -3324,7 +3398,40 @@ GROUP_MODES = {
 LEAVE_ON_READ_CHANCE = 0.25  # 🙈 when the user allowed it: how often a reply waits
 
 
-def generate_turn(user, thread, extra_instruction="", auto_check_in=False):
+LIVELY_ROUNDS = 3  # 🎉 rounds among themselves before they wait for the user again
+
+
+def lively_due(thread, data, now=None):
+    """🎉 Whether a lively group should talk among themselves now: quiet for a few minutes (2-9, different each time),
+    and fewer than LIVELY_ROUNDS rounds since the user last wrote."""
+    now = now or time.time()
+    if not thread.is_group or data.get("group_mode") != "lively" or waiting_reply(data):
+        return False
+    msgs = [m for m in delivered(data["messages"]) if m.get("role") != "system"]
+    if not msgs:
+        return False
+    since_user = []
+    for m in reversed(msgs):
+        if m.get("role") == "user":
+            break
+        since_user.append(m)
+    rounds = len({m.get("round") for m in since_user if m.get("round")})
+    if rounds >= LIVELY_ROUNDS:
+        return False
+    last = msgs[-1]
+    pause = 120 + (int(hashlib.md5(str(last.get("id")).encode()).hexdigest(), 16) % 420)  # 2 to 9 minutes
+    return now - ts_of(last) >= pause
+
+
+def among_themselves(user, thread):
+    """🎉 One round of a lively group talking among themselves (the user isn't addressed)."""
+    return generate_turn(user, thread, among=True, extra_instruction=(
+        "THE MEMBERS TALK AMONG THEMSELVES now; nobody is waiting on the user. 2 to 5 bubbles: someone picks up a "
+        "thread from earlier, starts something new from their own day, teases or argues with another member, who "
+        "answers. Not everyone has to speak. Don't ask the user anything unless someone really would."))
+
+
+def generate_turn(user, thread, extra_instruction="", auto_check_in=False, among=False):
     """
     Call the user's chat model to produce the next Messenger turn (1..N bubbles, reactions, profile updates, etc.),
     apply them to `thread`, and return the new items.
@@ -3335,9 +3442,17 @@ def generate_turn(user, thread, extra_instruction="", auto_check_in=False):
     u_prof = user_profile(user)
     data = thread_data(thread)
     wait = waiting_reply(data)
-    if wait:  # 🙈 they left it on read: their reply comes when it comes, not a second one now
-        return {"later": wait, "bubbles": [], "system_notices": [], "reactions": [], "events": data["events"],
-                "warnings": [], "active_model": active_model_texting_rules(user)}
+    resume = None  # 🙈 a waiting reply that the user's newer messages made stale: rewritten, same arrival time
+    if wait:
+        now = time.time()
+        pending = [m for m in data["messages"] if m.get("deliver_at") and m["deliver_at"] > now]
+        last_pending = max(i for i, m in enumerate(data["messages"]) if m in pending)
+        newer = [m for m in data["messages"][last_pending + 1:] if m.get("role") == "user"]
+        if not newer or auto_check_in:  # nothing new: their reply comes when it comes, not a second one now
+            return {"later": wait, "bubbles": [], "system_notices": [], "reactions": [], "events": data["events"],
+                    "warnings": [], "active_model": active_model_texting_rules(user)}
+        resume = {"at": max(m["deliver_at"] for m in pending), "reason": pending[0].get("late_reason") or ""}
+        data["messages"] = [m for m in data["messages"] if m not in pending]
 
     if auto_check_in:
         rt = real_time_context(thread)
@@ -3351,13 +3466,26 @@ def generate_turn(user, thread, extra_instruction="", auto_check_in=False):
     # 🙈 Left on read: models almost never hold back by themselves, so the app decides (about one reply in four,
     # never twice in a row) and the reply waits 1-5 real minutes; the model only says why
     import random as _rnd
-    hold = (data.get("leave_on_read") and not auto_check_in and _rnd.random() < LEAVE_ON_READ_CHANCE
+    if (thread.is_group or len(chars) > 1) and not auto_check_in and not among and len(chars) > 1:
+        # 👥 models rarely let members answer each other unless asked: the app asks, this turn or not
+        lively = data.get("group_mode") == "lively"
+        if _rnd.random() < (0.75 if lively else 0.4):
+            extra_instruction = (extra_instruction + "\n" if extra_instruction else "") + (
+                "THIS TURN: after whoever answers, another member replies to THEM (not to the user): agrees, needles, "
+                "corrects, or takes it somewhere else." + (" Let it run a few bubbles between them." if lively else ""))
+    hold = (data.get("leave_on_read") and not auto_check_in and not among and _rnd.random() < LEAVE_ON_READ_CHANCE
             and not any(m.get("late_reason") is not None and m.get("role") == "assistant" for m in data["messages"][-3:]))
-    if hold:
+    if resume:
+        hold = True
+        extra_instruction = (extra_instruction + "\n" if extra_instruction else "") + (
+            f"THIS REPLY COMES LATER ({resume['reason'] or 'they were away'}): they get back to the phone and see "
+            "everything sent meanwhile. Answer ALL of it, the newest message most of all, as one natural reply. "
+            "Start it with `[LATER: why]`.")
+    elif hold:
         extra_instruction = (extra_instruction + "\n" if extra_instruction else "") + (
             "THIS REPLY COMES LATER: they don't answer right away (busy, asleep, at work, or teasing, annoyed, petty, "
             "needing a minute: whatever fits them and the moment). Write the reply they send when they get back to the "
-            "phone, and start it with `[LATER: N, why]` (N = 1 to 5 minutes, why = a word or two).")
+            "phone, and start it with `[LATER: why]` (why = a word or two).")
     prompt_messages = build_messenger_prompt(user, thread, extra_instruction=extra_instruction)
     from mainapp import samplers, thinking
     params = {"max_tokens": 1200, "temperature": 0.85}
@@ -3377,9 +3505,9 @@ def generate_turn(user, thread, extra_instruction="", auto_check_in=False):
     if data.get("leave_on_read"):  # 🙈 [LATER: N] at the start: the reply waits N real minutes (1-5)
         m_later = re.search(r"\[\s*LATER\b\s*:?\s*(\d+)?\s*(?:min\w*)?\s*,?\s*([^\]]*)\]", raw_reply, re.I)
         if m_later or hold:  # (the app's decision stands even if the model forgot the tag)
-            n = int(m_later.group(1)) if m_later and m_later.group(1) else _rnd.randint(1, 5)
-            later = max(1, min(5, n)) * 60
-            late_reason = ((m_later.group(2) if m_later else "") or "busy").strip()[:80]  # red or yellow dot meanwhile
+            late_reason = ((m_later.group(2) if m_later else "") or (resume or {}).get("reason") or "busy").strip()[:80]
+            # the app picks how long (models always say 5); a rewritten reply keeps its first arrival time
+            later = max(30, int(resume["at"] - time.time())) if resume else late_minutes(late_reason, _rnd) * 60
     raw_reply = re.sub(r"\[\s*LATER\b[^\]]*\]", "", raw_reply, flags=re.I)
     parsed = parse_ai_reply(raw_reply, chars, is_group=thread.is_group)
 
@@ -3515,9 +3643,13 @@ def generate_turn(user, thread, extra_instruction="", auto_check_in=False):
     data["messages"].extend(parsed["bubbles"])
     if parsed["bubbles"]:
         data["continuity_count"] = data.get("continuity_count", 0) + 1  # 🧩 a continuity check every few replies
-    if auto_check_in:
+    if auto_check_in or among:
         data["unread"] = data.get("unread", 0) + len(parsed["bubbles"])
         data["last_auto_at"] = time.time()
+    if among:  # 🎉 one round among themselves (counted, so they stop after a few without the user)
+        round_id = uuid.uuid4().hex[:6]
+        for b in parsed["bubbles"]:
+            b["round"] = round_id
     save_thread_data(thread, data)
 
     slop_warnings = []
@@ -3631,6 +3763,7 @@ def serialize_thread_full(thread, user):
             "color": NAME_COLORS[idx % len(NAME_COLORS)],
             "has_voice": bool(prof.get("voice_id") or c.eleven_voice_char_id),
             "set_up": is_set_up(c),
+            "edit_url": reverse("character", args=[c.slug]),  # ✏️ their roleplay card, from the chat's people panel
             "card_people": card_people(c),  # ✂️ several people on one card: offered a split
             "has_lorebook": bool(c.worldbook_id),
             **prof,
@@ -3653,6 +3786,7 @@ def serialize_thread_full(thread, user):
         "photo_moods": [[k, v[0]] for k, v in PHOTO_MOODS.items() if k != "bold" or _mature_on(user)],
         "clock_offset": data["clock_offset"],
         "waiting": waiting_reply(data),  # 🙈 seconds until a reply left on read arrives
+        "waiting_seen": waiting_seen(data),  # ...and whether they've read the message meanwhile (petty) or not (busy)
         "leave_on_read": data["leave_on_read"],
         "subtext_live": data["subtext_live"],
         "subtext_talk": data["subtext_talk"],
