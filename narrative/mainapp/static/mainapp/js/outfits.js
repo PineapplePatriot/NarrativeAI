@@ -22,12 +22,50 @@
 
     function slot(o, key, label) {
         const url = key === 'avatar' ? o.avatar : o.pictures[key];
-        return `<label class="outfit-slot${url ? ' has' : ''}" title="${esc(label)}">
+        const id = esc(o.id), k = esc(key);
+        return `<div class="outfit-cell"><label class="outfit-slot${url ? ' has' : ''}" title="Upload a picture: ${esc(label)}">
             ${url ? `<img src="${esc(url)}" alt="">` : `<span class="outfit-empty">${esc(label.split(' ')[0])}</span>`}
             <small>${esc(label)}</small>
-            <input type="file" accept="image/*" hidden data-outfit="${esc(o.id)}" data-slot="${esc(key)}">
-            ${url ? `<button type="button" class="outfit-x" data-remove="${esc(key)}" data-outfit="${esc(o.id)}" title="Take this picture out">✕</button>` : ''}
-        </label>`;
+            <input type="file" accept="image/*" hidden data-outfit="${id}" data-slot="${k}">
+            ${url ? `<button type="button" class="outfit-x" data-remove="${k}" data-outfit="${id}" title="Take this picture out">✕</button>` : ''}
+        </label>
+        <div class="outfit-make">${url
+            ? `<button type="button" data-make="${k}" data-outfit="${id}" title="Make it again">↻</button><button type="button" data-make="${k}" data-outfit="${id}" data-note="1" title="Make it again, with a note on what to change">↻✎</button>`
+            : `<button type="button" data-make="${k}" data-outfit="${id}" title="Make it with the image model (a few cents)">✨ Make</button>`}</div></div>`;
+    }
+
+    // ✨ A picture from the image model: the neutral one is the character's usual one in this outfit, the rest come
+    // from the outfit's neutral picture (mainapp/outfits.py make)
+    let busy = false;
+    async function make(oid, slotKey, note) {
+        const resp = await fetch(URL_, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': cookie('csrftoken') },
+                                         body: JSON.stringify({ action: 'make', id: oid, slot: slotKey, note: note || '' }) });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) throw new Error(data.error || 'The picture could not be made.');
+        state = data;
+        render();
+    }
+    function status(oid, text) { const el = box.querySelector(`.outfit[data-id="${oid}"] .outfit-status`); if (el) el.textContent = text; }
+    async function makeMissing(oid) {
+        const o = state.outfits.find(x => x.id === oid);
+        if (!o) return;
+        const todo = [];
+        people().forEach(([prefix]) => {
+            if (!o.pictures[prefix + '_neutral']) todo.push(prefix + '_neutral');
+            state.moods.filter(m => m !== 'neutral' && !o.pictures[prefix + '_' + m]).forEach(m => todo.push(prefix + '_' + m));
+        });
+        if (!o.avatar) todo.push('avatar');
+        if (!todo.length) { status(oid, 'Nothing missing.'); return; }
+        if (!confirm(`Make ${todo.length} picture${todo.length === 1 ? '' : 's'} for this outfit? A few cents each, on your key.`)) return;
+        busy = true;
+        try {
+            for (let i = 0; i < todo.length; i++) {
+                status(oid, `Making ${i + 1} of ${todo.length}…`);
+                await make(oid, todo[i]);
+            }
+            status(oid, 'Done.');
+        } catch (err) { status(oid, err.message); }
+        finally { busy = false; }
     }
 
     function people() {
@@ -41,7 +79,9 @@
         box.innerHTML = state.outfits.map(o => `<div class="outfit" data-id="${esc(o.id)}">
             <div class="outfit-head"><b>${esc(o.name)}</b>
                 <button type="button" class="link-btn" data-rename="${esc(o.id)}">Rename</button>
-                <button type="button" class="link-btn" data-delete="${esc(o.id)}">Remove</button></div>
+                <button type="button" class="link-btn" data-delete="${esc(o.id)}">Remove</button>
+                <button type="button" class="btn-secondary" data-missing="${esc(o.id)}">✨ Make the missing pictures</button>
+                <small class="outfit-status muted"></small></div>
             <div class="outfit-row">${slot(o, 'avatar', '🖼 Profile picture')}</div>
             ${people().map(([prefix, who]) => `<div class="outfit-who">${esc(who)}</div><div class="outfit-row">
                 ${state.moods.map(m => slot(o, `${prefix}_${m}`, `${MOOD_EMOJI[m] || ''} ${m}`)).join('')}</div>`).join('')}
@@ -57,7 +97,22 @@
         form.append('file', input.files[0]);
         call(form, true);
     });
-    box.addEventListener('click', e => {
+    box.addEventListener('click', async e => {
+        const mk = e.target.closest('[data-make]');
+        if (mk) {
+            e.preventDefault();
+            if (busy) return;
+            let note = '';
+            if (mk.dataset.note) { note = prompt('What should change in this picture?'); if (!note || !note.trim()) return; }
+            busy = true;
+            status(mk.dataset.outfit, 'Making the picture…');
+            try { await make(mk.dataset.outfit, mk.dataset.make, note); status(mk.dataset.outfit, 'Done.'); }
+            catch (err) { status(mk.dataset.outfit, err.message); }
+            finally { busy = false; }
+            return;
+        }
+        const ms = e.target.closest('[data-missing]');
+        if (ms) { e.preventDefault(); if (!busy) makeMissing(ms.dataset.missing); return; }
         const rm = e.target.closest('[data-remove]');
         if (rm) {
             e.preventDefault();
@@ -98,6 +153,11 @@
         .outfit-slot small { font-size: 11px; opacity: .75; text-align: center; }
         .outfit-x { position: absolute; top: -4px; right: 0; border: 0; border-radius: 99px; width: 20px; height: 20px; cursor: pointer;
             background: rgba(0,0,0,0.6); color: #fff; font-size: 11px; line-height: 20px; padding: 0; }
+        .outfit-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+        .outfit-make { display: flex; gap: 3px; }
+        .outfit-make button { background: rgba(255,255,255,0.06); color: inherit; border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 7px; font-size: 11px; padding: 1px 6px; cursor: pointer; }
+        .outfit-make button:hover { border-color: #8b5cf6; }
         .outfit-new { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
         .outfit-new input { flex: 1; min-width: 180px; }`;
     document.head.append(style);

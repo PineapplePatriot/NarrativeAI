@@ -181,3 +181,71 @@ def pack(character, outfit):
     """For the page: names and urls."""
     return {"id": outfit["id"], "name": outfit["name"], "avatar": _url(outfit["avatar"]) or "",
             "pictures": {k: _url(v) for k, v in outfit["pictures"].items()}}
+
+
+# --- ✨ made with the image model (the same buttons as the usual pictures: make, redo, redo with a note) ----------
+
+def _kind(raw):
+    return "image/png" if raw.startswith(b"\x89PNG") else "image/webp" if raw[:4] == b"RIFF" else "image/jpeg"
+
+
+def _read(path_or_field):
+    try:
+        if hasattr(path_or_field, "open"):
+            with path_or_field.open("rb") as f:
+                return f.read()
+        with default_storage.open(path_or_field, "rb") as f:
+            return f.read()
+    except Exception:
+        return None
+
+
+def make(user, character, oid, slot, note="", model=None):
+    """One of the outfit's pictures from the image model, saved in its slot. The neutral one is the character's usual
+    neutral picture (the same person) in this outfit; the moods and the profile picture are made from the outfit's
+    neutral one. Returns (the outfit, cost). Raises ValueError / ai_client.AIError."""
+    from mainapp import ai_client
+    outfit = get(character, oid)
+    if outfit is None:
+        raise ValueError("That outfit is gone.")
+    if slot != "avatar" and not valid_key(slot):
+        raise ValueError("Which picture?")
+    prefix, _, mood = slot.rpartition("_") if slot != "avatar" else ("photo", "", "avatar")
+    second = prefix == "photo_second"
+    who = (character.second_name or "the second character") if second else character.name
+    dressed = f"“{outfit['name']}”"
+    note = " ".join(str(note or "").split())[:500]
+    own_neutral = outfit["pictures"].get(f"{prefix}_neutral")
+    reference = None
+    if mood == "neutral":
+        usual = getattr(character, f"{prefix}_neutral", None)
+        reference = _read(usual) if usual else None
+        if reference:
+            prompt = (f"This is {who}. Draw exactly the same person (same face, hair, body and art style, the same "
+                      f"framing and calm neutral expression) in a new outfit and setting for {dressed}: dress them the "
+                      f"way that version of them would look. One person, waist up, facing the viewer, a simple "
+                      f"background that suits it. No text, no borders, no extra people.")
+        else:
+            looks = character.description or ""  # the card describes both people on a two-character card
+            prompt = (f"A character portrait of {who} as {dressed}, for a visual-novel style chat: one person, waist "
+                      f"up, facing the viewer, a calm neutral expression, a simple background that suits them. How "
+                      f"they look:\n{str(looks)[:2500]}\nIllustrated, consistent and clean. No text, no borders, "
+                      "no extra people.")
+    else:
+        reference = _read(own_neutral) if own_neutral else None
+        if not reference:
+            raise ValueError("Make or upload this outfit's neutral picture first: the others are made from it.")
+        if mood == "avatar":
+            prompt = (f"This is {who} in {dressed}. Make a profile picture of exactly this character: same face, hair, "
+                      f"outfit and art style; head and shoulders, centred, looking at the viewer, a plain background "
+                      f"that suits them. No text, no borders, no extra people.")
+        else:
+            prompt = (f"This is {who}. Make a new picture of exactly the same character: same face, hair, body, outfit, "
+                      f"art style, framing, lighting and background. Only the expression and body language change: "
+                      f"show them {mood}. No text, no borders, no extra people.")
+    if note:
+        prompt += f"\nTheir note for this picture (follow it exactly; it fixes what was wrong in the last try): {note}"
+    image, cost = ai_client.generate_image(user, prompt, reference, _kind(reference) if reference else "image/png",
+                                           model=model or None)
+    ext = "jpg" if image[:3] == b"\xff\xd8\xff" else "webp" if image[:4] == b"RIFF" else "png"
+    return set_picture(character, oid, slot, image, f"made.{ext}"), cost

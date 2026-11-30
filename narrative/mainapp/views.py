@@ -3985,10 +3985,15 @@ def character_outfits(request, slug):
                 outfits.rename(character, data.get("id"), data.get("name"))
             elif action == "delete":
                 outfits.delete(character, data.get("id"))
+            elif action == "make":  # ✨ a picture from the image model (make, redo, redo with a note)
+                _, cost = outfits.make(request.user, character, data.get("id"), str(data.get("slot") or ""),
+                                       data.get("note") or "", data.get("model") or None)
             else:
                 return JsonResponse({"error": "Unknown action."}, status=400)
     except ValueError as e:
         return JsonResponse({"error": str(e)}, status=400)
+    except ai_client.AIError as e:
+        return JsonResponse({"error": str(e)}, status=502)
     character.refresh_from_db(fields=["outfits"])
     second = bool(character.is_mult)
     return JsonResponse({"outfits": [outfits.pack(character, o) for o in outfits.all_of(character)],

@@ -87,3 +87,28 @@ class OutfitTests(TestCase):
         resp = self.client.post(reverse("chat", args=[self.c.slug]), json.dumps({"action": "set_outfit", "outfit": "nope"}),
                                 content_type="application/json")
         self.assertEqual(resp.status_code, 400)
+
+    def test_make_redo_and_redo_with_a_note(self):
+        from unittest import mock
+        oid = self.client.post(self.url, json.dumps({"action": "create", "name": "Modern AU"}),
+                               content_type="application/json").json()["outfits"][0]["id"]
+        calls = []
+
+        def fake(user, prompt, reference=None, kind="image/png", **kw):
+            calls.append((prompt, reference))
+            return png((10, 200, 10)), 0.03
+        mk = lambda slot, note="": self.client.post(self.url, json.dumps({"action": "make", "id": oid, "slot": slot, "note": note}),
+                                                    content_type="application/json")
+        with mock.patch("mainapp.ai_client.generate_image", side_effect=fake):
+            self.assertEqual(mk("photo_happy").status_code, 400)  # the outfit's neutral picture first
+            data = mk("photo_neutral").json()
+            self.assertIn("photo_neutral", data["outfits"][0]["pictures"])
+            self.assertIn("Modern AU", calls[-1][0])
+            self.assertIsNotNone(calls[-1][1])  # drawn from the usual neutral picture: the same person
+            mk("photo_happy")
+            self.assertIn("happy", calls[-1][0])
+            mk("photo_happy", note="no glasses")
+            self.assertIn("no glasses", calls[-1][0])
+            data = mk("avatar").json()
+            self.assertTrue(data["outfits"][0]["avatar"])
+        self.assertEqual(len(calls), 4)
