@@ -12,7 +12,9 @@ profile, and **?** (a tour of the page, or "What's this?": click anything to hav
   its lore and text rules. Each character has an Edit page: description, personality, greetings, mood pictures
   (sprites), voice, and its **Trackers** page. **👗 Outfits** (on the Edit page): other sets of its pictures (a
   Modern AU, a uniform, another story), each with its own moods and profile picture; each chat picks one in the pen
-  menu (✏️ → ⚙ This chat → 👗), other chats keep the usual pictures. They upload the pictures there.
+  menu (✏️ → ⚙ This chat → 👗), other chats keep the usual pictures. Its pictures are uploaded or made there
+  (✨ Make, ↻ redo, ↻✎ redo with a note). Bulba can also make a new card from an existing one (an AU, another
+  version), bringing its pictures, lorebook, trackers, look or voices along.
 - **Worldbooks** (SillyTavern calls them lorebooks): facts about a world that enter the story only when they come
   up. Each entry has keywords; when a keyword appears in recent messages or the director's notes, the entry is
   added to what the AI reads (the persona and character description too, if the book's setting says so). Other
