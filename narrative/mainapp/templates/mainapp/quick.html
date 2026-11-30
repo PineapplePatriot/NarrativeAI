@@ -107,6 +107,7 @@
                 {% csrf_token %}
                 <label class="btn secondary">📥 Import a card<input type="file" name="card" accept=".png,.json,image/png,application/json" hidden></label>
             </form>
+            <a class="btn secondary" href="{% url 'janitor_import' %}" target="_blank" rel="noopener">📥 From JanitorAI</a>
         </div>
         <p class="help" id="qImportNote" hidden></p>
         <div class="q-choices q-chars" id="qChars">

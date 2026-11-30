@@ -18,6 +18,14 @@
     {% if object %}<a href="{% url 'chat' object.slug %}" class="na-back">← Chat with {{ object.name }}</a>{% else %}<a href="{% url 'characters_list' %}" class="na-back">← Characters</a>{% endif %}
     <h1 class="na-title">{% if object %}Edit {{ object.name }}{% else %}New character{% endif %}</h1>
     <p class="na-sub">{% if object %}The card, pictures, voices and lore for this character. Changes apply to new replies.{% else %}Write the card yourself, or import a SillyTavern card on the Characters page. Bulba can also write one with you.{% endif %}</p>
+    <div class="na-actions" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+        {% if object %}
+        <a class="na-btn" href="{% url 'bulba' %}?draft={{ 'Help me with the card of '|urlencode }}{{ object.name|urlencode }}{{ ': '|urlencode }}">🥔 Ask Bulba about this card</a>
+        {% else %}
+        <a class="na-btn na-primary" href="{% url 'bulba' %}?draft={{ 'Help me make a new character: ask me what kind of story I want, then propose the card.'|urlencode }}">🥔 Make it with Bulba</a>
+        <a class="na-btn" href="{% url 'janitor_import' %}">📥 From JanitorAI</a>
+        {% endif %}
+    </div>
 </div>
 <div class="form-container">
     <form method="POST" enctype="multipart/form-data">

@@ -116,8 +116,9 @@ profile, and **?** (a tour of the page, or "What's this?": click anything to hav
 - The character's Edit page → 🧩 **Sections**: the card as sections (one person, several, or a world), each with its
   cost; 🎯 **Focus** (General, Plot, Relationship, Slice of life, Adventure, Horror, Erotica) tells Bulba where the
   card's words go; ✨ Fill empty ones.
-- Bulba can find cards: "find me a … card" searches Chub; a Chub or Janitor link brings that card in (adult cards
-  only with mature content on); RisuRealm cards come in as a file via 📎.
+- Bulba can find cards: "find me a … card" searches Chub; a Chub link brings that card in (adult cards
+  only with mature content on); RisuRealm cards come in as a file via 📎. JanitorAI cards: the import page
+  (/main/import/janitor/, "📥 From JanitorAI" on the Characters page) with a bookmark button or "paste the page".
 
 **Words people ask about**
 - Persona: who you are in the story (name and a description the AI reads).

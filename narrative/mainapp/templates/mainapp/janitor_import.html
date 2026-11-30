@@ -1,0 +1,164 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Import from JanitorAI</title>
+  <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=9">
+  <link rel="stylesheet" href="{% static 'css/base.css' %}?v=5">
+  <style>
+    .ji-card { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 18px 20px; margin: 16px 0; }
+    .ji-card h2 { margin: 0 0 8px; font-size: 18px; }
+    .ji-card ol { margin: 8px 0 0; padding-left: 22px; line-height: 1.6; }
+    .ji-card li { margin-bottom: 6px; }
+    .ji-bookmark { display: inline-block; padding: 10px 16px; border-radius: 10px; background: #8b5cf6; color: #fff !important;
+                   font-weight: 600; text-decoration: none; cursor: grab; margin: 6px 0; }
+    .ji-code { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace, monospace; background: #0d1019; color: #cbd5e1;
+               border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 8px; height: 70px; }
+    .ji-paste { width: 100%; box-sizing: border-box; min-height: 160px; background: #0d1019; color: #e5e7eb;
+                border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 10px; font: inherit; }
+    .ji-status { margin: 12px 0; padding: 12px 14px; border-radius: 10px; background: rgba(139,92,246,0.12); }
+    .ji-status.err { background: rgba(239,68,68,0.12); }
+    .ji-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .ji-tabs button { background: none; border: 1px solid rgba(255,255,255,0.15); color: inherit; border-radius: 99px; padding: 5px 12px; cursor: pointer; }
+    .ji-tabs button.on { background: rgba(139,92,246,0.25); border-color: #8b5cf6; }
+    .ji-note { font-size: 13px; opacity: .75; }
+  </style>
+</head>
+<body class="na-body">
+{% include "partials/topbar.html" with active="characters" %}
+<div class="na-page na-narrow">
+  <a class="na-back" href="{% url 'characters_list' %}">← Characters</a>
+  <h1 class="na-title">Import from JanitorAI</h1>
+  <p class="na-sub">JanitorAI only shows cards to people logged in there, so the app can't fetch a card from a link
+    by itself. These two ways use your own browser instead. A card whose creator hid its definition can't be
+    imported: that stays the creator's choice.</p>
+
+  <div class="ji-status" id="status" hidden></div>
+
+  <section class="ji-card" id="bookmarkGuide">
+    <h2>1. The bookmark button <span class="ji-note">(once set up, one tap per card)</span></h2>
+    <div class="ji-tabs" role="tablist">
+      <button type="button" data-tab="pc" class="on">Computer</button>
+      <button type="button" data-tab="android">Android phone (Chrome)</button>
+      <button type="button" data-tab="ios">iPhone / iPad (Safari)</button>
+    </div>
+    <div data-pane="pc">
+      <ol>
+        <li>Show your bookmarks bar (Ctrl+Shift+B, or ⌘+Shift+B on a Mac).</li>
+        <li>Drag this button onto the bar: <a class="ji-bookmark" id="bookmarklet" href="#">📥 Send to NarrativeAI</a></li>
+        <li>Make sure you're logged in here too. Log in on JanitorAI and open the character's page.</li>
+        <li>Click <b>📥 Send to NarrativeAI</b> on your bookmarks bar. This app opens with the card: press <b>Import</b>.</li>
+      </ol>
+    </div>
+    <div data-pane="android" hidden>
+      <ol>
+        <li>Copy the code below (press <b>Copy</b>).</li>
+        <li>Bookmark any page (⋮ → ☆), then edit that bookmark (⋮ → Bookmarks → ✏️): name it <b>naimport</b> and
+          paste the code as its address. Save.</li>
+        <li>Make sure you're logged in here too. Log in on JanitorAI and open the character's page.</li>
+        <li>Tap the address bar, type <b>naimport</b>, and tap the bookmark that shows up (the one with the ☆, not a
+          search). This app opens with the card: press <b>Import</b>.</li>
+      </ol>
+    </div>
+    <div data-pane="ios" hidden>
+      <ol>
+        <li>Copy the code below (press <b>Copy</b>).</li>
+        <li>Bookmark any page (share button → Add Bookmark), then open Bookmarks → Edit, tap that bookmark, and
+          replace its address with the code. Name it <b>Send to NarrativeAI</b>.</li>
+        <li>Make sure you're logged in here too. Log in on JanitorAI and open the character's page.</li>
+        <li>Open Bookmarks and tap <b>Send to NarrativeAI</b>. This app opens with the card: press <b>Import</b>.</li>
+      </ol>
+    </div>
+    <p class="ji-note">The code, for phones (it's the same as the button):</p>
+    <textarea class="ji-code" id="code" readonly></textarea>
+    <button type="button" class="na-btn" id="copyCode">Copy</button>
+    <p class="ji-note">What it does: on the Janitor page you're on, your browser asks Janitor for the card, exactly as
+      Janitor's own page does, and hands only the card to this app. Your Janitor login never leaves your browser.
+      If that doesn't work, it sends the page's text instead, and the app reads the card out of it (way 2).</p>
+  </section>
+
+  <section class="ji-card">
+    <h2>2. Paste the page <span class="ji-note">(no setup; a fraction of a cent per card)</span></h2>
+    <ol>
+      <li>Open the character's page on JanitorAI and show the definition (personality, scenario, first message).</li>
+      <li>Select everything (Ctrl+A, or long-press → Select all on a phone), copy, and paste it here.</li>
+    </ol>
+    <textarea class="ji-paste" id="pasteBox" placeholder="Paste the whole card page here"></textarea>
+    <button type="button" class="na-btn na-primary" id="pasteGo">Import from the pasted page</button>
+  </section>
+
+  <p class="ji-note">Rather have Bulba do it? Open <a href="{% url 'bulba' %}">🥔 Bulba</a> and paste the card's
+    text or send the card file with 📎.</p>
+</div>
+<script>
+const API = "{% url 'janitor_import' %}";
+function getCookie(name) {
+  const m = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+  return m ? decodeURIComponent(m.pop()) : '';
+}
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// The bookmark: runs on janitorai.com. It asks Janitor for the card the way Janitor's own page does (with that page's
+// login, which stays in their browser), then takes that tab here with the card after the # of the address (the
+// part of an address that never goes to any server). No pop-up, no message between tabs: nothing for a browser
+// or a site's security settings to block. If Janitor won't answer, it brings the page's text instead.
+const APP = location.origin;
+const BOOKMARK = `(()=>{const APP=${JSON.stringify(APP)};const m=location.pathname.match(/characters\\/([0-9a-f-]{36})/);`
+  + `if(!/janitorai\\.com$/.test(location.hostname)||!m){alert('Open a character page on JanitorAI first, then press this again.');return}`
+  + `let tok='';try{for(const k of Object.keys(localStorage)){if(/auth-token/.test(k)){const v=JSON.parse(localStorage.getItem(k));tok=(v&&(v.access_token||(v.currentSession||{}).access_token))||'';if(tok)break}}}catch(e){}`
+  + `const go=d=>{location.href=APP+'/main/import/janitor/#janitor='+encodeURIComponent(JSON.stringify(d))};`
+  + `fetch('/hampter/characters/'+m[1],{credentials:'include',headers:tok?{Authorization:'Bearer '+tok}:{}})`
+  + `.then(r=>r.ok?r.json():Promise.reject(r.status)).then(c=>go({card:c}))`
+  + `.catch(()=>go({page:document.body.innerText.slice(0,30000)}))})()`;
+$('bookmarklet').href = 'javascript:' + encodeURIComponent(BOOKMARK);
+$('bookmarklet').addEventListener('click', e => { e.preventDefault(); alert('Drag this button onto your bookmarks bar, then use it on a JanitorAI card page.'); });
+$('code').value = 'javascript:' + BOOKMARK;
+$('copyCode').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('code').value); } catch (e) { $('code').select(); document.execCommand('copy'); }
+  $('copyCode').textContent = 'Copied ✓';
+});
+document.querySelectorAll('.ji-tabs button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.ji-tabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== b.dataset.tab; });
+}));
+if (/Android/i.test(navigator.userAgent)) document.querySelector('[data-tab=android]').click();
+else if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) document.querySelector('[data-tab=ios]').click();
+
+function status(html, err) { const s = $('status'); s.hidden = false; s.className = 'ji-status' + (err ? ' err' : ''); s.innerHTML = html; s.scrollIntoView({ block: 'center' }); }
+
+async function send(body) {
+  status('Importing…');
+  try {
+    const resp = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+                                    body: JSON.stringify(body) });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) return status(esc(data.error || 'Something went wrong.'), true);
+    status(`✓ <b>${esc(data.name)}</b> is in. <a href="${esc(data.url)}">Start chatting →</a> · <a href="${esc(data.edit_url)}">Open the card</a>`
+           + (data.notes && data.notes.length ? '<br><span class="ji-note">' + data.notes.map(esc).join(' ') + '</span>' : ''));
+  } catch (e) { status('The connection dropped. Try again.', true); }
+}
+$('pasteGo').addEventListener('click', () => send({ page: $('pasteBox').value }));
+
+// A card from the bookmark: after the # of this page's address
+(function fromBookmark() {
+  const m = location.hash.match(/^#janitor=(.*)$/s);
+  if (!m) return;
+  history.replaceState(null, '', location.pathname);  // a reload doesn't bring it in twice
+  let d;
+  try { d = JSON.parse(decodeURIComponent(m[1])); } catch (e) { return status('The card arrived broken. Try the button again, or paste the page below.', true); }
+  if (d.card && typeof d.card === 'object') {
+    const name = d.card.chat_name || d.card.name || 'this character';
+    status(`📥 <b>${esc(name)}</b> arrived from JanitorAI. <button type="button" class="na-btn na-primary" id="doImport">Import</button>`);
+    $('doImport').addEventListener('click', () => send({ card: d.card }));
+  } else if (d.page) {
+    $('pasteBox').value = d.page;
+    status('The quick way didn\'t work on that page, so its text is in the box below. <button type="button" class="na-btn na-primary" id="doImport">Import from it</button>');
+    $('doImport').addEventListener('click', () => send({ page: d.page }));
+  }
+})();
+</script>
+</body>
+</html>

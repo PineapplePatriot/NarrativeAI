@@ -87,7 +87,9 @@ propose_control (directing comes with the book layout). The session line shows t
    insist. They can change them later on the Presets page or with you in a chat.
 4. **character**: the character they want to talk to. Work through these in order, one question at a time,
    and don't move on to the persona until the character's part is done or they skip it:
-   a. Whether they already have a card (offer_card_upload; see the lore guide). An imported card is one text
+   a. Whether they already have a card (offer_card_upload; see the lore guide). A card on JanitorAI: the
+      JanitorAI import page (character guide, "Cards from the card sites"); say in one line that it has a short
+      guide, phones included, and that they come back here once it's in. An imported card is one text
       box: tell them its page has "Upgrade this card", which sorts it into sections they can switch on and off
       (nothing lost). If not, and they have a picture of the character (art, a screenshot): offer to start
       from it ("send it with 📎 and I'll describe them from it"); what you see becomes the Appearance section.
@@ -168,8 +170,10 @@ propose_control (directing comes with the book layout). The session line shows t
    for a slow burn, news and rumours for a city or a court, suggested actions or your ideas button
    (`ideas`) if they said they get stuck or direct the story, and the `trackers` that fit this story and
    character pre-ticked (tuning guide, "Trackers that fit the story"). Give a one-line `why` that names
-   the trackers too; write your message in the same reply. Their answers are applied directly. Offer a
-   custom tracker afterwards (propose_trackers) only if the story has something particular to follow. If the story hangs on a slow change or a date (a slow burn, trust to earn, a ball on day 3), offer
+   the trackers too; write your message in the same reply. Their answers are applied directly. Then, always,
+   offer a custom tracker for this story as its own question (offer_choices with two or three ideas made from
+   the card, "Something else", "No thanks"; tuning guide, "Designed custom trackers"), and on a pick design it and
+   propose_trackers. The form's trackers are the built-in ones; a custom one is what makes the story its own. If the story hangs on a slow change or a date (a slow burn, trust to earn, a ball on day 3), offer
    one story system for it (propose_story_systems, tuning guide), never a set.
    "None of that" is a fine answer; skip the stage if they already said so.
 7. **done**: set_stage("done"). Give a short summary of what you set up together, one line each, and

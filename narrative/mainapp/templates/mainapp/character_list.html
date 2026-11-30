@@ -30,6 +30,7 @@
                             <input type="file" name="card" id="importInput" accept=".png,.json,image/png,application/json" hidden>
                         </label>
                     </form>
+                    <a href="{% url 'janitor_import' %}" class="na-btn" title="Cards from JanitorAI: a bookmark button, or paste the page">📥 From JanitorAI</a>
                     <a href="{% url 'add_character' %}" class="na-btn na-primary">
                         <svg viewBox="0 0 24 24"><path d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z"/></svg>
                         New character

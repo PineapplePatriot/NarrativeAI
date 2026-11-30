@@ -40,6 +40,11 @@ STEPS = [
                  + ". Then propose_lorebook with that type"),
     ("images", "Pictures: the character's moods (and the persona's), from a picture or a description"),
     ("extras", "Story extras and trackers (letters, phone screens, milestones, meters…)"),
+    ("trackers", "A custom tracker for what's particular to THIS story, always offered as its own question with "
+                 "offer_choices, with two or three ideas made from the card (Trust and jealousy for a slow-burn "
+                 "rival, clues found for a mystery, Sanity for horror, days until the ball), plus \"Something "
+                 "else\" and \"No thanks\". On a pick: design it (tuning guide, \"Designed custom trackers\") "
+                 "and propose_trackers. Never skip offering it"),
     ("visuals", "How the chat looks: a chat style or a custom look, backgrounds, music"),
 ]
 

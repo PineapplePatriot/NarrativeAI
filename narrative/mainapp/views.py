@@ -3930,6 +3930,36 @@ def character_import(request):
 
 
 @login_required
+def janitor_import(request):
+    """📥 A JanitorAI card: the page with the guide (GET), or a card their browser read there / its pasted page (POST)."""
+    if request.method != "POST":
+        return render(request, "mainapp/janitor_import.html")
+    from mainapp import janitor_import as ji
+    try:
+        data = json.loads(request.body.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({"error": "Invalid request."}, status=400)
+    try:
+        if isinstance(data.get("card"), dict):
+            character = ji.from_api(request.user, data["card"])
+        elif data.get("page"):
+            character = ji.from_page(request.user, data["page"])
+        else:
+            return JsonResponse({"error": "Paste the card's page first."}, status=400)
+    except ji.ImportError_ as e:
+        return JsonResponse({"error": str(e)}, status=400)
+    except cards.CardError as e:
+        return JsonResponse({"error": str(e)}, status=400)
+    except ai_client.AIError as e:
+        return JsonResponse({"error": f"Reading the page needs your AI connection: {e}"}, status=400)
+    notes = [] if character.photo_neutral else ["It came without a picture: add one in the Sprites section."]
+    edit_url = reverse("character", kwargs={"slug": character.slug})
+    return JsonResponse({"status": "ok", "name": character.name, "notes": notes, "edit_url": edit_url,
+                         "url": reverse("chat", kwargs={"slug": character.slug}) if character.photo_neutral
+                         else edit_url + "#spritesSection"})
+
+
+@login_required
 def character_export(request, slug):
     character = get_object_or_404(Character, slug=slug, author=request.user)
     filename = slugify(character.name) or "character"
