@@ -896,6 +896,11 @@ def thread_data(thread):
         "share_memory": raw.get("share_memory", True) is not False,
         "last_auto_at": raw.get("last_auto_at"),
         "leave_on_read": bool(raw.get("leave_on_read", False)),
+        # 🌐 Subtext, asked when the chat starts: they post on their own after it, they text about posts
+        "subtext_live": bool(raw.get("subtext_live", False)),
+        "subtext_talk": bool(raw.get("subtext_talk", False)),
+        "subtext_mark": int(raw.get("subtext_mark") or 0),
+        "subtext_after_episode": str(raw.get("subtext_after_episode") or "")[:600],
         # 👥 a group's way of talking: "conversation" (they answer you, and each other now and then) or "lively"
         "group_mode": raw.get("group_mode") if raw.get("group_mode") in GROUP_MODES else "conversation",
         # 🖼️ a group's own picture (they set it, or a member did); none: the members' pictures side by side
@@ -3518,6 +3523,12 @@ def generate_turn(user, thread, extra_instruction="", auto_check_in=False):
     slop_warnings = []
     for b in parsed["bubbles"]:
         slop_warnings.extend(check_texting_slop(b.get("text") or ""))
+    try:  # 🌐 did anyone find out about a Subtext post just now? (only when the words suggest it)
+        from mainapp import subtext
+        mine = [m for m in data["messages"][-6:] if m.get("role") == "user"][-1:]
+        subtext.check_chat(user, thread, list(thread.characters.all()), mine + parsed["bubbles"])
+    except Exception as exc:  # noqa: BLE001 - never in the way of the reply
+        log.info("subtext: knowledge check skipped: %s", exc)
 
     return {
         "later": later,
@@ -3643,6 +3654,8 @@ def serialize_thread_full(thread, user):
         "clock_offset": data["clock_offset"],
         "waiting": waiting_reply(data),  # 🙈 seconds until a reply left on read arrives
         "leave_on_read": data["leave_on_read"],
+        "subtext_live": data["subtext_live"],
+        "subtext_talk": data["subtext_talk"],
         "group_mode": data["group_mode"],
         "bg": data["bg"],
         "custom_bg_url": data["custom_bg_url"],

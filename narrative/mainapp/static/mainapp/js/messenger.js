@@ -954,6 +954,12 @@
             "or teasing, annoyed, petty), they answer up to 5 real minutes later. Your message shows as Seen meanwhile.</small></span>" +
           "</label>" +
           '<label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;cursor:pointer;margin-top:8px;">' +
+            '<input type="checkbox" id="drwThreadSubtextLive" ' + (t.subtext_live ? "checked" : "") + ' style="margin-top:3px">' +
+            "<span>🌐 <b>They post on Subtext on their own</b><br><small style=\"color:var(--tg-muted)\">After a while of quiet, or an episode (a few a day at most, set in Subtext)</small></span></label>" +
+          '<label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;cursor:pointer;margin-top:8px;">' +
+            '<input type="checkbox" id="drwThreadSubtextTalk" ' + (t.subtext_talk ? "checked" : "") + ' style="margin-top:3px">' +
+            "<span>🌐 <b>They text me about Subtext posts they saw</b></span></label>" +
+          '<label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;cursor:pointer;margin-top:8px;">' +
             '<input type="checkbox" id="drwThreadShare" ' + (t.share_memory !== false ? "checked" : "") + ' style="margin-top:3px">' +
             "<span>🧠 <b>Share story memory with the roleplay chats</b></span></label>" +
         "</div>" +
@@ -1272,6 +1278,7 @@
   var startSkipped = {}, startState = {};
   function startCard(t) {
     var st = startState[t.id] || (startState[t.id] = { share: t.share_memory !== false, lor: !!t.leave_on_read, mode: t.group_mode || "conversation",
+      sl: !!t.subtext_live, stt: !!t.subtext_talk,
       own: !!(t.persona && (t.persona.name || t.persona.description)), name: (t.persona || {}).name || "", desc: (t.persona || {}).description || "" });
     var who = t.is_group ? "them" : esc((t.members && t.members[0] && t.members[0].name) || "them");
     var radio = function (name, val, on, label) {
@@ -1287,6 +1294,11 @@
       "<p><b>🙈 Realism.</b></p>" +
       '<label class="tg-start-opt' + (st.lor ? " on" : "") + '"><input type="checkbox" ' + (st.lor ? "checked" : "") +
         ' onchange="TG.startSet(' + t.id + ', \'lor\', this.checked)">They can leave me on read now and then (up to 5 minutes, when it fits: busy, teasing, annoyed, petty)</label>' +
+      "<p><b>🌐 Subtext.</b> " + (t.is_group ? "They" : who) + " can also post on Subtext. Should it happen on its own? <small>(a few a day at most; each one costs a little)</small></p>" +
+      '<label class="tg-start-opt' + (st.sl ? " on" : "") + '"><input type="checkbox" ' + (st.sl ? "checked" : "") +
+        ' onchange="TG.startSet(' + t.id + ', \'sl\', this.checked)">After a while of quiet, or an episode, they may post about what happened</label>' +
+      '<label class="tg-start-opt' + (st.stt ? " on" : "") + '"><input type="checkbox" ' + (st.stt ? "checked" : "") +
+        ' onchange="TG.startSet(' + t.id + ', \'stt\', this.checked)">They may text me about posts they saw</label>' +
       "<p><b>🎭 Who are you here?</b></p>" +
       '<div class="tg-start-row">' + radio("own", "false", !st.own, "My usual persona" + (t.usual_persona ? " (" + esc(t.usual_persona) + ")" : "")) +
         radio("own", "true", st.own, "Someone else, for this chat only") + "</div>" +
@@ -1825,6 +1837,7 @@
     startSave: function (id) {
       var st = startState[id]; if (!st) return;
       apiPost({ action: "thread_settings", thread_id: id, started: true, share_memory: st.share, leave_on_read: st.lor,
+                subtext_live: !!st.sl, subtext_talk: !!st.stt,
                 group_mode: st.mode || "conversation",
                 persona: st.own ? { name: st.name, description: st.desc } : {} })
         .then(function (res) { STATE.active_thread = res.thread; renderActiveThread(); })
@@ -3094,6 +3107,8 @@
         title: document.getElementById("drwThreadTitle").value,
         scenario_override: document.getElementById("drwThreadScenario").value,
         leave_on_read: !!(document.getElementById("drwThreadLeaveOnRead") || {}).checked,
+        subtext_live: !!(document.getElementById("drwThreadSubtextLive") || {}).checked,
+        subtext_talk: !!(document.getElementById("drwThreadSubtextTalk") || {}).checked,
         group_mode: (document.getElementById("drwThreadGroupMode") || {}).value || undefined,
         share_memory: !!(document.getElementById("drwThreadShare") || {}).checked,
         memory: (document.getElementById("drwThreadMemory") || {}).value || "",

@@ -7,7 +7,7 @@
   <title>Screen Hub · Messenger — Narrative AI</title>
   <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=9">
   <link rel="stylesheet" href="{% static 'mainapp/css/messenger.css' %}?v=43">
-  <link rel="stylesheet" href="{% static 'mainapp/css/subtext.css' %}?v=3">
+  <link rel="stylesheet" href="{% static 'mainapp/css/subtext.css' %}?v=5">
   <link rel="stylesheet" href="{% static 'mainapp/css/vn_scenes.css' %}?v=28">
   <link rel="stylesheet" href="{% static 'mainapp/css/cutout.css' %}?v=1">
   <link rel="stylesheet" href="{% static 'mainapp/css/screen_home.css' %}?v=4">
@@ -39,6 +39,7 @@
       <button type="button" class="dock-app-btn" data-app="subtext" onclick="TG.switchApp('subtext')" title="Subtext — Public Posts, Locked Burner Accounts & AITA Threads">
         <span class="dock-ico">🌐</span>
         <span>Subtext</span>
+        <span class="dock-badge" id="subtextDockBadge" style="display:none">0</span>
       </button>
       <button type="button" class="dock-app-btn" data-app="moments" onclick="TG.switchApp('moments')" title="Moments & Profile Status Updates">
         <span class="dock-ico">✨</span>
@@ -425,10 +426,10 @@
     };
   </script>
   <script src="{% static 'users/js/persona_parts.js' %}?v=2"></script>
-  <script src="{% static 'mainapp/js/messenger.js' %}?v=48"></script>
+  <script src="{% static 'mainapp/js/messenger.js' %}?v=49"></script>
   <script src="{% static 'mainapp/js/screen_drafts.js' %}?v=1"></script>
   <script src="{% static 'mainapp/js/screen_lore.js' %}?v=2"></script>
-  <script src="{% static 'mainapp/js/subtext.js' %}?v=3"></script>
+  <script src="{% static 'mainapp/js/subtext.js' %}?v=5"></script>
   <script src="{% static 'mainapp/js/cutout.js' %}?v=1"></script>
   <script src="{% static 'mainapp/js/ep_dialog.js' %}?v=2"></script>
   <script src="{% static 'mainapp/js/episode_looks.js' %}?v=14"></script>

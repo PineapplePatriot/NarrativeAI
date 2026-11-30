@@ -1107,6 +1107,11 @@ def finish_scene_with_cg(user, cg_hint="", capture_image=True):
         transcript="\n".join(transcript_lines) or "(Short meet-up scene)",
         cg_hint=cg_hint or "Capture the emotional peak or parting moment of this scene.",
     )
+    from mainapp import subtext
+    knowledge = "" if scene.get("story_id") else subtext.knowledge_ask(user, chars)  # stories are their own world
+    if knowledge:  # 🌐 the same call says who found out about a post during the episode
+        prompt += "\n\n" + knowledge + '\nAdd "subtext_learned" to the JSON.'
+
 
     try:
         cg_meta = _call_vn_json(user, prompt)
@@ -1120,6 +1125,11 @@ def finish_scene_with_cg(user, cg_hint="", capture_image=True):
         or cg_meta.get("quote")
         or (scene.get("beats")[-1].get("text") if scene.get("beats") else scene.get("title"))
     ).strip()[:220]
+    if knowledge:
+        try:
+            subtext.learn_from(user, chars, cg_meta.get("subtext_learned"), f"the episode “{scene.get('title') or ''}”")
+        except Exception as exc:  # noqa: BLE001 - the episode is what matters here
+            logging.getLogger(__name__).info("subtext: episode knowledge skipped: %s", exc)
     chat_summary = str(
         cg_meta.get("chat_summary")
         or cg_meta.get("summary")
@@ -1273,6 +1283,8 @@ def finish_scene_with_cg(user, cg_hint="", capture_image=True):
                         "ts": time.time(),
                         "reactions": {"❤️": [lead_prof["display_name"]]},
                     })
+                if td.get("subtext_live"):  # 🌐 the episode may turn into a post or two
+                    td["subtext_after_episode"] = f"{scene.get('title')}: {chat_summary}"[:600]
                 td["memory"] = (td.get("memory") or "") + (
                     f"\nCompleted in-person episode: {scene.get('title')} at {scene.get('location')}. "
                     f"{chat_summary}\nThe next phone exchange follows this meeting; do not replay it as a future plan."

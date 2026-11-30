@@ -94,3 +94,131 @@ class SubtextTests(TestCase):
         messenger.save_char_profile(self.mira, {"stories": [{"id": "s1", "text": "Closed early.", "ts": 1}]})
         data = self.client.get(reverse("subtext_api")).json()["subtext"]
         self.assertEqual(data["statuses"][0]["text"], "Closed early.")
+
+
+class SubtextMoreTests(SubtextTests):
+    """Follows, habits, quotes, mentions, deletions, notes, and who knows on its own."""
+    def put(self, author, account, text="Hi.", **extra):
+        state = subtext.load(self.user)
+        post = {**subtext._new_post(author, account, "", text), **extra}
+        state["posts"].insert(0, post)
+        subtext.save(self.user, state)
+        return post["id"]
+
+    def seen(self, pid):
+        state = subtext.load(self.user)
+        return {k for k in ("user", self.mira.slug, self.ivo.slug, self.kade.slug) if subtext.can_see(state, subtext.find(state, pid), k)}
+
+    def test_main_followers_quotes_and_deletions(self):
+        self.api(action="set_main_followers", owner=self.mira.slug, everyone=False, followers=[self.ivo.slug])
+        pid = self.put(self.mira.slug, "main")
+        self.assertEqual(self.seen(pid), {self.mira.slug, self.ivo.slug})
+        locked = self.put(self.mira.slug, "burner", "Secret.")
+        self.api(action="set_followers", owner=self.mira.slug, followers=[self.ivo.slug])
+        quote = self.put(self.ivo.slug, "main", "lol look", quote=locked)  # Ivo quotes it on his main
+        self.assertIn(self.kade.slug, self.seen(locked))  # whoever sees the quote sees what it quotes
+        self.api(action="delete_in_story", post_id=quote)
+        self.api(action="delete_post", post_id=pid)
+        self.api(action="set_main_followers", owner=self.ivo.slug, everyone=False, followers=[])
+        self.assertIn(self.kade.slug, self.seen(quote))  # saw it before it was deleted: still remembers
+        self.assertIn("later deleted", subtext.seen_block(self.user, [self.kade]))
+
+    def test_habits_shape_who_posts_and_how(self):
+        self.api(action="set_profile", owner=self.kade.slug, pace="never")
+        self.api(action="set_profile", owner=self.mira.slug, burner=False, how="Only posts photos of books")
+        answer = {"posts": [{"author": self.mira.slug, "account": "burner", "text": "A good book."}]}
+        with patch.object(messenger, "ask_json", return_value=answer) as model:
+            made = subtext.generate_wave(self.user, [self.mira, self.kade], on_its_own=True)
+        self.assertEqual(made[0]["account"], "main")  # she has no locked account
+        prompt = model.call_args.args[1]
+        self.assertIn("Only posts photos of books", prompt)
+        self.assertNotIn("st-kade", prompt)  # never posts: not asked
+
+    def test_mentions_reach_people_and_notify_you(self):
+        handle = subtext.people(self.user, [self.ivo])[self.ivo.slug]["handle"]
+        me = subtext.people(self.user, [])["user"]["handle"]
+        answer = {"posts": [{"author": self.mira.slug, "account": "burner", "text": f"{handle} you'd agree, right",
+                             "replies": [{"author": self.mira.slug, "text": f"{me} not you though"}]}]}
+        r, _ = self.wave(answer, character_slugs=[self.mira.slug])
+        data = r.json()["subtext"]
+        self.assertIn(self.ivo.slug, data["posts"][0]["seen_by"])  # @mentioned: it reached him
+        self.assertEqual(data["posts"][0]["knows_auto"][self.ivo.slug], "a mention")
+        self.assertEqual(data["unread"], 1)
+        self.assertEqual(data["notes"][0]["kind"], "mention")
+        self.assertEqual(self.api(action="notes_seen").json()["subtext"]["unread"], 0)
+
+    def test_a_chat_tells_bulba_who_found_out_and_your_ticks_win(self):
+        thread = messenger.create_thread(self.user, [self.kade])
+        pid = self.put(self.mira.slug, "burner", "Secret.")
+        learned = {"subtext_learned": [{"post": pid, "who": [self.kade.slug], "how": "Ivo showed him the screenshot"}]}
+        with patch.object(messenger, "ask_json", return_value=learned) as check:
+            self.assertEqual(subtext.check_chat(self.user, thread, [self.kade], [{"role": "user", "text": "nice weather"}]), 0)
+            check.assert_not_called()  # nothing hinted at a post: no call at all
+            self.assertEqual(subtext.check_chat(self.user, thread, [self.kade], [{"role": "user", "text": "did you see Mira's post?"}]), 1)
+        post = subtext.find(subtext.load(self.user), pid)
+        self.assertEqual(post["knows"][self.kade.slug], "Ivo showed him the screenshot")
+        self.assertIn(thread.title, post["knows_auto"][self.kade.slug])
+        self.api(action="set_knows", post_id=pid, key=self.kade.slug, knows=False)
+        with patch.object(messenger, "ask_json", return_value=learned):
+            self.assertEqual(subtext.check_chat(self.user, thread, [self.kade], [{"role": "user", "text": "did you see Mira's post?"}]), 0)
+
+    def test_an_episode_says_who_found_out(self):
+        from mainapp import vn_scenes
+        thread = messenger.create_thread(self.user, [self.kade])
+        pid = self.put(self.mira.slug, "burner", "Secret.")
+        reply = {"title": "Bar", "beats": [{"speaker_slug": self.kade.slug, "text": "Show me."}]}
+        with patch.object(vn_scenes, "_call_vn_json", return_value=reply):
+            vn_scenes.start_scene(self.user, thread)
+        meta = {"visual_prompt": "x", "chat_summary": "They met.",
+                "subtext_learned": [{"post": pid, "who": [self.kade.slug], "how": "Rowan showed him on her phone"}]}
+        with patch.object(vn_scenes, "_call_vn_json", return_value=meta) as finale:
+            vn_scenes.finish_scene_with_cg(self.user, capture_image=False)
+        self.assertIn("subtext_learned", finale.call_args.args[1])
+        self.assertIn(self.kade.slug, self.seen(pid))
+
+    def test_on_its_own_only_where_the_chat_said_yes_and_within_the_cap(self):
+        import time as t
+        thread = messenger.create_thread(self.user, [self.mira])
+        data = messenger.thread_data(thread)
+        data["messages"] = [{"id": str(i), "role": "user" if i % 2 else "assistant", "text": "hey", "ts": t.time() - 3600}
+                            for i in range(8)]
+        messenger.save_thread_data(thread, data)
+        answer = {"posts": [{"author": self.mira.slug, "account": "main", "text": "Long day."}]}
+        with patch.object(messenger, "ask_json", return_value=answer):
+            self.assertIsNone(subtext.live_tick(self.user, [thread]))  # not asked for in this chat
+        r = self.client.post(reverse("messenger_api"), data=json.dumps({"action": "thread_settings", "thread_id": thread.id,
+                                                                        "subtext_live": True}), content_type="application/json")
+        self.assertEqual(r.status_code, 200)
+        thread.refresh_from_db()
+        thread.data = {**thread.data, "subtext_mark": 0}
+        thread.save()
+        with patch.object(messenger, "ask_json", return_value=answer):
+            post = subtext.live_tick(self.user, [thread])
+        self.assertEqual(post["text"], "Long day.")
+        state = subtext.load(self.user)
+        self.assertEqual((subtext._today_count(state), state["notes"][0]["kind"]), (1, "post"))
+        self.api(action="set_cap", cap=1)
+        from django.core.cache import cache
+        cache.clear()
+        thread.refresh_from_db()
+        thread.data = {**thread.data, "subtext_mark": 0}
+        thread.save()
+        with patch.object(messenger, "ask_json", return_value=answer) as model:
+            self.assertIsNone(subtext.live_tick(self.user, [thread]))  # today's cap is used up
+        model.assert_not_called()
+
+    def test_they_text_about_a_post_they_saw(self):
+        import time as t
+        thread = messenger.create_thread(self.user, [self.ivo])
+        thread.data = {**(thread.data or {}), "subtext_talk": True,
+                       "messages": [{"id": "1", "role": "user", "text": "hey", "ts": t.time() - 7200}]}
+        thread.save()
+        self.put(self.mira.slug, "main", "Closing early.")
+        with patch.object(messenger, "generate_turn", return_value={"bubbles": []}) as turn:
+            subtext.talk_tick(self.user, [thread])
+        self.assertIn("Closing early.", turn.call_args.kwargs["extra_instruction"])
+        from django.core.cache import cache
+        cache.clear()
+        with patch.object(messenger, "generate_turn") as turn:
+            subtext.talk_tick(self.user, [thread])
+        turn.assert_not_called()  # once per post per chat

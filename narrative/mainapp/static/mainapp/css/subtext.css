@@ -112,3 +112,35 @@ textarea.sx-input { resize: vertical; min-height: 44px; }
 .sx-fold > summary::after { content: "›"; color: var(--tg-muted); font-size: 18px; transition: transform 0.2s; }
 .sx-fold[open] > summary::after { transform: rotate(90deg); }
 @media (max-width: 900px) { .sx-howto { display: none; } }
+
+/* names, notifications, profiles, quotes, deleted posts */
+.sx-name-link { all: unset; font-weight: 700; cursor: pointer; }
+.sx-name-link:hover, .sx-name-link:focus-visible { text-decoration: underline; }
+.sx-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  background: #f472b6; color: #1a1033; font-size: 11px; }
+.sx-note-row { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; padding: 10px; border-radius: 12px;
+  border: 0; background: transparent; color: var(--tg-text); font: inherit; font-size: 13.5px; cursor: pointer; }
+.sx-note-row:hover { background: var(--tg-hover); }
+.sx-note-row.is-new { background: rgba(167, 139, 250, 0.12); }
+.sx-person-row { width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; flex-direction: row;
+  justify-content: space-between; align-items: center; flex-wrap: wrap; }
+.sx-person-row:hover { border-color: rgba(167, 139, 250, 0.45); }
+.sx-person-head > span { display: flex; flex-direction: column; }
+.sx-profile { background: var(--tg-panel); border: 1px solid var(--tg-border); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.sx-profile h3 { margin: 0; font-size: 19px; }
+.sx-av-big { width: 64px; height: 64px; flex-basis: 64px; }
+.sx-bio { margin: 6px 0 0; font-size: 14px; }
+.sx-grid2 { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+@media (max-width: 560px) { .sx-grid2 { grid-template-columns: minmax(0, 1fr); } }
+.sx-check-top { padding-bottom: 10px; }
+.sx-sub { margin: 18px 0 4px; font-size: 15px; }
+.sx-cap { justify-content: flex-start; font-size: 13px; color: var(--tg-muted); }
+.sx-cap .sx-input { width: 70px; }
+.sx-quote { all: unset; display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 12px; cursor: pointer;
+  border: 1px solid var(--tg-border); font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.sx-quote:hover { background: var(--tg-hover); }
+.sx-quote-wrap { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.sx-gone { opacity: 0.75; }
+.sx-was-deleted .sx-text { opacity: 0.7; }
+.sx-deleted-tag { font-size: 12px; color: #fca5a5; }
+.sx-at { color: var(--tg-accent); }

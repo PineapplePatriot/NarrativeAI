@@ -5050,6 +5050,17 @@ def messenger_api(request):
                         continue
                     break
 
+            # 🌐 Subtext on its own, in chats that said yes when they started (a shared daily cap)
+            subtext_state = None
+            try:
+                from . import subtext
+                subtext.live_tick(request.user, threads)
+                if request.GET.get("allow_spontaneous") == "1" and spawned is None:
+                    subtext.talk_tick(request.user, threads)
+                subtext_state = subtext.load(request.user)
+            except Exception as e:  # noqa: BLE001 - the poll must answer
+                log.info("subtext: background step skipped: %s", e)
+
             total_unread = 0
             latest_unread = spawned
             for t in threads:
@@ -5067,6 +5078,8 @@ def messenger_api(request):
             return JsonResponse({
                 "total_unread": total_unread,
                 "latest_unread": latest_unread,
+                "subtext_unread": subtext.unread(subtext_state) if subtext_state else 0,
+                "subtext_latest": next((n for n in (subtext_state or {}).get("notes") or [] if not n.get("seen")), None),
                 "in_app_toasts": u_prof.get("in_app_toasts", True),
                 "browser_notifications": u_prof.get("browser_notifications", False),
                 "active_model": messenger.active_model_texting_rules(request.user),
@@ -5569,6 +5582,11 @@ def messenger_api(request):
             td["share_memory"] = bool(body["share_memory"])
         if "leave_on_read" in body:  # 🙈 per chat: they may answer up to 5 minutes later, when it fits
             td["leave_on_read"] = bool(body["leave_on_read"])
+        for field in ("subtext_live", "subtext_talk"):  # 🌐 they post on their own / text about posts
+            if field in body:
+                td[field] = bool(body[field])
+                if field == "subtext_live" and td[field]:
+                    td["subtext_mark"] = len(td.get("messages") or [])  # from now on, not the whole history
         if body.get("group_mode") in messenger.GROUP_MODES:  # 👥 conversation or lively
             td["group_mode"] = body["group_mode"]
         if isinstance(body.get("persona"), dict):  # 🎭 who they are in this chat ({} = their usual persona)
@@ -6004,7 +6022,8 @@ def subtext_api(request):
                                          topic=str(body.get("topic") or "")[:400])
             return done(None, new_posts=[p["id"] for p in made])
         if action == "create_post":
-            post, state = subtext.post_as_user(request.user, body.get("text"), body.get("account") or "main", body.get("title"))
+            post, state = subtext.post_as_user(request.user, body.get("text"), body.get("account") or "main", body.get("title"),
+                                               quote=body.get("quote") or None, chars=chars)
             if body.get("ask_replies", True):
                 try:
                     subtext.generate_replies(request.user, post, picked or chars[:4], state)
@@ -6013,17 +6032,34 @@ def subtext_api(request):
                     pass  # posted; nobody who can see it answered
             return done(state, post_id=post["id"])
         state = subtext.load(request.user)
-        if action == "set_followers":  # who follows a locked account
+        valid = {"user", *char_by_slug}
+        if action in ("set_followers", "set_main_followers", "set_profile"):
             owner = str(body.get("owner") or "")
-            valid = {"user", *char_by_slug}
             if owner not in valid:
                 return JsonResponse({"error": "Unknown account."}, status=400)
-            subtext.set_followers(state, owner, body.get("followers") or [], valid)
+            if action == "set_followers":  # who follows a locked account
+                subtext.set_followers(state, owner, body.get("followers") or [], valid)
+            elif action == "set_main_followers":  # everyone, or only these
+                subtext.set_main_followers(state, owner, body.get("everyone", True), body.get("followers") or [], valid)
+            else:  # how they use Subtext
+                subtext.set_profile(state, owner, pace=body.get("pace"), burner=body.get("burner"), how=body.get("how"))
+            subtext.save(request.user, state)
+            return done(state)
+        if action == "notes_seen":  # 🔔 opened: everything read
+            for n in state.get("notes") or []:
+                n["seen"] = True
+            subtext.save(request.user, state)
+            return done(state)
+        if action == "set_cap":  # how much may happen on its own each day
+            try:
+                state["cap"] = max(0, min(30, int(body.get("cap"))))
+            except (TypeError, ValueError):
+                return JsonResponse({"error": "A number, please."}, status=400)
             subtext.save(request.user, state)
             return done(state)
         post = subtext.find(state, str(body.get("post_id") or ""))
         if action == "add_comment":
-            subtext.comment_as_user(request.user, state, post, body.get("text"), body.get("verdict"))
+            subtext.comment_as_user(request.user, state, post, body.get("text"), body.get("verdict"), chars=chars)
             if body.get("ask_replies", True):
                 try:
                     subtext.generate_replies(request.user, post, picked or chars, state)
@@ -6050,8 +6086,10 @@ def subtext_api(request):
             post["photo"] = {"prompt": prompt[:400], "url": url}
             subtext.save(request.user, state)
             return done(state, cost=cost)
-        elif action == "delete_post":
+        elif action == "delete_post":  # gone for real, as if it never happened
             state["posts"] = [p for p in state["posts"] if p is not post]
+        elif action == "delete_in_story":  # deleted by its author in the story: who saw it still remembers
+            subtext.delete_in_story(state, post, body.get("why"))
         elif action == "forward_to_telechat":
             c_obj = char_by_slug.get(body.get("char_slug")) or char_by_slug.get(post.get("author"))
             if c_obj is None:

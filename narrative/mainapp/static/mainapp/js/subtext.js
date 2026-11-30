@@ -7,6 +7,7 @@
 (function () {
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
   const api = () => (window.TG_CFG && TG_CFG.subtext_api) || "/main/screen/subtext/api/";
+  const rich = (v) => esc(v).replace(/@[\w.]+/g, (m) => `<span class="sx-at">${m}</span>`);  // @handles stand out
   const ACCOUNT_LABEL = {main: "Main", burner: "Locked", aita: "AITA"};
 
   async function call(body) {
@@ -61,13 +62,15 @@
       const root = this.root();
       if (!root) return;
       if (!this.data) {root.innerHTML = `<div class="sx-shell"><p class="sx-muted">Loading Subtext…</p></div>`; return;}
-      const main = this.view === "people" ? this.peopleView() : this.open ? this.threadView(this.post(this.open)) : this.feedView();
+      const main = this.view === "people" ? this.peopleView() : this.view === "profile" ? this.profileView(this.who)
+        : this.view === "notes" ? this.notesView() : this.open ? this.threadView(this.post(this.open)) : this.feedView();
       root.innerHTML = `<div class="sx-shell">
           <header class="sx-head">
             <div><h2>Subtext</h2><p class="sx-muted">What they post, and who has seen it.</p></div>
             <nav class="sx-nav" aria-label="Subtext">
               <button type="button" class="${this.view === "feed" ? "is-on" : ""}" onclick="SUBTEXT.go('feed')">Feed</button>
-              <button type="button" class="${this.view === "people" ? "is-on" : ""}" onclick="SUBTEXT.go('people')">People & locked accounts</button>
+              <button type="button" class="${this.view === "people" || this.view === "profile" ? "is-on" : ""}" onclick="SUBTEXT.go('people')">People</button>
+              <button type="button" class="${this.view === "notes" ? "is-on" : ""}" onclick="SUBTEXT.go('notes')" aria-label="Notifications">🔔${this.data.unread ? ` <b class="sx-count">${this.data.unread}</b>` : ""}</button>
             </nav>
           </header>
           ${this.error ? `<div class="sx-alert" role="alert">${esc(this.error)}</div>` : ""}
@@ -82,7 +85,16 @@
               forward: "Sending it to the DM…"}[this.busy] || "Saving…";
     },
 
-    go(view) {this.keep(); this.view = view; this.open = null; this.render(); this.root()?.scrollTo?.(0, 0);},
+    go(view) {
+      this.keep(); this.view = view; this.open = null; this.render(); this.root()?.scrollTo?.(0, 0);
+      if (view === "notes" && this.data.unread) this.markSeen();
+    },
+    async markSeen() {
+      try {this.data = (await call({action: "notes_seen"})).subtext;} catch (_) { /* stays unread */ }
+      const badge = document.getElementById("subtextDockBadge");
+      if (badge) badge.style.display = "none";
+    },
+    profile(key) {this.keep(); this.view = "profile"; this.who = key; this.open = null; this.render(); this.root()?.scrollTo?.(0, 0);},
 
     statusStrip() {
       const list = this.data.statuses || [];
@@ -117,7 +129,8 @@
             <option value="burner" ${c.account === "burner" ? "selected" : ""}>🔒 ${esc(me.burner)} (locked)</option>
             <option value="aita" ${c.account === "aita" ? "selected" : ""}>Anonymous AITA thread</option></select>
           ${c.account === "aita" ? `<input class="sx-input" id="sxTitle" value="${esc(c.title)}" placeholder="AITA for…">` : ""}
-          <textarea class="sx-input" id="sxText" rows="2" placeholder="${c.account === "burner" ? "Only your followers will see this." : "What's happening?"}">${esc(c.text)}</textarea>
+          <textarea class="sx-input" id="sxText" rows="2" placeholder="${c.account === "burner" ? "Only your followers will see this." : "What's happening? @handle to pull someone in"}">${esc(c.text)}</textarea>
+          ${c.quote ? `<div class="sx-quote-wrap">${this.quoted(c.quote)}<button type="button" class="sx-link" onclick="SUBTEXT.keep(); SUBTEXT.compose.quote = null; SUBTEXT.render()">Don't quote</button></div>` : ""}
           <div class="sx-row">
             <label class="sx-check"><input type="checkbox" ${c.replies ? "checked" : ""} onchange="SUBTEXT.compose.replies = this.checked"> Let them reply</label>
             <button type="button" class="sx-btn sx-primary" onclick="SUBTEXT.postIt()" ${this.busy ? "disabled" : ""}>Post</button>
@@ -141,6 +154,11 @@
           <input class="sx-input" id="sxTopic" value="${esc(w.topic)}" placeholder="last night's argument, the new job…"></label>
         <button type="button" class="sx-btn sx-primary sx-wide" onclick="SUBTEXT.getWave()" ${this.busy ? "disabled" : ""}>Get new posts</button>
       </details>
+      <section class="sx-panel"><h3>On their own</h3>
+        <p class="sx-muted">Chats you said yes to (when they started, or in Time & Look) can turn into posts, and characters may text you about posts they saw.
+        So far today: ${this.data.daily?.today || 0}.</p>
+        <label class="sx-row sx-cap">At most <input class="sx-input" type="number" min="0" max="30" value="${Number(this.data.daily?.cap ?? 6)}"
+          onchange="SUBTEXT.setCap(this.value)" aria-label="At most this many a day"> a day</label></section>
       <section class="sx-panel sx-howto"><h3>Who sees what</h3>
         <p class="sx-muted">Main posts and AITA threads: everyone (but nobody knows who wrote an AITA thread). Locked posts: only that account's followers.
         Tick <b>knows</b> on a post when the story let someone see it anyway. What they've seen reaches the phone chats.</p></section>`;
@@ -162,30 +180,47 @@
       const who = this.person(p.author);
       if (p.account === "aita") return `<span class="sx-name">Anonymous</span> <span class="sx-tag sx-tag-aita">AITA</span>
         ${p.author === "user" ? `<span class="sx-muted">(you)</span>` : `<span class="sx-muted" title="Only you, and those who know, can tell">(${esc(who.name)})</span>`}`;
-      return `<span class="sx-name">${esc(who.name)}</span> <span class="sx-handle">${p.account === "burner" ? "🔒 " + esc(who.burner) : esc(who.handle)}</span>`;
+      return `<button type="button" class="sx-name sx-name-link" onclick="SUBTEXT.profile('${esc(p.author)}')">${esc(who.name)}</button>
+        <span class="sx-handle">${p.account === "burner" ? "🔒 " + esc(who.burner) : esc(who.handle)}</span>`;
     },
 
     seenLine(p) {
-      if (p.account === "main") return "";
-      const names = (keys) => keys.map((k) => esc(this.person(k).name)).join(", ");
+      const names = (keys) => keys.map((k) => esc(this.person(k).name) + ((p.knows_auto || {})[k] ? `<span title="Bulba noticed: ${esc((p.knows || {})[k])} (${esc(p.knows_auto[k])})">🥔</span>` : "")).join(", ");
       const knows = Object.keys(p.knows || {});
+      if (p.account === "main" && !knows.length && !(this.data.follows || {})[p.author]) return "";
       const parts = [];
+      if (p.account === "main" && (this.data.follows || {})[p.author]) parts.push(`Main followers: ${names(p.followers) || "nobody"}`);
       if (p.account === "burner") parts.push(p.followers.length ? `Followers: ${names(p.followers)}` : "No followers yet");
       if (knows.length) parts.push(`${p.account === "aita" ? "Know it's them" : "Know"}: ${names(knows)}`);
       if (p.account === "burner" && !p.you_see && p.author !== "user") parts.push("not you");
-      return `<div class="sx-seen">${p.account === "burner" ? "🔒" : "🕶"} ${parts.join(" · ")}
+      return `<div class="sx-seen">${p.account === "burner" ? "🔒" : p.account === "aita" ? "🕶" : "👁"} ${parts.join(" · ")}
         <button type="button" class="sx-link" onclick="SUBTEXT.whoKnows('${esc(p.id)}')">Who knows?</button></div>`;
+    },
+
+    quoted(id) {
+      const q = this.post(id);
+      if (!q) return `<div class="sx-quote sx-muted">The quoted post is gone.</div>`;
+      const who = this.person(q.author);
+      return `<button type="button" class="sx-quote" onclick="SUBTEXT.openPost('${esc(q.id)}')">
+        <span class="sx-by"><b>${q.account === "aita" ? "Anonymous" : esc(who.name)}</b> <span class="sx-handle">${q.account === "burner" ? "🔒 " + esc(who.burner) : q.account === "aita" ? "AITA" : esc(who.handle)}</span></span>
+        ${q.title ? `<b>${esc(q.title)}</b>` : ""}<span>${esc(q.text)}</span></button>`;
     },
 
     card(p) {
       const who = this.person(p.author);
       const reacts = Object.entries(p.reactions || {});
-      return `<article class="sx-post sx-${esc(p.account)}">
+      if (p.deleted && !this.showDeleted?.has(p.id)) return `<article class="sx-post sx-gone">
+        <span class="sx-av sx-av-letter" aria-hidden="true">🗑</span><div class="sx-post-body">
+        <div class="sx-muted">${esc(p.account === "aita" ? "An AITA thread" : who.name + "'s post")} was deleted${p.deleted.why ? `: ${esc(p.deleted.why)}` : ""}. Whoever saw it still remembers.</div>
+        <div class="sx-actions"><button type="button" class="sx-act" onclick="SUBTEXT.reveal('${esc(p.id)}')">Show it</button></div></div></article>`;
+      return `<article class="sx-post sx-${esc(p.account)} ${p.deleted ? "sx-was-deleted" : ""}">
         ${p.account === "aita" ? `<span class="sx-av sx-av-letter" aria-hidden="true">?</span>` : this.avatar(who)}
         <div class="sx-post-body">
           <div class="sx-by">${this.byline(p)} <span class="sx-muted">· ${esc(p.when)}</span></div>
           ${p.title ? `<div class="sx-title">${esc(p.title)}</div>` : ""}
-          <button type="button" class="sx-text" onclick="SUBTEXT.openPost('${esc(p.id)}')">${esc(p.text)}</button>
+          ${p.deleted ? `<div class="sx-deleted-tag">🗑 Deleted in the story</div>` : ""}
+          <button type="button" class="sx-text" onclick="SUBTEXT.openPost('${esc(p.id)}')">${rich(p.text)}</button>
+          ${p.quote ? this.quoted(p.quote) : ""}
           ${this.photo(p)}
           ${p.account === "aita" ? this.votes(p) : ""}
           ${this.seenLine(p)}
@@ -194,6 +229,7 @@
             ${reacts.map(([e, keys]) => `<button type="button" class="sx-act ${keys.includes("user") ? "is-on" : ""}" onclick="SUBTEXT.react('${esc(p.id)}', '${e}')"
               title="${esc(keys.map((k) => this.person(k).name).join(", "))}">${e} ${keys.length}</button>`).join("")}
             <button type="button" class="sx-act" onclick="SUBTEXT.reactMenu('${esc(p.id)}', this)" aria-label="React">＋</button>
+            ${p.you_see && !p.deleted ? `<button type="button" class="sx-act" onclick="SUBTEXT.quote('${esc(p.id)}')" title="Quote it in a post of yours">❝ Quote</button>` : ""}
             <button type="button" class="sx-act" onclick="SUBTEXT.forward('${esc(p.id)}')" title="Send it to someone in a DM">✈ Send</button>
             <button type="button" class="sx-act sx-act-end" onclick="SUBTEXT.remove('${esc(p.id)}')" aria-label="Delete post" title="Delete">🗑</button>
           </div>
@@ -219,7 +255,7 @@
         const who = this.person(c.author);
         return `<div class="sx-reply">${this.avatar(who)}<div><div class="sx-by"><span class="sx-name">${esc(who.name)}</span>
           <span class="sx-handle">${c.account === "burner" ? "🔒 " + esc(who.burner) : esc(who.handle)}</span>
-          ${c.verdict ? `<span class="sx-tag">${esc(c.verdict)}</span>` : ""}</div><p>${esc(c.text)}</p></div></div>`;
+          ${c.verdict ? `<span class="sx-tag">${esc(c.verdict)}</span>` : ""}</div><p>${rich(c.text)}</p></div></div>`;
       }).join("");
       const canReply = p.you_see;
       return `<button type="button" class="sx-btn sx-back" onclick="SUBTEXT.openPost(null)">← Feed</button>
@@ -237,18 +273,59 @@
 
     peopleView() {
       const everyone = [this.person("user"), ...this.characters()];
-      return `<section class="sx-panel sx-people-intro"><h3>Locked accounts</h3>
-          <p class="sx-muted">Each locked account is seen only by its followers. Characters bring up what they've seen in the phone chats; the rest they don't know about.</p></section>
+      return `<section class="sx-panel sx-people-intro"><h3>People</h3>
+          <p class="sx-muted">Open someone to see their posts, how they use Subtext, and who follows them. Characters only know the posts they could see.</p></section>
         ${everyone.map((p) => {
-          const fol = this.data.burners?.[p.key]?.followers || [];
-          return `<section class="sx-person">
-            <div class="sx-person-head">${this.avatar(p)}<div><b>${esc(p.name)}${p.key === "user" ? " (you)" : ""}</b>
-              <div class="sx-muted">${esc(p.handle)} · 🔒 ${esc(p.burner)}</div></div></div>
-            <div class="sx-field">Who follows ${esc(p.key === "user" ? "your" : p.name + "'s")} locked account
-              <div class="sx-chips">${everyone.filter((o) => o.key !== p.key).map((o) => `<button type="button" class="sx-chip ${fol.includes(o.key) ? "is-on" : ""}"
-                aria-pressed="${fol.includes(o.key)}" onclick="SUBTEXT.toggleFollower('${esc(p.key)}', '${esc(o.key)}')">${esc(o.key === "user" ? "You" : o.name)}</button>`).join("")}</div></div>
-          </section>`;
+          const pr = this.data.profiles?.[p.key] || {};
+          const posts = (this.data.posts || []).filter((x) => x.author === p.key && x.account !== "aita").length;
+          return `<button type="button" class="sx-person sx-person-row" onclick="SUBTEXT.profile('${esc(p.key)}')">
+            <span class="sx-person-head">${this.avatar(p)}<span><b>${esc(p.name)}${p.key === "user" ? " (you)" : ""}</b>
+              <span class="sx-muted">${esc(p.handle)}${pr.burner === false ? "" : " · 🔒 " + esc(p.burner)}</span></span></span>
+            <span class="sx-muted">${posts} ${posts === 1 ? "post" : "posts"}${p.key === "user" ? "" : " · posts " + esc(pr.pace || "sometimes")}</span></button>`;
         }).join("")}`;
+    },
+
+    profileView(key) {
+      const p = this.person(key), pr = this.data.profiles?.[key] || {};
+      const everyone = [this.person("user"), ...this.characters()].filter((o) => o.key !== key);
+      const mains = this.data.follows?.[key];
+      const locked = this.data.burners?.[key]?.followers || [];
+      const chips = (list, fn, on) => `<div class="sx-chips">${list.map((o) => `<button type="button" class="sx-chip ${on(o.key) ? "is-on" : ""}"
+        aria-pressed="${on(o.key)}" onclick="${fn}('${esc(key)}', '${esc(o.key)}')">${esc(o.key === "user" ? "You" : o.name)}</button>`).join("")}</div>`;
+      const posts = (this.data.posts || []).filter((x) => x.author === key && x.account !== "aita");
+      const bio = key === "user" ? "" : this.data.bios?.[key] || "";
+      return `<button type="button" class="sx-btn sx-back" onclick="SUBTEXT.go('people')">← People</button>
+        <section class="sx-profile">
+          <div class="sx-person-head">${this.avatar(p, "sx-av-big")}<div><h3>${esc(p.name)}${key === "user" ? " (you)" : ""}</h3>
+            <div class="sx-muted">${esc(p.handle)}${pr.burner === false ? "" : " · 🔒 " + esc(p.burner)}</div>
+            ${bio ? `<p class="sx-bio">${esc(bio)}</p>` : ""}</div></div>
+          ${key === "user" ? "" : `<div class="sx-grid2">
+            <label class="sx-field">How often they post
+              <select class="sx-select" onchange="SUBTEXT.setProfile('${esc(key)}', {pace: this.value})">
+                ${[["often", "Often"], ["sometimes", "Sometimes"], ["rarely", "Rarely: only when something gets to them"], ["never", "Never (they only read)"]]
+                  .map(([v, l]) => `<option value="${v}" ${(pr.pace || "sometimes") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+            <label class="sx-check sx-check-top"><input type="checkbox" ${pr.burner === false ? "" : "checked"} onchange="SUBTEXT.setProfile('${esc(key)}', {burner: this.checked})"> Has a locked account</label></div>
+          <label class="sx-field">How they use Subtext <span class="sx-muted">(optional: what they post about, how they sound there)</span>
+            <textarea class="sx-input" rows="2" onchange="SUBTEXT.setProfile('${esc(key)}', {how: this.value})" placeholder="Only photos of what she's reading; never replies to strangers">${esc(pr.how || "")}</textarea></label>`}
+          <div class="sx-field">Who follows ${key === "user" ? "your" : esc(p.name) + "'s"} main account
+            <label class="sx-check"><input type="checkbox" ${mains == null ? "checked" : ""} onchange="SUBTEXT.setMains('${esc(key)}', this.checked)"> Everyone</label>
+            ${mains == null ? "" : chips(everyone, "SUBTEXT.toggleMain", (k) => mains.includes(k))}</div>
+          ${pr.burner === false && key !== "user" ? "" : `<div class="sx-field">Who follows ${key === "user" ? "your" : esc(p.name) + "'s"} locked account
+            ${chips(everyone, "SUBTEXT.toggleFollower", (k) => locked.includes(k))}</div>`}
+        </section>
+        <h3 class="sx-sub">Posts</h3>
+        ${posts.length ? posts.map((x) => this.card(x)).join("") : `<p class="sx-empty">No posts yet.</p>`}`;
+    },
+
+    notesView() {
+      const notes = this.data.notes || [];
+      const what = {reply: "replied", mention: "mentioned you", reaction: "reacted", post: "posted"};
+      return `<section class="sx-panel"><h3>Notifications</h3>
+        ${notes.length ? notes.map((n) => {
+          const who = this.person(n.by);
+          return `<button type="button" class="sx-note-row ${n.seen ? "" : "is-new"}" onclick="SUBTEXT.go('feed'); SUBTEXT.openPost('${esc(n.post)}')">
+            ${this.avatar(who)}<span><b>${esc(who.name)}</b> ${what[n.kind] || ""}: ${esc(n.text)}</span></button>`;
+        }).join("") : `<p class="sx-muted">Nothing yet. Replies to you, mentions, reactions and posts that happen on their own show up here.</p>`}</section>`;
     },
 
     /* ---------- actions ---------- */
@@ -259,8 +336,8 @@
       this.keep();
       const c = this.compose;
       if (!c.text.trim()) {this.error = "Write something first."; this.render(); return;}
-      return this.act({action: "create_post", text: c.text, account: c.account, title: c.title, ask_replies: c.replies}, "post",
-        () => {this.compose = {...this.compose, text: "", title: ""};});
+      return this.act({action: "create_post", text: c.text, account: c.account, title: c.title, ask_replies: c.replies, quote: c.quote || ""}, "post",
+        () => {this.compose = {...this.compose, text: "", title: "", quote: null};});
     },
 
     getWave() {this.keep(); return this.act({action: "generate_wave", character_slugs: this.wave.who, mode: this.wave.mode, topic: this.wave.topic}, "wave");},
@@ -277,6 +354,19 @@
       return this.act({action: "add_comment", post_id: id, text, verdict}, "replies", () => {this.replyDraft = "";});
     },
 
+    setProfile(key, change) {return this.act({action: "set_profile", owner: key, ...change}, "");},
+    setCap(n) {return this.act({action: "set_cap", cap: Number(n)}, "");},
+    setMains(owner, everyone) {return this.act({action: "set_main_followers", owner, everyone, followers: this.data.follows?.[owner] || []}, "");},
+    toggleMain(owner, key) {
+      const now = this.data.follows?.[owner] || [];
+      return this.act({action: "set_main_followers", owner, everyone: false, followers: now.includes(key) ? now.filter((k) => k !== key) : [...now, key]}, "");
+    },
+    quote(id) {
+      this.keep(); this.compose.quote = id; this.view = "feed"; this.open = null; this.render();
+      this.root()?.querySelector("#sxText")?.focus();
+    },
+    reveal(id) {(this.showDeleted ||= new Set()).add(id); this.render();},
+
     toggleFollower(owner, key) {
       const now = this.data.burners?.[owner]?.followers || [];
       const next = now.includes(key) ? now.filter((k) => k !== key) : [...now, key];
@@ -289,10 +379,21 @@
         onMount: (box, close) => box.querySelectorAll("[data-e]").forEach((b) => b.addEventListener("click", () => {close?.(); this.react(id, b.dataset.e);}))});
     },
 
-    async remove(id) {
-      if (!(await EpDialog.confirm("Delete this post and its replies?", {ok: "Delete", danger: true}))) return;
-      if (this.open === id) this.open = null;
-      return this.act({action: "delete_post", post_id: id}, "");
+    remove(id) {
+      const p = this.post(id);
+      if (!p) return;
+      EpDialog.open({title: "Delete this post", html: `
+          ${p.deleted ? "" : `<button type="button" class="ep-btn ep-btn-primary sx-wide" data-story>Delete it in the story</button>
+          <p class="ep-dialog-p sx-muted">${p.author === "user" ? "You" : esc(this.person(p.author).name)} took it down. Whoever saw it still remembers it, and can bring it up.</p>`}
+          <button type="button" class="ep-btn ep-btn-danger sx-wide" data-gone>Remove it from Subtext</button>
+          <p class="ep-dialog-p sx-muted">As if it never happened: nobody remembers it.</p>`,
+        onMount: (box, close) => {
+          box.querySelector("[data-story]")?.addEventListener("click", () => {close?.(); this.act({action: "delete_in_story", post_id: id}, "");});
+          box.querySelector("[data-gone]").addEventListener("click", () => {
+            close?.(); if (this.open === id) this.open = null;
+            this.act({action: "delete_post", post_id: id}, "");
+          });
+        }});
     },
 
     /* Who knows: followers see it anyway; anyone else can be ticked as knowing because of the story. */
@@ -303,7 +404,8 @@
         const follows = p.account === "burner" && p.followers.includes(c.key);
         const how = (p.knows || {})[c.key];
         return `<label class="sx-know"><input type="checkbox" data-k="${esc(c.key)}" ${follows || how !== undefined ? "checked" : ""} ${follows ? "disabled" : ""}>
-          <span><b>${esc(c.name)}</b> ${follows ? `<span class="sx-muted">follows the account</span>` : ""}</span>
+          <span><b>${esc(c.name)}</b> ${follows ? `<span class="sx-muted">follows the account</span>` : ""}
+            ${(p.knows_auto || {})[c.key] ? `<span class="sx-muted">🥔 Bulba noticed, from ${esc(p.knows_auto[c.key])}</span>` : ""}</span>
           ${follows ? "" : `<input class="sx-input" data-how="${esc(c.key)}" value="${esc(how || "")}" placeholder="How they found out (optional)">`}</label>`;
       }).join("");
       EpDialog.open({title: p.account === "aita" ? "Who knows it's them" : "Who knows about this post", wide: true,

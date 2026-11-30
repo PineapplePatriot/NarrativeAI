@@ -14,6 +14,7 @@ The status updates (Moments) show here too, as a strip; they're still edited whe
 State lives in the user's ChatSettings.appearance["subtext"]: {"posts": [...], "burners": {key: {"followers": [...]}}}.
 """
 import logging
+import re
 import time
 from datetime import datetime
 import uuid
@@ -30,6 +31,8 @@ SUBTEXT_REACTIONS = REACTIONS  # the old name, still imported elsewhere
 ACCOUNTS = ("main", "burner", "aita")
 VERDICTS = ("NTA", "YTA", "ESH")
 MAX_POSTS = 150
+DAILY_CAP = 6  # posts and messages about posts that happen on their own, per day
+PACES = ("often", "sometimes", "rarely", "never")
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -64,14 +67,19 @@ def load(user):
     raw = (_settings(user).appearance or {}).get("subtext")
     raw = raw if isinstance(raw, dict) else {}
     posts = [_upgrade(p) for p in raw.get("posts") or [] if isinstance(p, dict)]
-    burners = raw.get("burners") if isinstance(raw.get("burners"), dict) else {}
-    return {"posts": posts[:MAX_POSTS], "burners": burners}
+    out = {"posts": posts[:MAX_POSTS]}
+    for key in ("burners", "follows", "profiles", "daily"):
+        out[key] = raw.get(key) if isinstance(raw.get(key), dict) else {}
+    out["notes"] = [n for n in raw.get("notes") or [] if isinstance(n, dict)][:60]
+    out["cap"] = int(raw.get("cap") or DAILY_CAP) if str(raw.get("cap") or DAILY_CAP).isdigit() else DAILY_CAP
+    return out
 
 
 def save(user, state):
     obj = _settings(user)
     app = dict(obj.appearance or {})
-    app["subtext"] = {"posts": state["posts"][:MAX_POSTS], "burners": state.get("burners") or {}}
+    app["subtext"] = {"posts": state["posts"][:MAX_POSTS], "notes": (state.get("notes") or [])[:60], "cap": state.get("cap", DAILY_CAP),
+                      **{k: state.get(k) or {} for k in ("burners", "follows", "profiles", "daily")}}
     obj.appearance = app
     obj.save(update_fields=["appearance"])
 
@@ -113,11 +121,41 @@ def followers(state, owner):
     return [k for k in ((state.get("burners") or {}).get(owner) or {}).get("followers") or [] if isinstance(k, str)]
 
 
-def can_see(state, post, key):
-    """Whether `key` (a character slug or "user") has seen this post in the story."""
-    if post.get("author") == key or post.get("account") in ("main", "aita"):
+def main_followers(state, owner):
+    """Who follows `owner`'s main account: None means everyone (the default)."""
+    row = (state.get("follows") or {}).get(owner)
+    return None if not isinstance(row, dict) or row.get("everyone", True) else [k for k in row.get("followers") or [] if isinstance(k, str)]
+
+
+def profile(state, key):
+    """How someone uses Subtext: how often they post, whether they have a locked account, in their own words."""
+    row = (state.get("profiles") or {}).get(key) or {}
+    return {"pace": row.get("pace") if row.get("pace") in PACES else "sometimes", "burner": row.get("burner") is not False,
+            "how": str(row.get("how") or "")[:300]}
+
+
+def _sees_directly(state, post, key):
+    if post.get("author") == key or key in (post.get("knows") or {}):
         return True
-    return key in followers(state, post.get("author")) or key in (post.get("knows") or {})
+    account = post.get("account")
+    if account == "aita":
+        return True
+    gone = post.get("deleted")
+    if gone:  # deleted in the story: its audience is frozen as it was then; nobody new gets to see it
+        audience = gone.get("audience")
+        return audience is None or key in audience
+    if account == "main":
+        mains = main_followers(state, post.get("author"))
+        return mains is None or key in mains
+    return key in followers(state, post.get("author"))
+
+
+def can_see(state, post, key):
+    """Whether `key` (a character slug or "user") has seen this post in the story. A quote shows the quoted post to
+    everyone who sees the quote."""
+    if _sees_directly(state, post, key):
+        return True
+    return any(q.get("quote") == post.get("id") and _sees_directly(state, q, key) for q in state["posts"] if q is not post)
 
 
 def knows_author(state, post, key):
@@ -127,6 +165,146 @@ def knows_author(state, post, key):
 
 def seen_by(state, post, keys):
     return [k for k in keys if can_see(state, post, k)]
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Mentions, notifications, who knows (by hand and on its own)
+# ---------------------------------------------------------------------------------------------------------------
+
+def mentioned(text, ppl):
+    """Keys of the people an @handle in the text points at."""
+    handles = {}
+    for key, p in ppl.items():
+        for h in (p["handle"], p["burner"]):
+            handles[h.lower().lstrip("@")] = key
+    return list(dict.fromkeys(handles[m.lower()] for m in re.findall(r"@([\w.]+)", str(text or "")) if m.lower() in handles))
+
+
+def note(state, kind, post, by, text=""):
+    """🔔 Something on Subtext for the user: a reply to them, a mention, a reaction, a post that happened on its own."""
+    state.setdefault("notes", []).insert(0, {"id": "stn_" + uuid.uuid4().hex[:8], "kind": kind, "post": post.get("id"),
+                                             "by": by, "text": str(text or post.get("text") or "")[:140], "ts": time.time(),
+                                             "seen": False})
+    state["notes"] = state["notes"][:60]
+
+
+def notify_for(state, post, added, ppl):
+    """Notes for the user about new replies: on their post, after their reply, or mentioning them."""
+    user_involved = post.get("author") == "user" or any(c.get("author") == "user" for c in post.get("comments") or [])
+    for c in added:
+        if "user" in mentioned(c.get("text"), ppl):
+            note(state, "mention", post, c["author"], c["text"])
+        elif user_involved:
+            note(state, "reply", post, c["author"], c["text"])
+
+
+def unread(state):
+    return sum(1 for n in state.get("notes") or [] if not n.get("seen"))
+
+
+def learn(state, post, key, how, source):
+    """🥔 Bulba noticed someone found out about a post (or who wrote an AITA thread). Adds only: never undoes a tick
+    the user set, and never re-adds one they took away."""
+    if key in (post.get("knows_no") or []) or key in (post.get("knows") or {}):
+        return False
+    if post.get("account") != "aita" and can_see(state, post, key):
+        return False
+    post.setdefault("knows", {})[key] = " ".join(str(how or "").split())[:200]
+    post.setdefault("knows_auto", {})[key] = str(source or "")[:120]
+    return True
+
+
+def apply_learned(state, items, valid, source):
+    """[{post, who: [slugs], how}] from a model's read of a scene or a chat. Returns how many were added."""
+    added = 0
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        post = next((p for p in state["posts"] if p.get("id") == item.get("post")), None)
+        if post is None:
+            continue
+        for key in item.get("who") if isinstance(item.get("who"), list) else []:
+            if key in valid and key != post.get("author") and learn(state, post, key, item.get("how"), source):
+                added += 1
+    return added
+
+
+def unknown_posts(user, state, chars, limit=8):
+    """Recent posts that some of these characters haven't seen, for a model to say whether that changed."""
+    ppl = people(user, chars)
+    keys = [c.slug for c in chars]
+    rows = []
+    for p in state["posts"][:30]:
+        missing = [k for k in keys if k != p.get("author") and (not can_see(state, p, k) or
+                                                                 (p.get("account") == "aita" and not knows_author(state, p, k)))]
+        if not missing:
+            continue
+        a = ppl.get(p.get("author"), {"name": "someone"})
+        gap = "hasn't seen it / doesn't know who wrote it" if p.get("account") == "aita" else "hasn't seen it"
+        body = (p.get("title") or "") + " " + str(p.get("text"))[:160]
+        rows.append(f"- {p['id']}: [{p.get('account')}] by {a['name']}: \"{body}\" ({gap}: {', '.join(missing)})")
+        if len(rows) >= limit:
+            break
+    return "\n".join(rows)
+
+
+KNOWLEDGE_ASK = """SUBTEXT POSTS some of these people haven't seen (id, what it is, who hasn't seen it):
+{posts}
+In "subtext_learned", list who found out about one of these posts IN THIS TEXT (someone showed them, told them
+what it said, they found the account, or learned who wrote an AITA thread): [{{"post": "id", "who": ["slug"],
+"how": "one short line"}}]. Only what the text shows; usually []."""
+
+
+def knowledge_ask(user, chars):
+    """The extra ask for an end-of-scene call, or '' when everyone has seen everything."""
+    try:
+        posts = unknown_posts(user, load(user), chars)
+    except Exception:
+        return ""
+    return KNOWLEDGE_ASK.format(posts=posts) if posts else ""
+
+
+def learn_from(user, chars, learned, source):
+    """Apply what an end-of-scene call said people found out."""
+    if not learned:
+        return 0
+    state = load(user)
+    added = apply_learned(state, learned, {c.slug for c in chars}, source)
+    if added:
+        save(user, state)
+    return added
+
+
+HINT = re.compile(r"(?i)\b(post(ed|s)?|subtext|account|alt|burner|priv|screenshot|aita|subtweet|tweet|followers?|"
+                  r"what (you|he|she|they) wrote|saw (your|his|her|their))\b|@\w")
+
+
+CHAT_CHECK = """In these new phone messages, did anyone learn about one of these Subtext posts (saw it, was shown it,
+was told what it said, found the account, or found out who wrote an anonymous AITA thread)?
+People in the chat: {people}
+{ask}
+MESSAGES:
+{messages}
+Return ONLY JSON: {{"subtext_learned": [...]}}"""
+
+
+def check_chat(user, thread, chars, messages):
+    """After a chat turn: if the messages mention posts at all (a cheap word check first), one short check of who
+    found out about which post. Returns how many were added."""
+    text = "\n".join(f"{m.get('sender_name') or ('the user' if m.get('role') == 'user' else '?')}: {m.get('text') or ''}"
+                     for m in messages if m.get("text"))
+    if not text or not HINT.search(text):
+        return 0
+    ask = knowledge_ask(user, chars)
+    if not ask:
+        return 0
+    try:
+        out = messenger.ask_json(user, CHAT_CHECK.format(people=", ".join(f"{c.name} (`{c.slug}`)" for c in chars),
+                                                         ask=ask, messages=text[-3000:]),
+                                 need=("subtext_learned",), max_tokens=500)
+    except ai_client.AIError:
+        return 0
+    return learn_from(user, chars, out.get("subtext_learned"), f"your chat “{thread.title}”")
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -166,10 +344,18 @@ def payload(user, chars, state=None):
         p["when"] = _when(p.get("ts"))
         p["seen_by"] = seen_by(state, p, keys)
         p["followers"] = followers(state, p.get("author")) if p.get("account") == "burner" else []
+        if p.get("account") == "main" and main_followers(state, p.get("author")) is not None:
+            p["followers"] = main_followers(state, p.get("author"))
         p["you_see"] = can_see(state, p, "user")
         posts.append(p)
+    everyone = ["user", *keys]
     return {"posts": posts, "people": people(user, chars), "statuses": statuses(user, chars),
-            "burners": {k: {"followers": followers(state, k)} for k in ["user", *keys]}, "reactions": REACTIONS}
+            "burners": {k: {"followers": followers(state, k)} for k in everyone},
+            "follows": {k: main_followers(state, k) for k in everyone},
+            "profiles": {k: profile(state, k) for k in everyone},
+            "bios": {c.slug: messenger.char_profile(c).get("bio") or "" for c in chars},
+            "notes": state.get("notes") or [], "unread": unread(state),
+            "daily": {"cap": state.get("cap", DAILY_CAP), "today": _today_count(state)}, "reactions": REACTIONS}
 
 
 def get_subtext_state(user, characters=None):
@@ -205,7 +391,8 @@ def seen_block(user, chars, limit=8):
         text = (p.get("title") + ": " if p.get("title") else "") + str(p.get("text") or "")
         replies = "; ".join(f"{ppl.get(c.get('author'), {}).get('name', 'someone')}: {str(c.get('text'))[:120]}"
                             for c in (p.get("comments") or [])[-3:])
-        lines.append(f"- {_when(p.get('ts'))}, {where}: \"{text[:280]}\"" + (f" Replies: {replies}" if replies else "")
+        gone = " (later deleted; whoever saw it before still remembers it)" if p.get("deleted") else ""
+        lines.append(f"- {_when(p.get('ts'))}, {where}: \"{text[:280]}\"{gone}" + (f" Replies: {replies}" if replies else "")
                      + f" [seen by: {', '.join(ppl[k]['name'] for k in who if k in ppl)}]")
         if len(lines) >= limit:
             break
@@ -247,11 +434,16 @@ What to write: {mode}
 {topic}
 
 Write 1 or 2 new posts, each with 0 to 3 replies. Replies come only from people who can see the post: for a
-burner post, only its followers ({followers_note}).
+burner post, only its followers ({followers_note}). Respect how often each person posts ("never": they don't;
+"rarely": only if something really got to them) and only use a locked account someone has. A post may quote one of
+the recent posts its author has seen ("quote": its id), or @mention someone by handle. Someone may delete one of
+their own recent posts they regret ("deletions"); people who saw it still remember it.
 Return ONLY JSON:
 {{"posts": [{{"author": "slug", "account": "main" | "burner" | "aita", "title": "'AITA for …' for aita, else ''",
              "text": "the post, 1 to 4 sentences", "photo": "if they'd attach a photo they took: what's in it, else ''",
-             "replies": [{{"author": "slug", "verdict": "NTA|YTA|ESH for aita, else ''", "text": "1-2 sentences"}}]}}]}}
+             "quote": "id of a recent post they quote, else ''",
+             "replies": [{{"author": "slug", "verdict": "NTA|YTA|ESH for aita, else ''", "text": "1-2 sentences"}}]}}],
+ "deletions": [{{"post": "id of their own recent post", "why": "one line"}}]}}
 {steer}"""
 
 REPLY_PROMPT = """You write replies on Subtext, the social app on {user}'s phone.
@@ -294,9 +486,13 @@ def _roster(user, chars, state):
         p = messenger.char_profile(c)
         who = p.get("modern_persona") or c.personality or (c.description or "")[:400]
         fol = followers(state, c.slug)
-        lines.append(f"- {p['display_name']} (slug `{c.slug}`; main {p.get('handle')}; burner {burner_handle_for(c)}, "
-                     f"followed by: {', '.join(fol) or 'nobody yet'})\n  Who they are: {str(who)[:400]}\n"
-                     f"  How they write: {str(p.get('texting_style') or 'their own voice')[:250]}")
+        habit = profile(state, c.slug)
+        locked = (f"locked account {burner_handle_for(c)}, followed by: {', '.join(fol) or 'nobody yet'}" if habit["burner"]
+                  else "no locked account")
+        lines.append(f"- {p['display_name']} (slug `{c.slug}`; main {p.get('handle')}; {locked}; posts {habit['pace']})\n"
+                     f"  Who they are: {str(who)[:400]}\n"
+                     f"  How they write: {str(p.get('texting_style') or 'their own voice')[:250]}"
+                     + (f"\n  How they use Subtext: {habit['how']}" if habit["how"] else ""))
     return "\n".join(lines)
 
 
@@ -331,7 +527,7 @@ def _recent(user, state, chars):
     lines = []
     for p in state["posts"][:10]:
         a = ppl.get(p.get("author"), {"name": "someone"})
-        lines.append(f"- [{p.get('account')}] {a['name']}: {(p.get('title') or '')} {str(p.get('text'))[:200]} "
+        lines.append(f"- {p['id']} [{p.get('account')}{', deleted' if p.get('deleted') else ''}] {a['name']}: {(p.get('title') or '')} {str(p.get('text'))[:200]} "
                      f"(seen by: {', '.join(ppl[k]['name'] for k in seen_by(state, p, keys) if k in ppl) or 'nobody'})")
     return "\n".join(lines) or "(none yet)"
 
@@ -381,12 +577,13 @@ MODES = {"any": "whatever these people would post right now: mostly main posts, 
          "aita": "one anonymous aita thread"}
 
 
-def generate_wave(user, chars, mode="any", topic=""):
+def generate_wave(user, chars, mode="any", topic="", state=None, on_its_own=False):
     """1-2 new posts from these characters, with replies from people who can see them. Returns the new posts."""
+    state = state or load(user)
+    chars = [c for c in chars if profile(state, c.slug)["pace"] != "never"] if on_its_own else list(chars)
     if not chars:
-        raise ai_client.AIError("Pick at least one character first.")
+        raise ai_client.AIError("Pick at least one character first (someone who posts).")
     from mainapp.cards import user_name
-    state = load(user)
     ppl = people(user, chars)
     raw = messenger.ask_json(user, WAVE_PROMPT.format(
         user=user_name(user), clock=_clock(), rules=VOICE_RULES, roster=_roster(user, chars, state),
@@ -395,6 +592,7 @@ def generate_wave(user, chars, mode="any", topic=""):
         followers_note="listed after each person's burner", steer=_steer(user)),
         need=("posts",), max_tokens=1800, task="chat", temperature=0.85)
     by_slug = {c.slug: c for c in chars}
+    allp = everyone(user)
     made = []
     for rp in (raw.get("posts") if isinstance(raw.get("posts"), list) else [])[:3]:
         if not isinstance(rp, dict):
@@ -405,26 +603,61 @@ def generate_wave(user, chars, mode="any", topic=""):
         account = rp.get("account") if rp.get("account") in ACCOUNTS else "main"
         if mode in ("main", "burner", "aita"):
             account = mode
+        if account == "burner" and not profile(state, author.slug)["burner"]:
+            account = "main"  # they have no locked account
         text = _strip_name(_clean_text(rp.get("text"), 1200), [ppl[author.slug]["name"], author.name])
         if not text:
             continue
         title = _clean_text(rp.get("title"), 220) or ("AITA for how I handled today?" if account == "aita" else "")
         photo = {"prompt": _clean_text(rp.get("photo"), 400), "url": ""} if _clean_text(rp.get("photo"), 10) else None
         post = _new_post(author.slug, account, title, text, photo)
+        quoted = next((q for q in state["posts"] if q.get("id") == rp.get("quote") and can_see(state, q, author.slug)), None)
+        if quoted:
+            post["quote"] = quoted["id"]
         state["posts"].insert(0, post)  # replies are checked against the state that has it
+        _mentions(state, post, post["text"], allp, author.slug)
         for r in (rp.get("replies") or [])[:4] if isinstance(rp.get("replies"), list) else []:
             reply = _reply(state, post, r, by_slug, ppl)
             if reply:
                 post["comments"].append(reply)
+                _mentions(state, post, reply["text"], allp, reply["author"], reply=True)
+        notify_for(state, post, post["comments"], ppl)
+        if on_its_own:
+            note(state, "post", post, author.slug)
         made.append(post)
+    for d in (raw.get("deletions") if isinstance(raw.get("deletions"), list) else [])[:1]:
+        gone = next((p for p in state["posts"] if isinstance(d, dict) and p.get("id") == d.get("post")), None)
+        if gone and gone.get("author") in by_slug and not gone.get("deleted") and gone not in made:
+            delete_in_story(state, gone, _clean_text(d.get("why"), 200))
     if not made:
         raise ai_client.AIError("The model wrote no usable posts. Try again.")
     save(user, state)
     return made
 
 
+def everyone(user):
+    """You and all your characters (not stories' own people): who an @handle can point at."""
+    from mainapp.models import Character
+    return people(user, list(Character.objects.filter(author=user, side_story__isnull=True)))
+
+
+def _mentions(state, post, text, ppl, by, reply=False):
+    """@someone: they see it (a mention reaches them), and it's a note when it's the user (replies get their note
+    from notify_for)."""
+    if "@" not in str(text or ""):
+        return
+    for key in mentioned(text, ppl):
+        if key == "user" and by != "user" and not reply:
+            note(state, "mention", post, by, text)
+        elif key != by and key != "user":
+            learn(state, post, key, "They were @mentioned in it", "a mention")
+
+
 def generate_replies(user, post, chars, state):
     """1-3 replies on `post` from those of `chars` who can see it. Mutates post; returns the new replies."""
+    ppl_all = people(user, chars)
+    tagged = set(mentioned(post.get("text"), ppl_all)) | set(mentioned(((post.get("comments") or [{}])[-1]).get("text"), ppl_all))
+    chars = sorted(chars, key=lambda c: c.slug not in tagged)  # whoever was @mentioned answers first
     eligible = [c for c in chars if can_see(state, post, c.slug)]
     if not eligible:
         raise ai_client.AIError("None of them can see this post: a locked post needs followers, or someone who knows.")
@@ -450,11 +683,15 @@ def generate_replies(user, post, chars, state):
         if reply:
             post.setdefault("comments", []).append(reply)
             added.append(reply)
+            _mentions(state, post, reply["text"], everyone(user), reply["author"], reply=True)
+    notify_for(state, post, added, ppl)
     for r in (raw.get("reactions") if isinstance(raw.get("reactions"), list) else [])[:3]:
         if isinstance(r, dict) and r.get("emoji") in REACTIONS and r.get("author") in by_slug:
             who = post.setdefault("reactions", {}).setdefault(r["emoji"], [])
             if r["author"] not in who:
                 who.append(r["author"])
+                if post.get("author") == "user":
+                    note(state, "reaction", post, r["author"], r["emoji"])
     return added
 
 
@@ -462,19 +699,25 @@ def generate_replies(user, post, chars, state):
 # What the user does
 # ---------------------------------------------------------------------------------------------------------------
 
-def post_as_user(user, text, account="main", title=""):
+def post_as_user(user, text, account="main", title="", quote=None, chars=()):
     state = load(user)
     account = account if account in ACCOUNTS else "main"
     text = str(text or "").strip()[:1200]
     if not text:
         raise ValueError("Write something to post first.")
     post = _new_post("user", account, str(title or "").strip()[:220] or ("AITA?" if account == "aita" else ""), text)
+    if quote:
+        quoted = find(state, quote)
+        if not can_see(state, quoted, "user"):
+            raise ValueError("Your character can't see that post, so they can't quote it.")
+        post["quote"] = quoted["id"]
     state["posts"].insert(0, post)
+    _mentions(state, post, text, everyone(user), "user")
     save(user, state)
     return post, state
 
 
-def comment_as_user(user, state, post, text, verdict=""):
+def comment_as_user(user, state, post, text, verdict="", chars=()):
     if not can_see(state, post, "user"):
         raise ValueError("You don't follow this locked account, so your character can't see it to reply.")
     text = str(text or "").strip()[:600]
@@ -488,6 +731,7 @@ def comment_as_user(user, state, post, text, verdict=""):
              "account": "burner" if post.get("account") == "burner" and post.get("author") == "user" else "main",
              "verdict": verdict, "text": text, "ts": time.time()}
     post.setdefault("comments", []).append(reply)
+    _mentions(state, post, text, everyone(user), "user")
     return reply
 
 
@@ -518,13 +762,60 @@ def set_followers(state, owner, keys, valid):
 
 
 def set_knows(state, post, key, knows=True, how=""):
-    """✓ knows: this character has seen the post because of the story (or, for aita, knows who wrote it)."""
+    """✓ knows: this character has seen the post because of the story (or, for aita, knows who wrote it). Set by
+    hand it's the user's: Bulba won't undo it, and one they take away isn't added back on its own."""
     knows_map = dict(post.get("knows") or {})
+    auto = dict(post.get("knows_auto") or {})
+    no = [k for k in post.get("knows_no") or [] if k != key]
     if knows:
         knows_map[key] = " ".join(str(how or "").split())[:200]
     else:
         knows_map.pop(key, None)
-    post["knows"] = knows_map
+        no.append(key)
+    auto.pop(key, None)
+    post.update(knows=knows_map, knows_auto=auto, knows_no=no)
+
+
+def delete_in_story(state, post, why=""):
+    """Deleted in the story: gone from the feed, but whoever saw it still remembers (and can bring it up). Who could
+    see it is frozen as it was at that moment (None: everyone)."""
+    author = post.get("author")
+    audience = followers(state, author) if post.get("account") == "burner" else main_followers(state, author)
+    post["deleted"] = {"ts": time.time(), "why": str(why or "")[:200],
+                       "audience": None if audience is None else list(audience)}
+
+
+def set_main_followers(state, owner, everyone, keys, valid):
+    state.setdefault("follows", {})[owner] = {"everyone": bool(everyone),
+                                              "followers": [k for k in dict.fromkeys(keys or []) if k in valid and k != owner]}
+
+
+def set_profile(state, key, pace=None, burner=None, how=None):
+    row = dict((state.get("profiles") or {}).get(key) or {})
+    if pace in PACES:
+        row["pace"] = pace
+    if burner is not None:
+        row["burner"] = bool(burner)
+    if how is not None:
+        row["how"] = " ".join(str(how).split())[:300]
+    state.setdefault("profiles", {})[key] = row
+
+
+def _today():
+    return timezone.localtime(timezone.now()).strftime("%Y-%m-%d")
+
+
+def _today_count(state):
+    d = state.get("daily") or {}
+    return int(d.get("n") or 0) if d.get("day") == _today() else 0
+
+
+def _spend(state):
+    state["daily"] = {"day": _today(), "n": _today_count(state) + 1}
+
+
+def _room(state):
+    return _today_count(state) < int(state.get("cap", DAILY_CAP) or 0)
 
 
 def forward(user, state, post, char_obj, chars, comment=""):
@@ -554,3 +845,93 @@ def forward(user, state, post, char_obj, chars, comment=""):
             + " React as yourself.")
     turn = messenger.generate_turn(user, thread, extra_instruction=note)
     return thread, msg, turn
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# On its own (each chat opts in when it starts; a shared daily cap)
+# ---------------------------------------------------------------------------------------------------------------
+
+QUIET_AFTER = 15 * 60  # a chat this long quiet may turn into a post
+NEW_MESSAGES = 6       # ...if this much happened in it since the last one
+TALK_AFTER = 20 * 60   # a chat this long quiet may get a text about a post
+
+
+def live_tick(user, threads):
+    """From the phone's background check: at most one post, from a chat that opted in and went quiet after enough
+    happened (or just had an episode). Returns the new post or None."""
+    from django.core.cache import cache
+    state = load(user)
+    if not _room(state):
+        return None
+    now = time.time()
+    for t in threads:
+        data = messenger.thread_data(t)
+        if not (t.data or {}).get("subtext_live"):
+            continue
+        msgs = messenger.delivered(data.get("messages") or [])
+        last = messenger.ts_of(msgs[-1]) if msgs else 0
+        episode = (t.data or {}).get("subtext_after_episode") or ""
+        fresh = len(msgs) - int((t.data or {}).get("subtext_mark") or 0)
+        if not (episode or (fresh >= NEW_MESSAGES and last and now - last >= QUIET_AFTER)):
+            continue
+        if not cache.add(f"subtext-live:{user.pk}", 1, 600):
+            return None
+        chars = list(t.characters.all())
+        topic = (f"what just happened in person: {episode}" if episode else f"what just happened in the chat “{t.title}”")
+        try:
+            made = generate_wave(user, chars, mode="any", topic=topic, state=state, on_its_own=True)
+        except ai_client.AIError as exc:
+            log.info("subtext: no post on its own: %s", exc)
+            made = []
+        t.refresh_from_db(fields=["data"])  # the chat may have moved on while the post was written
+        t.data = {**(t.data or {}), "subtext_mark": len(msgs), "subtext_after_episode": ""}
+        t.save(update_fields=["data"])
+        if made:
+            state = load(user)
+            _spend(state)
+            save(user, state)
+            return made[0]
+        return None
+    return None
+
+
+def talk_tick(user, threads):
+    """From the phone's background check, while the user is away: a character who opted in texts about a recent
+    post they've seen (once per post per chat). Returns the turn or None."""
+    from django.core.cache import cache
+    state = load(user)
+    if not _room(state):
+        return None
+    now = time.time()
+    for t in threads:
+        raw = t.data or {}
+        if not raw.get("subtext_talk"):
+            continue
+        data = messenger.thread_data(t)
+        msgs = messenger.delivered(data.get("messages") or [])
+        if msgs and (now - messenger.ts_of(msgs[-1]) < TALK_AFTER or msgs[-1].get("role") != "user" and data.get("last_auto_at")):
+            continue
+        chars = list(t.characters.all())
+        keys = {c.slug for c in chars}
+        post = next((p for p in state["posts"][:15] if now - float(p.get("ts") or 0) < 86400
+                     and t.id not in (p.get("talked") or []) and not p.get("deleted")
+                     and any(can_see(state, p, k) for k in keys)), None)
+        if post is None or not cache.add(f"subtext-talk:{user.pk}", 1, 1800):
+            continue
+        ppl = people(user, chars)
+        who = [ppl[k]["name"] for k in keys if can_see(state, post, k) and k in ppl]
+        author = ppl.get(post.get("author"), {}).get("name") or "someone"
+        what = {"main": f"{author}'s post", "burner": f"{author}'s post on their locked account",
+                "aita": "an anonymous AITA thread"}[post.get("account", "main")]
+        post.setdefault("talked", []).append(t.id)
+        _spend(state)
+        save(user, state)
+        try:
+            return messenger.generate_turn(user, t, auto_check_in=True, extra_instruction=(
+                f"Subtext: {', '.join(who)} saw {what}: \"{(post.get('title') or '')} {str(post.get('text'))[:240]}\". "
+                "If it's something they'd text about, bring it up now, as themselves (only someone who saw it can). "
+                "If they wouldn't, just check in as usual."))
+        except Exception as exc:  # noqa: BLE001 - a missed text is fine
+            log.info("subtext: no text about a post: %s", exc)
+            return None
+    return None
