@@ -9162,7 +9162,7 @@ class TomatoGardenTests(TestCase):
         self.assertEqual(state["tiles"], [])                       # Hoe-Bot harvested it
         self.assertIn("Hoe-Bot 3000", state["log"][0]["text"])
         self.assertEqual(len(state["gardeners"]), 3)               # three at work at a time
-        self.assertEqual(len(state["shed"]), 1)
+        self.assertEqual(len(state["shed"]), 2)                    # the fourth, and their own little gardener
 
 
 class TomatoBoardTests(TestCase):
@@ -10219,6 +10219,40 @@ for _name in [n for n in dir(BulbaTests) if n.startswith("test_")]:
 
 
 class GardenCrewTests(TomatoMachineTests):
+    def test_their_own_gardener_from_the_start(self):
+        from mainapp import tomato_garden as G, tomato_machine as M
+        self.score.machine = {"items": {}}
+        self.score.save()
+        state = G.public(self.score)
+        self.assertEqual([x["id"] for x in state["gardeners"]], ["gardener_mine"])  # at work with nothing else
+        self.assertEqual(state["prizes"]["gardener_mine"]["name"], "Your little gardener")
+        m = M._state(self.score)
+        self.assertAlmostEqual(G.growth("seed_tomato", m), 1.15)
+        self.assertAlmostEqual(G.growth("seed_carrot", m), 1.0)
+        variant = next((k for k, c in G.CROPS.items() if c.get("base") == "seed_tomato"), None)
+        if variant:
+            self.assertAlmostEqual(G.growth(variant, m), 1.15)  # a tomato mutation is still a tomato
+        G.act(self.user, {"action": "crew", "id": "gardener_mine", "on": False})
+        self.score.refresh_from_db()
+        self.assertAlmostEqual(G.growth("seed_tomato", M._state(self.score)), 1.0)  # resting: no boost
+
+    def test_the_maker(self):
+        from mainapp import tomato_garden as G
+        self.score.machine = {"items": {}}
+        self.score.save()
+        G.act(self.user, {"action": "me_look", "look": {"name": "Tomasz", "hat": "beanie", "hat_color": "p", "shirt": "y"}})
+        self.score.refresh_from_db()
+        state = G.public(self.score)
+        self.assertEqual(state["me"]["name"], "Tomasz")
+        self.assertEqual((state["me"]["hat"], state["me"]["hat_color"], state["me"]["shirt"]), ("beanie", "p", "y"))
+        self.assertEqual(state["me"]["hair"], "short")  # untouched parts keep their default
+        self.assertEqual(state["prizes"]["gardener_mine"]["name"], "Tomasz")
+        with self.assertRaises(ValueError):
+            G.act(self.user, {"action": "me_look", "look": {"hat": "crown-of-thorns"}})
+        G.act(self.user, {"action": "crew", "id": "gardener_mine", "on": False})
+        self.score.refresh_from_db()
+        self.assertIn("Tomasz went to rest", G.public(self.score)["log"][0]["text"])
+
     def test_three_gardeners_at_work_the_rest_in_the_shed(self):
         from mainapp import tomato_garden as G
         self.score.machine = {"items": {"gardener_farmer": 1, "gardener_frog": 1, "gardener_robot": 1, "gardener_witch": 1}}
@@ -10226,7 +10260,7 @@ class GardenCrewTests(TomatoMachineTests):
         self.score.refresh_from_db()
         state = G.public(self.score)
         self.assertEqual(len(state["gardeners"]), 3)
-        self.assertEqual([x["id"] for x in state["shed"]], ["gardener_witch"])
+        self.assertEqual([x["id"] for x in state["shed"]], ["gardener_witch", "gardener_mine"])  # theirs too
         with self.assertRaises(ValueError):
             G.act(self.user, {"action": "crew", "id": "gardener_witch", "on": True})
         G.act(self.user, {"action": "crew", "id": "gardener_frog", "on": False})

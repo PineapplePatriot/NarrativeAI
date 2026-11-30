@@ -98,6 +98,7 @@ GARDENERS = {
     "gardener_witch": "Every second harvest gives the seed back. Nobody knows the song.",
     "gardener_death": "Every third harvest brings three extra compost: he collects his dues, very politely.",
     "gardener_babbo": "Once a day he leaves a present in the shed: a packet of seeds, wrapped badly, with love.",
+    "gardener_mine": "Tomatoes grow 15% faster: they're its favourite. (Yours from the start; dress it up below.)",
 }
 ORDERS_OPEN = 3
 SHELF_MAX = 30  # of each crop on the shelf
@@ -235,10 +236,45 @@ def area_open(g, area):
 
 CREW = 3  # gardeners working at once: they pick which, the others rest in the shed (no stacking every bonus)
 
+# 🧑‍🌾 Their own little gardener: everyone has one from the start, dressed in the maker (g["me"]); tomatoes grow
+# MINE_TOMATO faster while it's at work. The looks are pixel parts the page draws (tomato_garden.js mineArt).
+MINE = "gardener_mine"
+MINE_TOMATO = 0.15
+MINE_NAME = "Your little gardener"
+ME_OPTIONS = {
+    "hat": ["none", "straw", "cap", "beanie", "flower", "bow"],
+    "hair": ["short", "long", "bun", "spiky", "bald"],
+    "hair_color": ["k", "b", "h", "o", "r", "w", "p", "q", "m"],
+    "skin": ["s", "S", "t", "T", "b"],
+    "shirt": ["r", "u", "g", "y", "p", "m", "w", "o", "n"],
+    "pants": ["u", "U", "b", "k", "g", "n"],
+    "hat_color": ["r", "u", "g", "y", "p", "m", "k", "w"],
+}
+ME_DEFAULT = {"name": "", "hat": "straw", "hair": "short", "hair_color": "b", "skin": "s", "shirt": "g", "pants": "u",
+              "hat_color": "r"}
+
+
+def me(g):
+    """Their gardener's look and name, every part a known option."""
+    raw = g.get("me") if isinstance(g.get("me"), dict) else {}
+    look = {k: raw.get(k) if raw.get(k) in opts else ME_DEFAULT[k] for k, opts in ME_OPTIONS.items()}
+    look["name"] = str(raw.get("name") or "").strip()[:24]
+    return look
+
+
+def gardener_name(g, pid):
+    if pid == MINE:
+        return me(g)["name"] or MINE_NAME
+    return M.BY_ID[pid]["name"]
+
+
+def owns(m, pid):
+    return pid == MINE or bool(m["items"].get(pid))
+
 
 def crew(m):
     """The gardeners at work: the ones they picked (still owned), else the first CREW they own."""
-    owned = [pid for pid in GARDENERS if m["items"].get(pid)]
+    owned = [pid for pid in GARDENERS if owns(m, pid)]
     picked = m.get("crew")
     if isinstance(picked, list):
         return [pid for pid in picked if pid in owned][:CREW]
@@ -251,12 +287,20 @@ def _has(m, pid):
     return bool(m["items"].get(pid))
 
 
+def growth(seed, m):
+    """How fast a crop grows with the gardeners at work: Grandpa Pomodoro for everything, theirs for tomatoes."""
+    speed = 1.25 if _has(m, "gardener_farmer") else 1.0
+    if base(seed) == "seed_tomato" and _has(m, MINE):
+        speed += MINE_TOMATO
+    return speed
+
+
 def progress(tile, m, now=None):
     """0..1: how grown a plant is (time since planting, faster with Grandpa Pomodoro, plus watering)."""
     crop = CROPS.get(tile.get("seed"))
     if not crop:
         return 0.0
-    speed = 1.25 if _has(m, "gardener_farmer") else 1.0
+    speed = growth(tile.get("seed"), m)
     grown = max(0.0, ((now or _now()) - tile.get("at", 0)) * speed + tile.get("boost", 0))
     return min(1.0, grown / (crop["hours"] * 3600))
 
@@ -565,7 +609,7 @@ def act(user, body):
     pid = body.get("id")
     if action == "crew":  # a gardener to work, or to the shed
         def shift(g, m):
-            if pid not in GARDENERS or not m["items"].get(pid):
+            if pid not in GARDENERS or not owns(m, pid):
                 raise ValueError("You don't have that gardener.")
             now = crew(m)
             if body.get("on"):
@@ -574,11 +618,22 @@ def act(user, body):
                 if len(now) >= CREW:
                     raise ValueError(f"{CREW} gardeners at a time: send one to the shed first.")
                 m["crew"] = now + [pid]
-                _log(g, f"{M.BY_ID[pid]['name']} came out to work.")
+                _log(g, f"{gardener_name(g, pid)} came out to work.")
             else:
                 m["crew"] = [x for x in now if x != pid]
-                _log(g, f"{M.BY_ID[pid]['name']} went to rest in the shed.")
+                _log(g, f"{gardener_name(g, pid)} went to rest in the shed.")
         return _locked(user, shift)
+    if action == "me_look":  # 🧑‍🌾 their gardener's name and clothes, from the maker
+        look = body.get("look") if isinstance(body.get("look"), dict) else {}
+
+        def dress(g, m):
+            for k, opts in ME_OPTIONS.items():
+                if k in look and look[k] not in opts:
+                    raise ValueError("That isn't one of the maker's options.")
+            g["me"] = {**me(g), **{k: look[k] for k in ME_OPTIONS if k in look},
+                       "name": str(look.get("name") or "").strip()[:24]}
+            _log(g, f"{gardener_name(g, MINE)} got a new look.")
+        return _locked(user, dress)
     if action == "give":  # 🧺 crops from the shelf to an order or to the cottage
         return _locked(user, lambda g, m: give(g, m, body.get("to")))
     if action in ("gift", "help_visitor", "read_letters"):  # 🏘️ the neighbours (mainapp/tomato_village.py)
@@ -667,7 +722,7 @@ def public(score):
             p = progress(t, m, now)
             crop = CROPS[t["seed"]]
             near = aura(g, key)
-            speed = (1.25 if _has(m, "gardener_farmer") else 1.0) + near["grow"]
+            speed = growth(t["seed"], m) + near["grow"]
             item.update(near=[d for d in near["by"]], seed=t["seed"], look=base(t["seed"]), variant=crop.get("variant", ""), name=crop["name"], progress=round(p, 4), stage=stage(p),
                         left=int(max(0, (1 - p) * crop["hours"] * 3600 / speed)), rate=speed / (crop["hours"] * 3600))
         else:
@@ -683,7 +738,8 @@ def public(score):
             "kitchen": K.public(g), "village": V.public(g),
             "gardeners": [{"id": pid, "about": about} for pid, about in GARDENERS.items() if _has(m, pid)],
             "shed": [{"id": pid, "about": about} for pid, about in GARDENERS.items()
-                     if m["items"].get(pid) and not _has(m, pid)], "crew_max": CREW,
+                     if owns(m, pid) and not _has(m, pid)], "crew_max": CREW,
+            "me": me(g), "me_options": ME_OPTIONS,
             "hat": M.worn(score).get("hat", ""), "log": g["log"][:12], "harvests": g["harvests"],
             "water": int(WATER * (1.25 if H.has(g, "barrel") else 1)), "crops": CROPS, "now": int(now),
             "decor_effect": {d: e[2] for d, e in DECOR_EFFECT.items()},
@@ -692,5 +748,6 @@ def public(score):
             "almanac": [{**v, "got": g["almanac"].get(mid, 0)} for mid, v in MUTANT.items()],
             "prizes": {**{p["id"]: {"name": p["name"], "emoji": p["emoji"], "img": p.get("img", "")} for p in M.PRIZES
                           if p["kind"] in ("seed", "decor", "gardener")},
+                       MINE: {"name": gardener_name(g, MINE), "emoji": "🧑‍🌾", "img": ""},
                        **{sid: {"name": f"{MUTANT[mid]['name']} seeds", "emoji": MUTANT[mid]["emoji"]} for sid, mid in VARIANT_SEEDS.items()}},
             "keep": {"common": KEEP[False], "rare": KEEP[True]}}
