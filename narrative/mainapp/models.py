@@ -74,6 +74,8 @@ class Character(models.Model):
     sections = models.JSONField(default=dict, blank=True)
     # More mood pictures than the nine fields above (mainapp/sprites.py): {"first": {emotion: path}, "second": {...}}
     extra_sprites = models.JSONField(default=dict, blank=True)
+    # 👗 Other sets of its chat pictures (an AU, another scenario), picked per chat (see mainapp/outfits.py)
+    outfits = models.JSONField(default=dict, blank=True)
     # Which story trackers are on for this character, custom fields and layout (see mainapp/trackers.py)
     tracker_config = models.JSONField(default=dict, blank=True)
     # The character's look: {"bg": url, "music": {"url", "name"}, "dialogue_color": "#rrggbb" or "preset"}.

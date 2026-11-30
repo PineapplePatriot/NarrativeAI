@@ -95,7 +95,7 @@
                         <button type="button" class="btn-secondary" id="makeSprites">✨ Make the missing moods</button></li>
                 </ol>
                 <label class="small-check" id="spriteForWrap" hidden>For <select id="spriteFor"><option value="">{{ object.name }}</option><option value="1">{{ object.second_name|default:"The second character" }}</option></select></label>
-                <label class="small-check">Image model <select id="spriteModel"><option value="">Default (Nano Banana 2)</option></select></label>
+                <label class="small-check">Image model <select id="spriteModel"><option value="">Default (MAI-Image 2.7)</option></select></label>
                 <label class="small-check"><input type="checkbox" id="remakeSprites"> also redo pictures that already exist</label>
                 <label class="sprite-note-label">What to change (optional, used for every picture made from here):
                     <input type="text" id="spriteNote" class="form-input" maxlength="500" placeholder="e.g. her eyes are green, not blue; no hat; less smile in neutral"></label>
@@ -134,6 +134,22 @@
                 {% endfor %}
             </div>
         </details>
+
+        {% if object %}
+        {# 👗 Other picture sets, picked per chat (mainapp/outfits.py) #}
+        <details class="form-section" id="outfitsSection">
+            <summary><span>👗 Outfits</span> <small>other pictures for an AU or another story, picked per chat</small></summary>
+            <p class="section-help">An outfit is a second set of {{ object.name }}'s pictures: a Modern AU, a uniform, another
+                story. Each chat picks one in the pen menu (✏️ → ⚙ This chat → 👗); chats that don't keep the usual pictures above.
+                A mood without its own picture shows the outfit's neutral one. The profile picture is optional (it's the small
+                round one next to replies; without it, the neutral picture is used).</p>
+            <div id="outfits" data-url="{% url 'character_outfits' object.slug %}"></div>
+            <div class="outfit-new">
+                <input type="text" id="outfitName" maxlength="60" placeholder="New outfit, e.g. Modern AU">
+                <button type="button" class="btn-secondary" id="outfitAdd">+ Add outfit</button>
+            </div>
+        </details>
+        {% endif %}
 
         {# Rarely needed: two-character cards and voices #}
         <details class="form-section" id="advancedSection" {% if form.is_mult.value %}open{% endif %}>
@@ -197,7 +213,8 @@
 
 <script src="{% static 'mainapp/js/add_character.js' %}?v={% now 'U' %}"></script>
 {% if object %}<script src="{% static 'mainapp/js/card_sections.js' %}?v={% now 'U' %}"></script>
-<script src="{% static 'mainapp/js/character_moods.js' %}?v={% now 'U' %}"></script>{% endif %}
+<script src="{% static 'mainapp/js/character_moods.js' %}?v={% now 'U' %}"></script>
+<script src="{% static 'mainapp/js/outfits.js' %}?v={% now 'U' %}"></script>{% endif %}
 {% if has_eleven_key %}<script>window.ELEVEN_VOICES_URL = "{% url 'eleven_voices' %}";</script>
 <script src="{% static 'mainapp/js/voices.js' %}?v={% now 'U' %}"></script>{% endif %}
 

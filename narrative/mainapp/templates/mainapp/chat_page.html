@@ -299,6 +299,12 @@
                                 <button type="button" class="tool-action-btn" id="personaMakeUsual" title="Saves it to your profile, so every chat without its own persona uses it">Make this my usual persona</button>
                             </div>
                         </form>
+                        <span class="tool-sublabel">👗 {{ character.name }}'s outfit in this chat <small>(other pictures for an AU or another story)</small></span>
+                        <div class="chip-row" id="outfitChoice">
+                            <button type="button" class="preset-btn {% if not chat_outfit %}on{% endif %}" data-outfit="">Usual pictures</button>
+                            {% for o in outfits %}<button type="button" class="preset-btn {% if chat_outfit == o.id %}on{% endif %}" data-outfit="{{ o.id }}">{{ o.name }}</button>{% endfor %}
+                            <a class="link-btn" href="{% url 'character' character.slug %}#outfitsSection">{% if outfits %}Manage outfits{% else %}+ Make an outfit{% endif %}</a>
+                        </div>
                         <details class="tool-group" data-group="look" open><summary>🎨 Look <small>chat style, speech colours, layout</small></summary>
 <span class="tool-sublabel">🖼 Chat style <small>(bubbles, buttons, a light effect)</small></span>
                         <div class="chip-row skin-choice" id="skinChoice">

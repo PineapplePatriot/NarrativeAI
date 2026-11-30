@@ -598,7 +598,12 @@ def _user_pictured(user, chat_persona):
 
 
 def _photo(character, prefix, emotion):
-    """The sprite for an emotion (one of the nine, or one of the character's extra moods), falling back to neutral."""
+    """The sprite for an emotion (one of the nine, or one of the character's extra moods), falling back to neutral.
+    In a chat that wears an outfit (mainapp/outfits.py), that outfit's pictures."""
+    from mainapp import outfits
+    worn = outfits.url_for(character, prefix, emotion if emotion in sprite_mod.BUILT_IN else "neutral")
+    if worn:
+        return worn
     image = getattr(character, f"{prefix}_{emotion}", None) if emotion in sprite_mod.BUILT_IN else None
     if not image and prefix in ("photo", "photo_second") and emotion not in sprite_mod.BUILT_IN:
         extra = sprite_mod.url_of(character, prefix, emotion)
@@ -610,6 +615,16 @@ def _photo(character, prefix, emotion):
 
 @login_required
 def chat(request, slug):
+    """The chat page (see _chat); the chat's outfit is worn only while it answers."""
+    from mainapp import outfits
+    outfits.deactivate()
+    try:
+        return _chat(request, slug)
+    finally:
+        outfits.deactivate()
+
+
+def _chat(request, slug):
     # Only your own characters (and their chats) are reachable
     character = get_object_or_404(Character, slug=slug, author=request.user)
 
@@ -649,6 +664,7 @@ def chat(request, slug):
         "voices": {},           # voices picked for speakers in this chat (see mainapp/voice.py), so they stay the same
         "story": {},            # story systems' values: meters, story time, events (see mainapp/story.py)
         "designs": {},          # the look of each kind of AI-designed object, kept the same (html_objects.py)
+        "outfit": "",           # 👗 the character's outfit in this chat ("" = the usual pictures; mainapp/outfits.py)
     }
     game_mode = game.mode_for(request.user, character)
     extra_kinds = extras.kinds_for(request.user)        # letters, phone screens, milestones (Extras page)
@@ -708,6 +724,9 @@ def chat(request, slug):
                 chat_state["voices"] = data.get("voices") if isinstance(data.get("voices"), dict) else {}
                 chat_state["story"] = data.get("story") if isinstance(data.get("story"), dict) else {}
                 chat_state["designs"] = data.get("designs") if isinstance(data.get("designs"), dict) else {}
+                chat_state["outfit"] = str(data.get("outfit") or "")[:20]
+                from mainapp import outfits
+                outfits.activate(character, chat_state["outfit"])
                 messages_list = data.get("messages", [])
             else:
                 messages_list = data
@@ -829,6 +848,7 @@ def chat(request, slug):
             "voices": chat_state["voices"],
             "story": chat_state["story"],
             "designs": chat_state["designs"],
+            "outfit": chat_state["outfit"],
         }
         chats.save_path(chat_file_path, full_data)
         chat_obj.save(update_fields=["time_update"])
@@ -1326,6 +1346,14 @@ def chat(request, slug):
             except ValueError as e:
                 return JsonResponse({"success": False, "error": str(e)}, status=400)
             return JsonResponse({"success": True})
+        elif action == "set_outfit":  # 👗 the pen menu's outfit: this chat only ("" = the usual pictures)
+            from mainapp import outfits
+            oid = str(data.get("outfit") or "")
+            if oid and not outfits.get(character, oid):
+                return JsonResponse({"success": False, "error": "That outfit is gone."}, status=400)
+            chat_state["outfit"] = oid
+            save_messages(messages)
+            return JsonResponse({"success": True, "outfit": oid})
         elif action == "set_skin":  # the pen menu's chat style: this chat only ("" = the character's)
             skin = str(data.get("skin") or "")
             if skin not in CHAT_SKINS and skin not in chat_looks.READY and skin not in ("", "none", "custom") \
@@ -2378,6 +2406,10 @@ def chat(request, slug):
 
     # 3. Helper to get URL with explicit Fallback
     def get_valid_photo_url(char_obj, prefix, emo):
+        from mainapp import outfits
+        worn = outfits.url_for(char_obj, prefix, emo if emo in sprite_mod.BUILT_IN else "neutral")
+        if worn:  # 👗 this chat's outfit
+            return worn
         # A. Try specific emotion
         attr_name = f"{prefix}_{emo}"
         if hasattr(char_obj, attr_name):
@@ -2413,6 +2445,7 @@ def chat(request, slug):
 
     sync_game_trackers(messages)
     reading = translation.reading_language(request.user)  # profile → Story language: replies shown translated
+    from mainapp import outfits as outfits_mod
     context = {
         # The template shows the version on screen, and its thoughts (if the model sent any)
         "messages": [(m[0], m[1], _shown(m, reading), m[3], m[4]) + (chats.reasoning_of(m),
@@ -2471,7 +2504,9 @@ def chat(request, slug):
         "photo_user": photo_user,
         "user_name_shown": prompt_names(request.user, character, chat_state["persona"])["user"],
         "char_count": char_count,
-        "photo_neutral": photo_url,
+        "photo_neutral": outfits_mod.avatar_for(character) or photo_url,  # 👗 an outfit's own profile picture
+        "outfits": outfits_mod.all_of(character),
+        "chat_outfit": chat_state.get("outfit") or "",
         "summary": chat_state["summary"],
         "summary_upto": chat_state["summary_upto"],
         "summary_data": summary_payload(),
@@ -3927,6 +3962,38 @@ def character_import(request):
                          "url": (reverse("chat", kwargs={"slug": character.slug}) if character.photo_neutral
                                  else edit_url + "#spritesSection"),
                          "edit_url": reverse("character", kwargs={"slug": character.slug})})
+
+
+@login_required
+def character_outfits(request, slug):
+    """👗 A character's outfits (other picture sets, picked per chat): list (GET); make, rename, remove (JSON POST);
+    a picture in or out (multipart POST: outfit, slot, file; or remove=1)."""
+    from mainapp import outfits
+    character = get_object_or_404(Character, slug=slug, author=request.user)
+    try:
+        if request.method == "POST" and (request.FILES.get("file") or request.POST.get("remove")):
+            upload = request.FILES.get("file")
+            raw = upload.read() if upload and not request.POST.get("remove") else None
+            outfits.set_picture(character, request.POST.get("outfit"), request.POST.get("slot"), raw,
+                                upload.name if upload else "")
+        elif request.method == "POST":
+            data = json.loads(request.body.decode("utf-8") or "{}")
+            action = data.get("action")
+            if action == "create":
+                outfits.create(character, data.get("name"))
+            elif action == "rename":
+                outfits.rename(character, data.get("id"), data.get("name"))
+            elif action == "delete":
+                outfits.delete(character, data.get("id"))
+            else:
+                return JsonResponse({"error": "Unknown action."}, status=400)
+    except ValueError as e:
+        return JsonResponse({"error": str(e)}, status=400)
+    character.refresh_from_db(fields=["outfits"])
+    second = bool(character.is_mult)
+    return JsonResponse({"outfits": [outfits.pack(character, o) for o in outfits.all_of(character)],
+                         "moods": sprite_mod.BUILT_IN, "second": second,
+                         "second_name": character.second_name or "Second character", "name": character.name})
 
 
 @login_required
