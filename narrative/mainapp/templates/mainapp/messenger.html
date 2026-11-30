@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Screen Hub · Messenger — Narrative AI</title>
   <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=9">
-  <link rel="stylesheet" href="{% static 'mainapp/css/messenger.css' %}?v=44">
+  <link rel="stylesheet" href="{% static 'mainapp/css/messenger.css' %}?v=45">
   <link rel="stylesheet" href="{% static 'mainapp/css/subtext.css' %}?v=5">
   <link rel="stylesheet" href="{% static 'mainapp/css/vn_scenes.css' %}?v=28">
   <link rel="stylesheet" href="{% static 'mainapp/css/cutout.css' %}?v=1">
@@ -123,7 +123,7 @@
           </div>
         </header>
 
-        <div id="screenLorePanel" style="padding:8px 16px; max-height:45vh; overflow:auto;"></div>
+        <div id="screenLorePanel" class="screen-lore-slot"></div>
 
         <!-- Auto-Detected Meet-Up Scene Banner -->
         <div class="tg-meetup-banner" id="tgMeetupBanner" style="display:none">
@@ -152,14 +152,14 @@
         <!-- Sticker & Emoji Tray -->
         <div class="tg-sticker-tray" id="tgStickerTray">
           <div class="tg-tray-header">
-            <span>🎭 Stickers & Moods</span>
-            <div style="display:flex; gap:6px;">
-              <button type="button" class="tg-fmt-btn" onclick="TG.toggleStickerIdea()" title="A sticker from your own idea">✨ Make a sticker</button>
-              <button type="button" class="tg-fmt-btn" onclick="TG.makeStickerPack()" title="Draw a sticker pack in their texting look, one sticker at a time">🎨 Make a pack</button>
-              <button type="button" class="tg-fmt-btn" onclick="TG.importTelegramPack()" title="Add a Telegram sticker pack by its link">📥 Telegram pack</button>
-              <button type="button" class="tg-fmt-btn" onclick="document.getElementById('customStickerUpload').click()">+ Upload Sticker</button>
-              <button type="button" class="tg-fmt-btn" onclick="TG.toggleStickerTray(false)">✕</button>
-            </div>
+            <strong>🎭 Stickers</strong>
+            <button type="button" class="tg-tray-x" onclick="TG.toggleStickerTray(false)" aria-label="Close stickers">✕</button>
+          </div>
+          <div class="tg-tray-tools" role="toolbar" aria-label="More stickers">
+            <button type="button" onclick="TG.toggleStickerIdea()" title="A sticker from your own idea">✨ From an idea</button>
+            <button type="button" onclick="TG.makeStickerPack()" title="Draw a sticker pack in their texting look, one sticker at a time">🎨 A pack</button>
+            <button type="button" onclick="TG.importTelegramPack()" title="Add a Telegram sticker pack by its link">📥 Telegram</button>
+            <button type="button" onclick="document.getElementById('customStickerUpload').click()" title="Upload your own">📤 Upload</button>
           </div>
           <div class="tg-sticker-idea" id="tgStickerIdea" hidden>
             <select class="tg-select" id="tgStickerWho"></select>
@@ -430,9 +430,9 @@
     };
   </script>
   <script src="{% static 'users/js/persona_parts.js' %}?v=2"></script>
-  <script src="{% static 'mainapp/js/messenger.js' %}?v=50"></script>
+  <script src="{% static 'mainapp/js/messenger.js' %}?v=51"></script>
   <script src="{% static 'mainapp/js/screen_drafts.js' %}?v=1"></script>
-  <script src="{% static 'mainapp/js/screen_lore.js' %}?v=2"></script>
+  <script src="{% static 'mainapp/js/screen_lore.js' %}?v=3"></script>
   <script src="{% static 'mainapp/js/subtext.js' %}?v=5"></script>
   <script src="{% static 'mainapp/js/cutout.js' %}?v=1"></script>
   <script src="{% static 'mainapp/js/ep_dialog.js' %}?v=2"></script>
