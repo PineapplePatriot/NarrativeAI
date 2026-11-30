@@ -438,13 +438,38 @@ def _link_chat(user, other, how):
 NOTE_FRAME = "[Director's note, outside the story (not something said or done in it): {text}]"
 
 
+def write_mine_length(theirs, replies=()):
+    """How long "Write for me" should write: at least as long as their own recent messages, and never far below the
+    character's replies (half their typical length, up to 250 words) or 80 words, so a run of short messages can't
+    pull every message, and then every reply, shorter and shorter."""
+    import statistics
+    counts = [len(str(t).split()) for t in theirs[-6:] if str(t).strip()]
+    answers = [len(str(t).split()) for t in replies[-3:] if str(t).strip()]
+    if len(counts) < 2 and not answers:
+        return "Length: a full message, a paragraph or two (about 120 words), not a single line."
+    words = max(80, int(statistics.median(counts)) if len(counts) >= 2 else 0,
+                min(250, int(statistics.median(answers) / 2)) if answers else 0)
+    return (f"Length: at least {words} words: a full message, with what {{{{user}}}} says and does and how; "
+            "not shorter than that.")
+
+
 def _write_mine(request, data, character, chat_obj, chat_state, messages, text_rules):
     """Write my message: the AI writes their next message, or writes out their draft. A dict for the page."""
     draft = text_rules("saved", str(data.get("text") or "").strip(), "user") if data.get("text") else ""
+    more = bool(data.get("more")) and bool(draft)  # ➕ Write more: carry their message on from where it ends
     preset = presets.normalize(presets.get_active(request.user).data)
     ask = (preset["utility"]["impersonation"].strip() or presets.UTILITY_DEFAULTS["impersonation"])
     preset = control.for_impersonation(preset)  # its "never write for {{user}}" rules don't apply here
-    if draft:
+    theirs = [m[2] for m in messages if isinstance(m, (list, tuple)) and len(m) > 2 and m[0] == "user" and not chats.is_note(m)]
+    if more:
+        ask += ("\n\n[{{user}}'s message so far is below. Continue it from exactly where it ends, in the same voice "
+                "and point of view, for as long as the moment needs. Keep their intent; don't add other characters' "
+                "reactions or outcomes. Write only the new part, without repeating what's there.]\n" + draft)
+    elif not draft:  # their usual length (a written message that's too short makes the replies shorter too)
+        replies = [m[2] for m in messages if isinstance(m, (list, tuple)) and len(m) > 2 and m[0] == "assistant"
+                   and not chats.is_note(m)]
+        ask += "\n\n[" + write_mine_length(theirs, replies) + "]"
+    if draft and not more:
         ask += ("\n\n[{{user}} sketched their next move below. Write it out as their full message, in the "
                 "story's language and style and about as long as their earlier messages: what they say, "
                 "and how they say and do it (tone, gesture, a small detail of the moment). Keep their intent "
@@ -455,7 +480,6 @@ def _write_mine(request, data, character, chat_obj, chat_state, messages, text_r
     yours = speaker_colors.for_writing_user(speaker_colors.settings(character), names["user"])
     if yours:  # story colours: their lines in their own colour
         ask += "\n\n" + yours
-    theirs = [m[2] for m in messages if isinstance(m, (list, tuple)) and len(m) > 2 and m[0] == "user" and not chats.is_note(m)]
     ask += "\n\n" + control.pov_note(control.pov_of(theirs, names["user"]), names["user"])  # their own point of view
     avoid = polish.avoid_line(request.user)  # 🛡 the same habits kept out of their message
     if avoid:
@@ -469,6 +493,19 @@ def _write_mine(request, data, character, chat_obj, chat_state, messages, text_r
                                    generation="impersonate",
                                    tail=[{"role": "user", "content": ask + (
                                        "\n\n" + english["content"] if english else "")}])
+        # what a new reply also gets and fits their message too: the detail the story keeps returning to, real
+        # specifics, MiMo's leash (not the character's voice examples: those would make it sound like the character)
+        plain = [m for m in messages if isinstance(m, (list, tuple)) and len(m) > 2 and not chats.is_note(m)]
+        stale = fresh_details.repeated(
+            [m[2] for m in plain if m[0] == "assistant"], theirs=[m[2] for m in plain if m[0] == "user"][-fresh_details.WINDOW:],
+            names=[character.name, character.second_name or "", names.get("user", ""), names.get("char", "")])
+        built = {**built, "messages": fresh_details.add_before_note(built["messages"], fresh_details.note(stale))}
+        built = {**built, "messages": fresh_details.add_before_note(
+            built["messages"], texture.for_reply(request.user, [m[2] for m in plain[-4:]]))}
+        _, write_model = ai_client.resolve(request.user, "chat")
+        if thinking.needs_leash(write_model, samplers.thinking_now(request.user)):
+            leashed, leash_params = thinking.leash(built["messages"], built["params"])
+            built = {**built, "messages": leashed, "params": leash_params}
         message, _ = ai_client.complete_message(request.user, "chat", built["messages"], **built["params"])
         thought, written = thinking.split(message.get("content") or "")
         if not written.strip() and (thought or message.get("reasoning")):  # all thinking: once more without it
@@ -483,7 +520,15 @@ def _write_mine(request, data, character, chat_obj, chat_state, messages, text_r
         why = ("The model used up the reply length thinking. Raise the reply length limit (Samplers) or "
                "ask Bulba." if thought or message.get("reasoning") else "The model sent back nothing. Try again.")
         return {"success": False, "error": why, "text": draft, "spending": ai_client.spending(request.user)}
-    if draft and written.strip() == draft.strip():
+    if more:  # the new part, after what's in the box (a model that repeats the start: only what's new)
+        new = written.strip()
+        if new.startswith(draft.strip()[:80]):
+            new = new[len(draft.strip()):].strip() if new.startswith(draft.strip()) else new
+        if not new:
+            return {"success": False, "error": "The model had nothing to add. Try again.", "text": draft,
+                    "spending": ai_client.spending(request.user)}
+        written = new  # polished on its own below (their words stay theirs), then put after what's in the box
+    if draft and not more and written.strip() == draft.strip():
         return {"success": False, "error": "The model gave your draft back unchanged. Try again, "
                 "or add a word about what you want.", "text": draft, "spending": ai_client.spending(request.user)}
     # Bulba's polish: the habits they asked to have fixed, in their written-out message too
@@ -503,6 +548,8 @@ def _write_mine(request, data, character, chat_obj, chat_state, messages, text_r
         except ai_client.AIError as e:
             return {"success": False, "error": f"Written, but not translated: {e}",
                     "text": draft, "spending": ai_client.spending(request.user)}
+    if more:
+        written = draft.rstrip() + "\n\n" + written.strip()
     return {"success": True, "text": written, "polished": len(fixed), "spending": ai_client.spending(request.user)}
 
 
@@ -969,15 +1016,24 @@ def chat(request, slug):
                 fresh = chats.read(chat_obj)
                 chats.write(chat_obj, {**fresh, "translation_cache": {k: v for k, v in cache.items() if k in live}})
             return JsonResponse({"success": True, "pieces": out, "language": translation.LANGUAGES[reading]})
+        elif action == "reload_note":  # ↻ the page is about to reload: why (one log line, no message text)
+            log.warning("Chat page reload (chat %s, %s messages): %s", chat_obj.id, len(messages),
+                        str(data.get("why") or "")[:120])
+            return JsonResponse({"success": True})
         elif action == "translate":  # a reply (English) into the language they read, once it's written and polished
             reading = translation.reading_language(request.user)
             try:
                 index = int(data.get("index"))
             except (TypeError, ValueError):
                 return JsonResponse({"success": False, "error": "Invalid request data"})
+            sent = str(data.get("text") or "")
+            if sent and not (0 <= index < len(messages) and messages[index][2] == sent):
+                # the page's numbering is off (a refused or removed message, notes): find the reply by its text
+                index = next((i for i in range(len(messages) - 1, -1, -1)
+                              if messages[i][0] == "assistant" and messages[i][2] == sent), index)
             if not reading or not 0 <= index < len(messages) or messages[index][0] != "assistant":
-                return JsonResponse({"success": False, "resync": not (0 <= index < len(messages)),
-                                     "error": "Nothing to translate there."})
+                log.warning("Translate: no reply at %s of %s (chat %s)", data.get("index"), len(messages), chat_obj.id)
+                return JsonResponse({"success": False, "error": "That reply isn't in the saved chat."})
             done = translation.translation_of(messages[index])
             if done and done["language"] == reading:
                 return JsonResponse({"success": True, "text": done["text"], "original": messages[index][2]})
@@ -1723,6 +1779,21 @@ def chat(request, slug):
                 and ai_client.get_task_setting(request.user, "trackers").mode == ai_client.get_task_setting(request.user, "trackers").MODE_AUTO,
             })
 
+        # --- ✂️ CUT: the latest reply kept up to a point they picked (a new swipe: the whole one stays one ‹ away) ---
+        elif action == "cut":
+            if not messages or messages[-1][0] != "assistant" or chats.is_note(messages[-1]):
+                return JsonResponse({"success": False, "error": "Only the AI's latest reply can be cut."})
+            text, keep = messages[-1][2], str(data.get("keep") or "")
+            if not keep.strip() or not text.startswith(keep):
+                return JsonResponse({"success": False, "resync": True,
+                                     "error": "That reply changed since the page loaded. Reloading it."})
+            keep = keep.rstrip()
+            if len(keep) >= len(text.rstrip()):
+                return JsonResponse({"success": False, "error": "Pick a sentence before the end: that's the whole reply."})
+            last = messages[-1]
+            messages[-1] = chats.add_version(last, (last[0], last[1], keep, last[3], len(keep)))
+            save_messages(messages)
+            return JsonResponse({"success": True, "reply": keep, "swipes": chats.version_info(messages)})
         # --- 5. CONTINUE: the AI carries on its last reply, with the same preset, lore and summary ---
         elif action == "continue":
             if not messages or messages[-1][0] != "assistant":
@@ -1740,8 +1811,13 @@ def chat(request, slug):
                 names = prompt_names(request.user, character, chat_state["persona"])
                 history = _history(messages)
                 history = regex_rules.run_on_history(regex_rules.for_chat(preset, character, request.user), history, names)
+                if control.mode_of(preset) == "director":  # each direction says what it means, as for a new reply
+                    history = control.frame_directions(history, names)
                 # The unfinished reply is the last message; the preset's continue nudge comes after it
                 nudge = preset["utility"]["continue_nudge"].strip() or presets.UTILITY_DEFAULTS["continue_nudge"]
+                direction = str(data.get("direction") or "").strip()[:600]  # ✂️ Cut & continue's note, if they wrote one
+                if direction:
+                    nudge += f"\n[Where it goes from here: {direction}]"
                 # Gemini and the newest Claude don't continue a reply the request ends on (OpenRouter moves system
                 # messages out): they write a new one. A user turn asks them plainly.
                 nudge_role = "user" if str(chat_model).startswith(("google/", "anthropic/")) else "system"
@@ -1749,9 +1825,32 @@ def chat(request, slug):
                 built, _ = recall.assemble_with_recall(
                     presets.assemble, preset, prompt_slots(request.user, character, prompt, chat_state["persona"]),
                     history, names, chat_model, generation="continue")
-                english = translation.english_note(request.user)
-                new_chunk = ai_client.complete(request.user, "chat", built["messages"] + ([english] if english else []),
-                                               **built["params"])
+                # the same notes a new reply gets (habits, colours, voice examples, texture, English, MiMo's leash)
+                built = reply_notes(request.user, chat_obj, character, messages, built, chat_model, names)
+                # the continue nudge stays the very last words the model reads (the notes go before it)
+                moved = []
+                for m in built["messages"]:
+                    if isinstance(m.get("content"), str) and nudge in m["content"]:
+                        m = {**m, "content": m["content"].replace(nudge, "").strip()}
+                    if not isinstance(m.get("content"), str) or m["content"].strip():
+                        moved.append(m)
+                last = moved[-1] if moved else None
+                if last and last.get("role") == nudge_role and isinstance(last.get("content"), str):
+                    moved[-1] = {**last, "content": last["content"].rstrip() + "\n\n" + nudge}
+                else:
+                    moved.append({"role": nudge_role, "content": nudge})
+                built = {**built, "messages": moved}
+                # streamed when replies are (the page asks, the preset allows), collected here: a filter that stops it
+                # partway keeps what came before, and says so
+                ai_client.take_cut(), ai_client.take_length()
+                if bool(data.get("stream")) and preset["options"].get("streaming", True):
+                    new_chunk = "".join(p for p in ai_client.stream(request.user, "chat", built["messages"], **built["params"])
+                                        if isinstance(p, str) and not isinstance(p, ai_client.Reasoning))
+                else:
+                    new_chunk = ai_client.complete(request.user, "chat", built["messages"], **built["params"])
+                cut = ai_client.take_cut()
+                cut_length = ai_client.take_length()
+                new_chunk = thinking.split(new_chunk)[1] if "<think" in new_chunk else new_chunk
             except ai_client.AIError as e:
                 return JsonResponse({"success": False, "error": str(e)})
 
@@ -1790,6 +1889,7 @@ def chat(request, slug):
             save_messages(messages)
             return JsonResponse({"success": True, "reply": shown, "translated": shown != full_text,
                                  "original": full_text if shown != full_text else "",
+                                 "cut_by_filter": cut, "cut_by_length": cut_length,
                                  "polish_due": False})  # the new part is cleaned already; the rest stays
         elif action == "chat_persona":  # who the user is in this chat only; empty name = their usual persona
             name = str(data.get("name") or "").strip()[:100]
@@ -1992,27 +2092,7 @@ def chat(request, slug):
                                                 tables=story.of_type(systems, "table"))
                     if stand_in:
                         built = {**built, "params": {**built["params"], "model": stand_in}}
-                    # 🔁 a detail the last replies keep coming back to (a street lamp, the rain): leave it out this time
-                    plain = [m for m in messages if isinstance(m, (list, tuple)) and len(m) > 2 and not chats.is_note(m)]
-                    stale = fresh_details.repeated(
-                        [m[2] for m in plain if m[0] == "assistant"],
-                        theirs=[m[2] for m in plain if m[0] == "user"][-fresh_details.WINDOW:],
-                        names=[character.name, character.second_name or "", names.get("user", ""), names.get("char", "")])
-                    built = {**built, "messages": fresh_details.add_before_note(built["messages"], fresh_details.note(stale))}
-                    built = {**built, "messages": favourites.insert_before_chat(built["messages"], favourites.note(character))}
-                    texture_note = texture.for_reply(request.user, [m[2] for m in plain[-4:]])  # 🧵 real specifics
-                    built = {**built, "messages": fresh_details.add_before_note(built["messages"], texture_note)}
-                    from mainapp.bulba import polish as polish_mod  # 🛡 the habits to keep out, before it writes
-                    built = {**built, "messages": fresh_details.add_before_note(built["messages"], polish_mod.avoid_line(
-                        request.user, chat_obj, [m[2] for m in plain if m[0] == "assistant"], len(messages)))}
-                    english = translation.english_note(request.user)  # read in another language: written in English
-                    if english:
-                        built = {**built, "messages": built["messages"] + [english]}
-                    if speaker_colors.settings(character)["mode"] == "story":  # near the end, where MiMo listens
-                        built = {**built, "messages": speaker_colors.remind(built["messages"])}
-                    if thinking.needs_leash(chat_model, samplers.thinking_now(request.user)):  # MiMo: think briefly, then write
-                        leashed, leash_params = thinking.leash(built["messages"], built["params"])
-                        built = {**built, "messages": leashed, "params": leash_params}
+                    built = reply_notes(request.user, chat_obj, character, messages, built, chat_model, names)
                     game_ops = []
                     # Stream when the page asks for it and the preset allows it
                     streaming = bool(data.get("stream")) and preset["options"].get("streaming", True)
@@ -2252,6 +2332,11 @@ def chat(request, slug):
                             yield json.dumps({"type": "error", "error": str(e), "kept": bool("".join(parts).strip())}) + "\n"
                             return
                         payload = finish_reply("".join(parts), "".join(thoughts).strip(), game_ops)
+                        cut = ai_client.take_cut()  # ✂️ the model's own filter stopped it partway: the page says so
+                        if cut and not payload.get("refused"):
+                            payload["cut_by_filter"] = cut
+                        if ai_client.take_length() and not payload.get("refused"):  # 📏 the reply length limit, mid-way
+                            payload["cut_by_length"] = True
                         finished = True
                         yield json.dumps({"type": "done", **payload}, ensure_ascii=False) + "\n"
                     except GeneratorExit:
@@ -2812,6 +2897,36 @@ def prompt_slots(user, character, prompt, chat_persona=None):
     }
 
 
+def reply_notes(user, chat_obj, character, messages, built, chat_model, names):
+    """What every story reply request gets on top of the preset, for a new reply and for Continue alike: the detail the
+    last replies keep returning to, voice examples from starred replies, real specifics (texture), the habits to keep
+    out (and what to do instead), the English note for a reader in another language, the story colours reminder, and
+    MiMo's "think briefly" leash. `messages`: the chat as saved (the reply being continued included)."""
+    from mainapp.bulba import polish as polish_mod
+    # 🔁 a detail the last replies keep coming back to (a street lamp, the rain): leave it out this time
+    plain = [m for m in messages if isinstance(m, (list, tuple)) and len(m) > 2 and not chats.is_note(m)]
+    stale = fresh_details.repeated(
+        [m[2] for m in plain if m[0] == "assistant"],
+        theirs=[m[2] for m in plain if m[0] == "user"][-fresh_details.WINDOW:],
+        names=[character.name, character.second_name or "", names.get("user", ""), names.get("char", "")])
+    built = {**built, "messages": fresh_details.add_before_note(built["messages"], fresh_details.note(stale))}
+    built = {**built, "messages": favourites.insert_before_chat(built["messages"], favourites.note(character))}
+    texture_note = texture.for_reply(user, [m[2] for m in plain[-4:]])  # 🧵 real specifics
+    built = {**built, "messages": fresh_details.add_before_note(built["messages"], texture_note)}
+    # 🛡 the habits to keep out, before it writes
+    built = {**built, "messages": fresh_details.add_before_note(built["messages"], polish_mod.avoid_line(
+        user, chat_obj, [m[2] for m in plain if m[0] == "assistant"], len(messages)))}
+    english = translation.english_note(user, chat_model)  # read in another language: English, or theirs directly
+    if english:  # in their turn, where every model reads it (a late system message is moved out, or ignored)
+        built = {**built, "messages": fresh_details.add_before_note(built["messages"], english["content"])}
+    if speaker_colors.settings(character)["mode"] == "story":  # near the end, where MiMo listens
+        built = {**built, "messages": speaker_colors.remind(built["messages"])}
+    if thinking.needs_leash(chat_model, samplers.thinking_now(user)):  # MiMo: think briefly, then write
+        leashed, leash_params = thinking.leash(built["messages"], built["params"])
+        built = {**built, "messages": leashed, "params": leash_params}
+    return built
+
+
 def build_chat_request(user, chat_obj, preset=None, character=None, drop_last_reply=True, generation="normal",
                        tail=(), model=None):
     """
@@ -2848,9 +2963,9 @@ def build_chat_request(user, chat_obj, preset=None, character=None, drop_last_re
                                 generation=generation)
     built = recall.assemble_with_recall(presets.assemble, preset, prompt_slots(user, character, prompt, persona),
                                       history, names, model, generation=generation)[0]
-    english = translation.english_note(user)
-    if english:
-        built = {**built, "messages": built["messages"] + [english]}
+    english = translation.english_note(user, model)
+    if english:  # in the last turn (see reply_notes)
+        built = {**built, "messages": fresh_details.add_before_note(built["messages"], english["content"])}
     return built
 
 
@@ -3453,12 +3568,9 @@ class AddCharacter(CharacterBaseView, CreateView):
     def form_valid(self, form):
         a = form.save(commit=False)
         a.author = self.request.user
-        # Формуємо slug: username + "-" + slugified name
-        username = self.request.user.username
-        base = f"{username}-{slugify(a.name) or 'character'}"
-        a.slug, n = base, 2
-        while Character.objects.filter(slug=a.slug).exists():  # same name twice gets -2, -3...
-            a.slug, n = f"{base}-{n}", n + 1
+        # the address: their name part and the character's, unique and always valid (no email in it)
+        from mainapp.cards import character_slug
+        a.slug = character_slug(self.request.user, a.name)
         a.save()
         return super().form_valid(form)
 
@@ -4479,6 +4591,8 @@ def _bulba_api(request):
         return _bulba_card_upload(request)
     if request.FILES.get("preset"):  # a preset they already have (SillyTavern or ours), from the upload box
         return _bulba_preset_upload(request)
+    if request.FILES.get("preset_file"):  # 📚 a preset sent with the 📎: saved, not switched on (to switch or mix)
+        return _bulba_preset_file(request)
     if request.FILES.get("picture"):  # the character's picture, a mood, or a background
         return _bulba_picture_upload(request)
     try:
@@ -4861,6 +4975,36 @@ def _bulba_preset_upload(request):
             "fights what they told you (or their model's known habits), and offer to tailor it with "
             "propose_preset_edit: their taste, their length, the habits they hate. Small changes; they can say no.")
     events += agent.run_turn(session, None, action_note=f"Imported {obj.name}", model_note=note)
+    session.activity = ""
+    session.save()
+    return JsonResponse({"events": events, "state": _bulba_state(session)})
+
+
+def _bulba_preset_file(request):
+    """A preset sent in Bulba's 📎 (setup or a chat): .json (ours or SillyTavern), .docx, .txt or .md. Saved but not
+    switched on; Bulba looks at it with them, to switch to it or mix parts of it into the active one."""
+    from .bulba import agent, doctor, shelf
+    session = _bulba_for_request(request, restart=False)
+    if session is None:
+        return JsonResponse({"error": "Open Bulba first."}, status=400)
+    upload = request.FILES["preset_file"]
+    if upload.size > MAX_PRESET_BYTES:
+        return JsonResponse({"error": "That file is over 5 MB, too big for a preset."}, status=400)
+    try:
+        obj = shelf.save_file(request.user, upload.name, upload.read())
+    except ValueError as e:
+        return JsonResponse({"error": str(e)}, status=400)
+    said = str(request.POST.get("text") or "").strip()[:2000]
+    events = [{"type": "action", "text": f"📄 Sent a preset: {obj.name} (saved, not switched on)"}]
+    session.events += events
+    note = (f"They sent a preset file, saved as “{obj.name}” (not active; their active one is "
+            f"“{presets.get_active(request.user).name}”). Its outline:\n{doctor._preset_outline(presets.normalize(obj.data))}"
+            + (f"\nWhat they said with it: {said}" if said else "")
+            + "\n\nRead what matters in it (read_preset), say in two or three lines what it does well and how it "
+              "differs from their active preset, then ask what they want: switch to it (propose_preset_switch), or "
+              "mix parts of it into the active one (propose_preset_edit with from_preset + from_block, one or two "
+              "blocks at a time). Don't switch or mix before they say which.")
+    events += agent.run_turn(session, None, action_note=f"Sent a preset: {obj.name}", model_note=note)
     session.activity = ""
     session.save()
     return JsonResponse({"events": events, "state": _bulba_state(session)})
@@ -6357,7 +6501,7 @@ def vn_scenes_api(request):
                                 "chosen": looks[0].pk if looks else None,
                                 "has_reference": bool(episode_looks.references(request.user, character, setting)[:1])})
                 return JsonResponse({"cast": out, "core_moods": episode_looks.CORE_MOODS, "poses": episode_looks.POSES,
-                                     "picture_models": [["", "Nano Banana (Google): the app's default"],
+                                     "picture_models": [["", "MAI-Image-2.7 (Microsoft): the app's default"],
                                                         *[[k, v] for k, v in messenger.PICTURE_MODELS.items()],
                                                         *[[m["id"], m["name"]] for m in episode_looks.editing_models()
                                                           if m["id"] not in messenger.PICTURE_MODELS]],

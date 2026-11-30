@@ -47,11 +47,12 @@ WALLPAPERS = {
     "tg-light": {"name": "Daylight Sky", "bg": "linear-gradient(135deg, #dbeafe 0%, #eff6ff 50%, #e0e7ff 100%)", "light": True},
 }
 
-# 🖼️ The picture model for the messenger's photos and references ("" = the app's default, Nano Banana); all take
+# 🖼️ The picture model for the messenger's photos and references ("" = the app's default, MAI-Image-2.7); all take
 # reference pictures. A model OpenRouter stops listing falls back to the default.
 PICTURE_MODELS = {
     "microsoft/mai-image-2.7": "MAI-Image-2.7 (Microsoft): precise, consistent",
     "microsoft/mai-image-2.7-flash": "MAI-Image-2.7 Flash (Microsoft): faster, cheaper",
+    "google/gemini-3.1-flash-image": "Nano Banana 2 (Google): reads several reference pictures",
 }
 
 
@@ -1215,7 +1216,7 @@ def split_card(user, character):
     setting goes into each one's background, what's between them into their relationships), and a group chat
     with all of them. The original card stays as it is. Returns the group chat."""
     from django.utils.text import slugify
-    from mainapp.cards import _unique_slug
+    from mainapp.cards import _unique_slug, character_slug
     from mainapp.models import Character
     data = card_sections.clean(character.sections)
     if not card_people(character):
@@ -1235,7 +1236,7 @@ def split_card(user, character):
             rel["text"] = (rel["text"] + "\n\nBetween them: " + between).strip()
             person["sections"]["relationships"] = rel
         one = Character(name=p["name"], author=user, initial_message="", scenario=character.scenario or "",
-                        slug=_unique_slug(Character, f"{user.username}-{slugify(p['name']) or 'character'}"))
+                        slug=character_slug(user, p["name"]))
         card_sections.apply(one, {"kind": "character", "people": [person], "shared": {}})
         one.save()
         made.append(one)

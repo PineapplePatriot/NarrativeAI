@@ -97,7 +97,9 @@ class RewriteRequestParityTests(chat_tests.ChatPromptTests):
         self.post({"action": "chat", "message": "Hello."})
         self.user.display_language = "uk"
         built = build_chat_request(self.user, self.character.chats.first())
-        self.assertEqual(built["messages"][-1], translation.english_note(self.user))
+        last = built["messages"][-1]
+        self.assertEqual(last["role"], "user")  # in their turn: a late system message is moved out (Gemini) or ignored
+        self.assertIn(translation.english_note(self.user)["content"], last["content"])
 
     def test_rewrite_restores_old_per_reply_director_note(self):
         from mainapp.views import build_chat_request

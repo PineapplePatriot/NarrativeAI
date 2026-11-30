@@ -485,25 +485,60 @@ function pollActivity() {
     }, 1200);
 }
 
-// After a dropped connection: Bulba keeps working on the server, so wait for it and show what it did
-async function recover(before) {
+// After a dropped connection: Bulba keeps working on the server, so wait for it and show what it did. The
+// server's copy of the conversation is the truth (its cards included): the page takes it as it is, rather than
+// guessing from how many lines it holds itself (local notes like an earlier "connection dropped" throw that off)
+const FULL_URL = BULBA_API + (BULBA_API.includes('?') ? '&' : '?') + 'full=1';
+async function fetchFull() {
+    const resp = await fetch(FULL_URL, { headers: { 'Accept': 'application/json' } });
+    return resp.json();
+}
+function adopt(data) {
+    events = data.events;
+    state = data.state;
+    if (window.parent !== window) window.parent.postMessage({ quickBulba: 'changed' }, window.location.origin);
+}
+async function recover() {
     $('thinkingText').textContent = '📶 The connection dropped, but Bulba keeps working. Waiting for its answer…';
-    const sep = BULBA_API.includes('?') ? '&' : '?';
+    const before = JSON.stringify(events);
     for (let i = 0; i < 120; i++) {  // up to six minutes: longer than any turn can take
         await new Promise(r => setTimeout(r, 3000));
         try {
-            const resp = await fetch(BULBA_API + sep + 'full=1', { headers: { 'Accept': 'application/json' } });
-            const data = await resp.json();
+            const data = await fetchFull();
             if (data.busy) { if (data.activity) $('thinkingText').textContent = '📶 ' + data.activity; continue; }
-            if (!data.events || data.events.length <= before) return false;  // it didn't get to finish
-            events = data.events;
-            state = data.state;
-            if (window.parent !== window) window.parent.postMessage({ quickBulba: 'changed' }, window.location.origin);
-            return true;
+            if (!data.events) return false;
+            const last = data.events[data.events.length - 1];
+            const answered = JSON.stringify(data.events) !== before && !(last && last.type === 'user');
+            adopt(data);  // whatever the server has, shown as it is
+            return answered;
         } catch (e) { /* still offline: try again */ }
     }
     return false;
 }
+
+// After giving up (or when the phone comes back to the page): look again a little later, and show anything new
+// the server finished in the meantime (a card made while the page wasn't listening)
+let lateTimer = null;
+function lateCheck(tries = 8) {
+    clearTimeout(lateTimer);
+    if (tries <= 0) return;
+    lateTimer = setTimeout(async () => {
+        if (busy) return lateCheck(tries);
+        try {
+            const data = await fetchFull();
+            if (data.busy) return lateCheck(tries);
+            const shown = events.filter(ev => ev.type !== 'error');
+            if (data.events && JSON.stringify(data.events.filter(ev => ev.type !== 'error')) !== JSON.stringify(shown)) {
+                adopt(data);
+                renderPanel();
+                render();
+                return;
+            }
+        } catch (e) { /* offline: try again */ }
+        lateCheck(tries - 1);
+    }, 15000);
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !busy) lateCheck(1); });
 
 async function run(body, label) {
     if (busy) return;
@@ -539,10 +574,12 @@ async function run(body, label) {
             window.parent.postMessage({ quickBulba: 'done' }, window.location.origin);
     } catch (err) {
         if (body.action === 'say') events.pop();
-        const recovered = err.lost && await recover(events.length);
+        const recovered = err.lost && await recover();
         if (!recovered && body.action === 'say' && !$('input').value.trim()) $('input').value = body.text;  // not lost
-        if (!recovered)
+        if (!recovered) {
             events.push({ type: 'error', text: err.lost ? "The connection dropped and Bulba didn't get to finish that one. Send it again." : err.message });
+            if (err.lost) lateCheck();  // it may still turn up: the page looks again for a couple of minutes
+        }
     } finally {
         busy = false;
         clearTimeout(activityTimer);
@@ -783,7 +820,17 @@ document.addEventListener('click', (e) => {
     $('attachBtn').onclick = () => { form.hidden = !form.hidden; if (!form.hidden && !picked.length) $('pictureFile').click(); };
     $('pictureAdd').onclick = () => $('pictureFile').click();
     $('pictureFile').addEventListener('change', () => {
-        [...$('pictureFile').files].forEach(file => picked.push({ file, ...guess(), url: URL.createObjectURL(file) }));
+        // 📚 a preset file (.json, .docx, .txt, .md) goes straight to Bulba: saved, not switched on, to switch or mix
+        const files = [...$('pictureFile').files];
+        const docs = files.filter(f => /\.(json|docx|txt|md)$/i.test(f.name));
+        docs.forEach(file => {
+            const body = new FormData();
+            body.append('preset_file', file);
+            body.append('text', $('pictureText').value.trim());
+            form.hidden = !picked.length && docs.length === files.length;
+            run(body, 'Reading your preset…');
+        });
+        files.filter(f => !docs.includes(f)).forEach(file => picked.push({ file, ...guess(), url: URL.createObjectURL(file) }));
         $('pictureFile').value = '';
         draw();
     });

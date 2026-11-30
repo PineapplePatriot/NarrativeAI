@@ -8,6 +8,7 @@ Connections page; tasks without their own setting use the main chat connection.
 import json
 import hashlib
 import logging
+import threading
 import os
 import re
 import time
@@ -676,6 +677,7 @@ def stream(user, task, messages, timeout=None, **params):
         resp.encoding = "utf-8"
         calls, details = {}, []
         wrote, stop = False, ""  # any text at all; why it stopped (a provider's block often comes as just this)
+        usage = None  # the token counts, from the last chunk (what a length stop is logged with)
         try:
             # chunk_size=1: hand over every line as soon as it arrives. The default waits for 512 bytes,
             # and chunk_size=None waits for the whole reply on servers that don't use chunked encoding.
@@ -699,6 +701,7 @@ def stream(user, task, messages, timeout=None, **params):
                     raise AIError(f"{label}: {profile.name} stopped with an error: {msg}")
                 if isinstance(event.get("usage"), dict):
                     record_cost(user, task, model, event["usage"].get("cost"))
+                    usage = event["usage"]
                 choices = event.get("choices") or []
                 if choices:
                     stop = str(choices[0].get("native_finish_reason") or choices[0].get("finish_reason") or stop)
@@ -724,6 +727,16 @@ def stream(user, task, messages, timeout=None, **params):
                         yield Reasoning(thought)
         except requests.RequestException as e:
             raise AIError(f"{label}: the connection to {profile.name} broke off ({e.__class__.__name__}).")
+        if wrote and _blocking_stop(stop):  # cut off partway by the provider's filter: the reply is shorter than written
+            _diagnostic(profile, payload, task, operation, "cut_by_filter", resp, {"choices": [{"finish_reason": stop}]})
+            logging.getLogger(__name__).warning("%s: %s cut the reply off partway (stop reason %s)", label, model, stop)
+            _cut.reason = stop  # the page says so (take_cut), rather than showing it as a finished short reply
+        if wrote and str(stop).lower() in LENGTH_STOPS:  # the reply length limit ended it mid-way (thinking counts too)
+            details = (usage or {}).get("completion_tokens_details") or {}
+            logging.getLogger(__name__).warning(
+                "%s: %s hit the reply length limit (max_tokens %s; written %s tokens, of them thinking %s)", label, model,
+                payload.get("max_tokens"), (usage or {}).get("completion_tokens"), details.get("reasoning_tokens"))
+            _cut.length = True
         if not wrote and not calls and _blocking_stop(stop):  # blocked without an error: say so, not "empty"
             _diagnostic(profile, payload, task, operation, "blocked_stream", resp,
                         {"choices": [{"finish_reason": stop}]})
@@ -759,6 +772,26 @@ def empty_explanation(reason):
 
 def _blocking_stop(stop):
     return str(stop or "").lower() in BLOCK_STOPS
+
+
+_cut = threading.local()  # a stream the provider's filter stopped partway, on this thread (one reply at a time)
+
+
+LENGTH_STOPS = ("length", "max_tokens")
+
+
+def take_length():
+    """True if the last stream on this thread stopped at the reply length limit after writing (then forgotten)."""
+    hit = getattr(_cut, "length", False)
+    _cut.length = False
+    return hit
+
+
+def take_cut():
+    """The stop reason if the last stream on this thread was cut off partway by a filter (then forgotten), else ""."""
+    reason = getattr(_cut, "reason", "")
+    _cut.reason = ""
+    return reason
 
 
 def block_explanation(reason, model=""):
@@ -820,14 +853,21 @@ def image_models():
     return found or _IMAGE_MODELS["list"]
 
 
-def default_image_model(models=None):
-    """settings.SPRITE_IMAGE_MODEL if OpenRouter lists it, else the newest-looking Nano Banana."""
+def default_image_model(models=None, several_references=False):
+    """settings.SPRITE_IMAGE_MODEL (MAI-Image) if OpenRouter lists it, else settings.BACKUP_IMAGE_MODEL (Nano Banana 2),
+    else the newest-looking Nano Banana. A picture drawn from several reference pictures (two people, a scene with
+    the persona) goes to the backup: MAI-Image reads only the first one."""
     from django.conf import settings
-    wanted = getattr(settings, "SPRITE_IMAGE_MODEL", "google/gemini-3.1-flash-image")
+    wanted = getattr(settings, "SPRITE_IMAGE_MODEL", "microsoft/mai-image-2.7")
+    backup = getattr(settings, "BACKUP_IMAGE_MODEL", "google/gemini-3.1-flash-image")
+    if several_references and wanted.startswith("microsoft/mai-image"):
+        wanted = backup
     models = image_models() if models is None else models
     ids = [m["id"] for m in models]
     if not ids or wanted in ids:
         return wanted
+    if backup in ids:
+        return backup
     banana = [m for m in models if "nano banana" in m["name"].lower() and "preview" not in m["name"].lower()]
     return (banana or models)[0]["id"]
 
@@ -896,7 +936,7 @@ def _nanogpt_image(user, profile, prompt, reference, reference_type, timeout, re
 
 def generate_image(user, prompt, reference=None, reference_type="image/png", timeout=180, model=None, references=None):
     """
-    One picture from an image model on OpenRouter (Nano Banana: settings.SPRITE_IMAGE_MODEL), optionally
+    One picture from an image model on OpenRouter (MAI-Image by default: settings.SPRITE_IMAGE_MODEL), optionally
     starting from 1..5 reference pictures (1 neutral + up to 4 extra references). Returns (PNG/JPEG bytes, cost or None).
     """
     import base64
@@ -907,8 +947,8 @@ def generate_image(user, prompt, reference=None, reference_type="image/png", tim
         return _nanogpt_image(user, profile, prompt, reference, reference_type, timeout, references=references, chosen=model)
     if profile is None or profile.provider != ConnectionProfile.PROVIDER_OPENROUTER or not profile.api_key:
         raise AIError("Making pictures needs an OpenRouter or NanoGPT key (set it on the welcome page).")
-    model = model or default_image_model()
     ref_list = _normalize_references(reference, reference_type, references)
+    model = model or default_image_model(several_references=len(ref_list) > 1)
     is_mai = model.startswith("microsoft/mai-image")
     if is_mai and len(ref_list) > 1:
         ref_list = ref_list[:1]

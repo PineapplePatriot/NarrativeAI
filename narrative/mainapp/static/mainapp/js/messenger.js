@@ -1078,12 +1078,13 @@
       "</label>" +
       '<div class="tg-field-group"><label>🖼️ Picture model (photos, selfies and reference pictures in the messenger)</label>' +
         '<select class="tg-select" id="drwMeImageModel">' +
-          [["", "Nano Banana (Google): the app's default"],
+          [["", "MAI-Image-2.7 (Microsoft): the app's default"],
            ["microsoft/mai-image-2.7", "MAI-Image-2.7 (Microsoft): precise, consistent"],
-           ["microsoft/mai-image-2.7-flash", "MAI-Image-2.7 Flash (Microsoft): faster, cheaper"]].map(function (o) {
+           ["microsoft/mai-image-2.7-flash", "MAI-Image-2.7 Flash (Microsoft): faster, cheaper"],
+           ["google/gemini-3.1-flash-image", "Nano Banana 2 (Google): reads several reference pictures"]].map(function (o) {
             return '<option value="' + o[0] + '"' + ((u.image_model || "") === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>";
           }).join("") +
-        "</select><small style=\"color:var(--tg-muted);font-size:11.5px;\">All three keep faces from the reference pictures. Through your OpenRouter key.</small></div>" +
+        "</select><small style=\"color:var(--tg-muted);font-size:11.5px;\">All of them keep faces from the reference pictures. Through your OpenRouter key.</small></div>" +
       '<div class="tg-save-bar"><button type="button" class="tg-send-btn" style="flex:1;justify-content:center;" onclick="TG.saving(this, TG.saveUserProfile)">💾 Save My Profile & Alerts</button></div>';
   }
 

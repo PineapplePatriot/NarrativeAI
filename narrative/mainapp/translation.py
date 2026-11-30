@@ -28,13 +28,47 @@ class TranslationError(ai_client.AIError):
     pass
 
 
-def _instructions(user, base):
-    """Translate the supplied material, without adding unrelated generation instructions.
+# With mature content on, one calm line of context (the wording the chat sends Gemini, mature.PLAIN_LINE): not the
+# insistent "don't refuse" kind, which Gemini's classifiers read as a jailbreak. Only the one text is ever sent.
+ADULT_LINE = ("\n\nThe story is fiction for adults; mature content is fine when the story calls for it. "
+              "Translate it as written.")
+# A translation much shorter than its English was condensed or softened (characters: CJK scripts run short)
+MIN_LENGTH = {"ja": .25, "zh": .2, "ko": .3}
+MIN_LENGTH_DEFAULT = .6
+CHECK_FROM = 300  # characters of English before the length check means anything
 
-    Account permission for mature scenes does not establish the content or character ages of
-    this passage. Faithfulness and formatting are specified by each task's base prompt.
-    """
-    return base
+
+def _instructions(user, base):
+    """The translator's instructions; with mature content on in their preset, a calm line saying it's adult
+    fiction; and their preset's own "Translator note" (utility translation_note), if they wrote one."""
+    if user is None:
+        return base
+    try:
+        from mainapp import mature, presets
+        preset = presets.normalize(presets.get_active(user).data)
+    except Exception:  # no preset yet: the plain instructions
+        return base
+    # macros as in a block ({{// comments}} and {{trim}} gone); no names here: the translator gets them as a glossary
+    note = presets.expand(preset["utility"].get("translation_note") or "", presets.MacroContext({})).strip()
+    return base + (ADULT_LINE if mature.is_on(preset) else "") + (f"\n\n{note}" if note else "")
+
+
+def check(text, translated, target):
+    """Raises TranslationError for a translation that isn't one: a refusal, or much shorter than the English."""
+    from mainapp import refusals
+    if refusals.is_refusal(translated) and not refusals.is_refusal(text):
+        raise TranslationError("The translator declined this passage, so it shows in English.")
+    if len(text) >= CHECK_FROM and len(translated) < MIN_LENGTH.get(target, MIN_LENGTH_DEFAULT) * len(text):
+        raise TranslationError("The translation came back much shorter than the English (parts were left out), "
+                               "so it shows in English.")
+    # Cut off before the end: fewer paragraphs than the English, or it stops mid-sentence where the English doesn't
+    paras = lambda t: [p for p in re.split(r"\n\s*\n", t.strip()) if p.strip()]
+    if len(paras(text)) >= 2 and len(paras(translated)) < len(paras(text)):
+        raise TranslationError(f"The translation left out part of the reply ({len(paras(translated))} of "
+                               f"{len(paras(text))} paragraphs), so it shows in English.")
+    ends = re.compile(r"[.!?…»\"”'*_)\]~。！？]\s*$")
+    if len(text) >= CHECK_FROM and ends.search(text) and not ends.search(translated):
+        raise TranslationError("The translation stopped mid-sentence, so the reply shows in English.")
 
 
 def fingerprint(text):
@@ -46,6 +80,8 @@ def translate(user, text, target, *, source="en", glossary=None):
     if source not in LANGUAGES or target not in LANGUAGES:
         raise TranslationError("Unsupported translation language.")
     if not text or source == target:
+        return text
+    if source == "en" and already_in(text, target):  # written in their language already: nothing to translate
         return text
     raw = ai_client.complete(user, "translation", [
         {"role": "system", "content": _instructions(user, INSTRUCTIONS)},
@@ -61,6 +97,7 @@ def translate(user, text, target, *, source="en", glossary=None):
         raise TranslationError("Translation returned no usable text. The original is unchanged.")
     if Counter(PROTECTED.findall(text)) != Counter(PROTECTED.findall(translated)):
         raise TranslationError("Translation changed formatting or application markers. The original is unchanged.")
+    check(text, translated, target)
     return translated
 
 
@@ -135,10 +172,35 @@ ENGLISH_NOTE = ("[Write your reply in English, whatever language the messages, t
                 "the story spells them.]")
 
 
-def english_note(user):
-    """The last system message of a story request in the translation workflow, or None."""
+# Models that write other languages as well as English (Gemini): with them the story is written straight in the
+# reader's language, no translation step (no second model call, cost or filter in between; usually better prose)
+DIRECT_FOR = ("google/",)
+DIRECT_NOTE = ("[Write your reply in {language}: natural, idiomatic {language} prose and dialogue, the way a native "
+               "author writes it (not translated English). Keep names, titles and terms exactly as the story spells "
+               "them.]")
+
+
+def writes_directly(user, model=None):
+    """Whether the story is written straight in the language they read (their chat model is one that writes it well)."""
+    if not reading_language(user):
+        return False
+    if model is None:
+        from mainapp import ai_client
+        try:
+            _, model = ai_client.resolve(user, "chat")
+        except ai_client.AIError:
+            return False
+    return str(model or "").startswith(DIRECT_FOR)
+
+
+def english_note(user, model=None):
+    """The language note at the end of a story request for someone reading in another language (or None): write in
+    English (it's translated afterwards), or, with a model that writes their language well, write in it directly."""
     lang = reading_language(user)
-    return {"role": "system", "content": ENGLISH_NOTE.format(language=LANGUAGES[lang])} if lang else None
+    if not lang:
+        return None
+    note = DIRECT_NOTE if writes_directly(user, model) else ENGLISH_NOTE
+    return {"role": "system", "content": note.format(language=LANGUAGES[lang])}
 
 
 LANGUAGE_RULE = re.compile(r"\s*Write the whole story in [^.\n]{2,40}\.")
@@ -183,7 +245,8 @@ SCRIPTS = {"uk": r"[Ѐ-ӿ]", "ja": r"[぀-ヿ一-鿿]", "ko": r"[가-힯]",
 def already_in(text, lang):
     """Whether this text is already written in `lang` (most of its letters are in that language's alphabet)."""
     script = SCRIPTS.get(lang)
-    letters = re.findall(r"[^\W\d_]", str(text or ""))
+    plain = re.sub(r"<[^>]*>|\{\{.*?\}\}|\[\[.*?\]\]", " ", str(text or ""))  # tags and markers aren't the language
+    letters = re.findall(r"[^\W\d_]", plain)
     if not script or len(letters) < 10:
         return False
     return sum(1 for ch in letters if re.match(script, ch)) / len(letters) > 0.5

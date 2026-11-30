@@ -18,6 +18,7 @@ class SteerTests(TestCase):
         self.assertIn("Stay in the present", line)
         self.assertNotIn("lingering on small physical details", line)  # naming it primes it
         self.assertIn("Keep out of it", line)  # the witty-writing family, as before
+        self.assertIn("keep the reply as full and long as usual", line)  # swaps, not cuts
 
     def test_what_watch_caught_in_this_chat_is_steered_for_a_while(self):
         chat = object()
@@ -33,6 +34,9 @@ class SteerTests(TestCase):
         hint = polish.shape_hint(alike)
         self.assertIn("open with a line of dialogue", hint)
         self.assertIn("not a question", hint)
+        self.assertNotIn("paragraph", hint)  # never a different length: that's the preset's call
+        four = ['*A.*\n\n"B."\n\n*C.*\n\n"D."'.replace("\\n", "\n")] * 3
+        self.assertNotIn("one or two", polish.shape_hint(four))
         data = {"notices": [{"label": "same_shape", "kind": "pattern", "status": "new", "at": 10}]}
         with mock.patch.object(polish, "approved", return_value=[]), mock.patch.object(watch, "chat_data", return_value=data):
             self.assertIn("Build this reply differently", polish.avoid_line(self.user, object(), alike, 12))
@@ -56,3 +60,24 @@ class NegatedActionTests(TestCase):
         self.assertIn("negated_action", watch.LABELS)
         with mock.patch.object(polish, "approved", return_value=[]):
             self.assertIn("start each beat on the action itself", polish.avoid_line(user))
+
+
+class WriteMineAndModelSteerTests(TestCase):
+    def test_write_for_me_keeps_their_usual_length(self):
+        from mainapp.views import write_mine_length
+        self.assertIn("at least 150 words", write_mine_length(["word " * 150, "word " * 140, "word " * 160]))
+        self.assertIn("at least 80 words", write_mine_length(["hi", "ok then"]))  # never a line
+        self.assertIn("a paragraph or two", write_mine_length([]))
+        # short messages lately, long replies: the replies hold it up (no drift down)
+        self.assertIn("at least 200 words", write_mine_length(["ok"] * 4, ["word " * 400] * 3))
+        self.assertIn("at least 250 words", write_mine_length(["ok"] * 4, ["word " * 900] * 3))  # capped
+
+    def test_mimo_is_kept_with_their_character(self):
+        user = get_user_model().objects.create_user(username="mimo", password="pw12345!")
+        with mock.patch.object(polish, "approved", return_value=[]), \
+             mock.patch("mainapp.ai_client.resolve", return_value=(None, "xiaomi/mimo-v2.6-pro")):
+            self.assertIn("Keep the story where the person's character is", polish.avoid_line(user))
+        with mock.patch.object(polish, "approved", return_value=[]), \
+             mock.patch("mainapp.ai_client.resolve", return_value=(None, "anthropic/claude-opus-5-5")):
+            self.assertNotIn("Keep the story where", polish.avoid_line(user))
+        self.assertIn("apart_scene", watch.LABELS)
