@@ -186,3 +186,4 @@
 .g-area small { opacity: .7; }
 .g-area.on { background: #f5cf3a; color: #1d1b26; border-color: #c9971a; font-weight: 600; }
 .g-packet { image-rendering: pixelated; object-fit: contain; }
+.g-fine { color: #c9971a; font-size: 12px; font-weight: 600; } .g-recipe.hinted { border-color: rgba(201, 151, 26, .5); }

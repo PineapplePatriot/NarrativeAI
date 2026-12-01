@@ -73,3 +73,50 @@ class WinterOnlyTests(TestCase):
                 G.act(user, {"action": "plant", "id": "seed_snowdrop", "x": 0, "y": 0})
         with mock.patch("mainapp.tomato_garden.timezone.localdate", return_value=date(2026, 12, 5)):
             G.act(user, {"action": "plant", "id": "seed_snowdrop", "x": 0, "y": 0})
+
+
+class KitchenReworkTests(SimpleTestCase):
+    def setUp(self):
+        from unittest import mock
+        from mainapp import tomato_house as H
+        self.patch = mock.patch.object(H, "has", return_value=True)  # everything built
+        self.patch.start()
+        self.addCleanup(self.patch.stop)
+
+    def g(self, **shelf):
+        return {"tiles": {}, "shelf": dict(shelf), "log": [], "almanac": {}, "harvests": 0, "orders": []}
+
+    def test_the_mill_grinds_flour_and_the_oven_halves_the_time(self):
+        from unittest import mock
+        from mainapp import tomato_kitchen as K
+        g = self.g(seed_wheat=5, honey=1, seed_carrot=1)
+        K.grind(g, {}, 2)
+        self.assertEqual((g["shelf"]["seed_wheat"], g["shelf"]["flour"]), (1, 2))
+        with mock.patch.object(G, "_now", return_value=1000):
+            K.cook(g, {}, {"flour": 1, "honey": 1, "seed_carrot": 1})
+        self.assertEqual(g["pot"]["recipe"], "honey_cake")
+        self.assertEqual(g["pot"]["ready"], 1000 + 3 * K.MINUTES_PER_CROP * 60 // 2)
+
+    def test_mutated_crops_make_a_fine_dish_that_does_more(self):
+        from unittest import mock
+        from mainapp import tomato_kitchen as K
+        g = self.g(seed_tomato=3, seed_carrot=1)
+        g["fine"] = {"seed_tomato": 1}
+        with mock.patch.object(G, "_now", return_value=0):
+            K.cook(g, {}, {"seed_tomato": 3, "seed_carrot": 1})
+        with mock.patch.object(G, "_now", return_value=10 ** 6):
+            K.collect(g, {})
+        self.assertEqual(g["fine_dishes"], {"tomato_soup": 1})
+        g["tiles"]["0,0"] = {"kind": "plant", "seed": "seed_tomato", "at": 0, "boost": 0}
+        K.eat(g, {}, "tomato_soup")
+        self.assertEqual(g["tiles"]["0,0"]["boost"], 2 * 3600 * K.FINE_BOOST)
+
+    def test_a_neighbour_can_share_a_secret_recipe(self):
+        from mainapp import tomato_kitchen as K
+        g = self.g()
+        g["book"] = {}
+        rid = K.hint(g, "Signora Rosa")
+        self.assertIn(rid, g["hints"])
+        book = {b["id"]: b for b in K.public(g)["book"]}
+        self.assertNotIn("crops", book[rid]["needs"])  # its ingredients show, its name doesn't yet
+        self.assertEqual(book[rid]["name"], "???")

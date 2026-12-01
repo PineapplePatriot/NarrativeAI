@@ -69,6 +69,7 @@ CROPS = {  # seed id → what grows
     "seed_snowdrop": {"name": "Snowdrop", "hours": 20, "compost": 2, "flower": True, "season": (12, 1, 2)},
     # --- made, not grown: what the garden gives besides crops (on the shelf like one; never planted) ---
     "honey": {"name": "Jar of honey", "hours": 0, "compost": 0, "product": True, "one": "jar of honey", "plural": "jars of honey"},
+    "flour": {"name": "Bag of flour", "hours": 0, "compost": 0, "product": True, "one": "bag of flour", "plural": "bags of flour"},
 }
 FLOWERS = tuple(k for k, c in CROPS.items() if c.get("flower"))
 # 🐝 What a flower does for the patches next to it: every flower pollinates (mutations a little likelier), a marigold
@@ -453,8 +454,8 @@ def give(g, m, target):
         from mainapp import tomato_kitchen as K
         rid = K.for_order(g, order)
         if rid:  # 🍲 a dish order takes the cooked dish whole
-            g["pantry"][rid] -= 1
-            g["pantry"] = {k: v for k, v in g["pantry"].items() if v > 0}
+            K._tidy(g)
+            K.take(g, rid)
             order["have"] = dict(order["needs"])
             g["orders"].remove(order)
             m["earned"] = int(m.get("earned") or 0) + order["reward"]
@@ -518,6 +519,8 @@ def _harvest(g, m, key, by="", rng=None):
     if odd:
         _log(g, f"🧬 A mutation! {odd['emoji']} {odd['name']}: " + ("a free spin at the Sauce-o-Matic." if odd["rare"]
                                                                      else "triple compost.") + " Into the almanac, and its seed into the basket.")
+    if odd:  # ✨ a mutation is a fine one of its crop: the kitchen uses fine ones first (a fine dish)
+        g.setdefault("fine", {})[base(tile["seed"])] = g.get("fine", {}).get(base(tile["seed"]), 0) + 1
     if not _shelve(g, base(tile["seed"])):
         _log(g, f"(The shelf is full of {crop['name'].lower()}s: that one went straight to the compost.)")
     elif near["extra"] and (rng or random.SystemRandom()).random() < near["extra"] and _shelve(g, base(tile["seed"])):
@@ -688,6 +691,9 @@ def act(user, body):
         if action == "help_visitor":
             return _locked(user, lambda g, m: V.help_visitor(g, m))
         return _locked(user, lambda g, m: V.read_letters(g))
+    if action == "grind":  # ⚙️ the mill: wheat into flour
+        from mainapp import tomato_kitchen as K
+        return _locked(user, lambda g, m: K.grind(g, m, body.get("n")))
     if action in ("cook", "collect", "eat"):  # 🍲 the kitchen (mainapp/tomato_kitchen.py)
         from mainapp import tomato_kitchen as K
         if action == "cook":
@@ -798,5 +804,6 @@ def public(score):
                        MINE: {"name": gardener_name(g, MINE), "emoji": "🧑‍🌾", "img": ""},
                        **{sid: {"name": f"{MUTANT[mid]['name']} seeds", "emoji": MUTANT[mid]["emoji"],
                                 "img": f"/static/img/tomato/seeds/{sid}.png"} for sid, mid in VARIANT_SEEDS.items()},
-                       "honey": {"name": "Jar of honey", "emoji": "🍯", "img": ""}},
+                       "honey": {"name": "Jar of honey", "emoji": "🍯", "img": ""},
+                       "flour": {"name": "Bag of flour", "emoji": "🌾", "img": ""}},
             "keep": {"common": KEEP[False], "rare": KEEP[True]}}

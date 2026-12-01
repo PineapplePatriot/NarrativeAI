@@ -125,6 +125,8 @@
                 '..g.u.u.g...u.u.', '..g..g..g....g..', '..lg.g.gl...g...', '....ggg.....g...', '.....g...gggg...', '....bgbbbgb.....'],
         ripe_seed_snowdrop: ['....g.....g.....', '...gw....gw.....', '...www...www....', '...wlw...wlw....', '....w.....w.....',
                 '....g.....g.....', '...lg.....gl....', '..lgg.....ggl...', '....gg...gg.....', '......ggg.......', '......bgb.......'],
+        ripe_flour: ['................', '......cccc......', '.....cTTTTc.....', '.....cccccc.....', '....cccccccc....', '....ccHHHccc....',
+                '....ccHhHccc....', '....ccHHHccc....', '....cccccccc....', '.....cccccc.....', '................'],
         ripe_honey: ['................', '......TTTT......', '.....TttttT.....', '.....yYYYYy.....', '....yyyyyyyy....', '....yyhhyyyy....',
                 '....yyhyyyyy....', '....yyyyyyyy....', '....YyyyyyyY....', '.....YYYYYY.....', '................'],
         ripe_seed_tomato: ['......l.l.......', '.....lglgl......', '..l..rrlgl..l...', '.lgl.rRg...lgl..', '..lgl..g.rr.l...',
@@ -1173,18 +1175,19 @@
             Object.keys(potPick).forEach(s => { if (!(st.shelf || {})[s]) delete potPick[s]; });
             const total = Object.values(potPick).reduce((a, b) => a + b, 0);
             html += shelf.length ? `<p class="muted g-small">Put ${k.min} to ${k.max} crops from the shelf in the pot (${k.minutes} minutes each). Known recipes are in the book; others are for finding.</p>
-                <div class="g-potpick">${shelf.map(([s, n]) => `<div class="g-potrow"><span class="e">${cropIcon(s)}</span><span>${esc(prizeOf(s).name.replace(/ seeds$/, ''))} <small class="muted">(${n})</small></span>
+                ${k.mill && (st.shelf || {}).seed_wheat >= k.grind ? `<p><button type="button" class="na-btn" data-kitchen="grind">⚙️ Grind ${k.grind} wheat into a bag of flour</button></p>` : ''}
+                <div class="g-potpick">${shelf.map(([s, n]) => `<div class="g-potrow"><span class="e">${cropIcon(s)}</span><span>${esc(prizeOf(s).name.replace(/ seeds$/, ''))} <small class="muted">(${n}${(k.fine || {})[s] ? `, ✨ ${k.fine[s]} fine` : ''})</small></span>
                     <button type="button" class="na-btn" data-pot="${s}" data-d="-1" ${potPick[s] ? '' : 'disabled'}>−</button><b>${potPick[s] || 0}</b>
                     <button type="button" class="na-btn" data-pot="${s}" data-d="1" ${(potPick[s] || 0) < n && total < k.max ? '' : 'disabled'}>+</button></div>`).join('')}</div>
                 <button type="button" class="na-btn na-primary" data-kitchen="cook" ${total >= k.min && total <= k.max ? '' : 'disabled'}>🍲 Cook (${total})</button>`
                 : '<p class="muted g-small">The shelf is empty: harvest something first.</p>';
         }
         html += (k.pantry || []).length ? `<h3 class="g-sub">Pantry</h3><div class="g-pantry">${k.pantry.map(d => `<div class="g-dish"><span class="e">${d.emoji}</span>
-                <div><b>${esc(d.name)}</b> ×${d.n}<small class="muted">Eat: ${esc(d.boost)}. Or give it to a dish order.</small></div>
+                <div><b>${esc(d.name)}</b> ×${d.n}${d.fine ? ` <span class="g-fine" title="Made with mutated crops: eaten, it does half as much again; at the fair, it scores higher">✨ ${d.fine} fine</span>` : ''}<small class="muted">Eat: ${esc(d.boost)}. Or give it to a dish order.</small></div>
                 <button type="button" class="na-btn" data-kitchen="eat" data-id="${d.id}">Eat</button></div>`).join('')}</div>` : '';
         const found = (k.book || []).filter(r => r.known).length;
         html += `<details class="g-book"><summary>📖 Recipe book (${found} of ${(k.book || []).length})</summary>
-            ${(k.book || []).map(r => `<div class="g-recipe${r.known ? '' : ' unknown'}"><span class="e">${r.emoji}</span><div><b>${esc(r.name)}</b>
+            ${(k.book || []).map(r => `<div class="g-recipe${r.known ? '' : ' unknown'}${r.hinted ? ' hinted' : ''}"><span class="e">${r.emoji}</span><div><b>${esc(r.name)}</b>${r.hinted ? ' <small class="g-fine">told by a neighbour</small>' : ''}
                 <small class="muted">${esc(r.needs)}${r.boost ? ' · ' + esc(r.boost) : ''}${r.cooked ? ` · cooked ${r.cooked}×` : ''}</small></div></div>`).join('')}</details>`;
         box.innerHTML = html;
     }
@@ -1197,6 +1200,7 @@
         const body = { action: b.dataset.kitchen };
         if (body.action === 'cook') body.needs = Object.fromEntries(Object.entries(potPick).filter(([, n]) => n > 0));
         if (body.action === 'eat') body.id = b.dataset.id;
+        if (body.action === 'grind') body.n = 1;
         try {
             take(await call(body));
             if (body.action === 'cook') Object.keys(potPick).forEach(s => delete potPick[s]);

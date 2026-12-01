@@ -192,9 +192,9 @@ def enter(g, m, contest, kind, item, today=None):
         from mainapp import tomato_kitchen as K
         if (g.get("pantry") or {}).get(item, 0) < 1:
             raise ValueError("None of that in the pantry.")
-        g["pantry"][item] -= 1
-        g["pantry"] = {k: v for k, v in g["pantry"].items() if v > 0}
-        entry.update(kind="dish", what=f"your {K.RECIPES[item]['name'].lower()}")
+        K._tidy(g)
+        fine = K.take(g, item)
+        entry.update(kind="dish", fine=fine, what=f"your {'fine ' if fine else ''}{K.RECIPES[item]['name'].lower()}")
     else:
         from mainapp import tomato_crafts as C
         vase = C._vase(g)

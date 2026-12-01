@@ -35,7 +35,7 @@ class CropTests(SimpleTestCase):
     def test_recipes_are_cookable_and_distinct(self):
         seen = set()
         for rid, r in K.RECIPES.items():
-            self.assertTrue(all(k in BASE for k in r["needs"]), rid)
+            self.assertTrue(all(k in BASE or G.CROPS.get(k, {}).get("product") for k in r["needs"]), rid)  # (honey and flour are made)
             self.assertTrue(K.POT_MIN <= sum(r["needs"].values()) <= K.POT_MAX, rid)
             key = tuple(sorted(r["needs"].items()))
             self.assertNotIn(key, seen, rid)
