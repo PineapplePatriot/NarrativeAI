@@ -54,6 +54,10 @@ def avatar(c):
 
 def from_api(user, c):
     """Janitor's answer about a card, read by their browser -> a new Character."""
+    import logging
+    if isinstance(c, dict):  # which fields Janitor sends (names and kinds only, never the card's text), to keep up
+        logging.getLogger(__name__).info("Janitor import fields: %s", ", ".join(
+            f"{k}:{type(v).__name__}{'[' + str(len(v)) + ']' if isinstance(v, list) else ''}" for k, v in sorted(c.items())[:80]))
     try:
         raw, name = cardsearch.janitor_card_from(user, c)
     except cardsearch.CardSiteError as e:
