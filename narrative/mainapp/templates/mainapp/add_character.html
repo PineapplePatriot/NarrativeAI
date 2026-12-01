@@ -8,7 +8,7 @@
     <title>{% if object %}Edit {{ object.name }}{% else %}New character{% endif %} - Narrative AI</title>
     <link rel="stylesheet" href="{% static 'mainapp/css/character_form.css' %}?v={% now 'U' %}">
     <link rel="stylesheet" href="{% static 'mainapp/css/add_character.css' %}?v={% now 'U' %}">
-    <link rel="stylesheet" href="{% static 'mainapp/css/cutout.css' %}?v=1">
+    <link rel="stylesheet" href="{% static 'mainapp/css/cutout.css' %}?v=2">
     <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=9">
     <link rel="stylesheet" href="{% static 'css/base.css' %}?v=5">
 </head>
@@ -213,7 +213,7 @@
 </div>
 </div>
 
-<script src="{% static 'mainapp/js/cutout.js' %}?v=1"></script>
+<script src="{% static 'mainapp/js/cutout.js' %}?v=2"></script>
 <script src="{% static 'mainapp/js/add_character.js' %}?v={% now 'U' %}"></script>
 {% if object %}<script src="{% static 'mainapp/js/card_sections.js' %}?v={% now 'U' %}"></script>
 <script src="{% static 'mainapp/js/character_moods.js' %}?v={% now 'U' %}"></script>
