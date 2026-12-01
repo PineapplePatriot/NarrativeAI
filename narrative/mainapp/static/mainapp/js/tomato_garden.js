@@ -36,13 +36,71 @@
         cache.set(key, c);
         return c;
     }
+    // ✦ A mutation's difference drawn into its ripe sprite itself (a face, a hat, legs, a twin, a bold outline for a
+    // giant…), so it reads in a still picture, an icon or a packet, not only in the animated effect on the tile.
+    // manage.py seed_packets draws the same marks (mainapp/management/commands/seed_packets.py MARKS).
+    const NOT_FRUIT = new Set('.lgGbBd');
+    function marked(rows, v) {
+        if (!v || !(v.fx || v.scale)) return rows;
+        const W = Math.max(...rows.map(r => r.length));
+        rows = ['.'.repeat(W), '.'.repeat(W), '.'.repeat(W), ...rows];  // headroom for a hat, a crown, notes (sprites sit on their bottom edge)
+        const H = rows.length;
+        const grid = rows.map(r => [...r.padEnd(W, '.')]);
+        let fruit = [];
+        grid.forEach((row, y) => row.forEach((ch, x) => { if (!NOT_FRUIT.has(ch)) fruit.push([x, y]); }));
+        if (fruit.length < 6) {  // all green (a watermelon, basil): the whole plant is "the fruit"
+            fruit = [];
+            grid.forEach((row, y) => row.forEach((ch, x) => { if (ch !== '.' && ch !== 'b' && ch !== 'B') fruit.push([x, y]); }));
+        }
+        if (!fruit.length) return rows;
+        const xs = fruit.map(f => f[0]), ys = fruit.map(f => f[1]);
+        const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+        const cx = Math.round((x0 + x1) / 2), cy = Math.round((y0 + y1) / 2);
+        const isFruit = (x, y) => y >= 0 && y < H && x >= 0 && x < W && !NOT_FRUIT.has(grid[y][x]);
+        const put = (x, y, c, onlyEmpty) => { if (y >= 0 && y < H && x >= 0 && x < W && (!onlyEmpty || grid[y][x] === '.')) grid[y][x] = c; };
+        const fx = v.fx || (v.scale > 1 ? 'giant' : v.scale < 1 ? 'tiny' : '');
+        if (fx === 'face' || fx === 'wink' || fx === 'scream') {
+            put(cx - 1, cy - 1, 'k'); put(cx + 1, cy - 1, fx === 'wink' ? (isFruit(cx + 1, cy - 1) ? grid[cy - 1][cx + 1] : '.') : 'k');
+            if (fx === 'wink') { put(cx + 1, cy - 1, 'k'); put(cx + 2, cy - 1, 'k'); }
+            if (fx === 'scream') { put(cx, cy + 1, 'k'); put(cx, cy + 2, 'k'); }
+            else { put(cx - 1, cy + 1, 'k'); put(cx, cy + 2 > y1 ? cy + 1 : cy + 2, 'k'); put(cx + 1, cy + 1, 'k'); }
+        } else if (fx === 'zz') {
+            put(cx - 2, cy, 'k'); put(cx - 1, cy, 'k'); put(cx + 1, cy, 'k'); put(cx + 2, cy, 'k');
+            [[0, 0], [1, 0], [2, 0], [1, 1], [0, 2], [1, 2], [2, 2]].forEach(([dx, dy]) => put(x1 + 1 + dx, y0 - 3 + dy, 'w'));  // a little z
+        } else if (fx === 'hat') {
+            for (let x = cx - 2; x <= cx + 2; x++) put(x, y0 - 1, 'k');
+            for (let y = y0 - 3; y <= y0 - 2; y++) for (let x = cx - 1; x <= cx + 1; x++) put(x, y, 'k');
+        } else if (fx === 'crown') {
+            for (let x = cx - 2; x <= cx + 2; x++) put(x, y0 - 1, 'y');
+            put(cx - 2, y0 - 2, 'y'); put(cx, y0 - 2, 'Y'); put(cx + 2, y0 - 2, 'y');
+        } else if (fx === 'legs') {  // arms out, legs planted
+            put(x0 - 1, cy, 's'); put(x0 - 2, cy - 1, 's'); put(x1 + 1, cy, 's'); put(x1 + 2, cy - 1, 's');
+            put(cx - 2, y1, 's'); put(cx + 2, y1, 's');
+        } else if (fx === 'twin') {
+            fruit.forEach(([x, y]) => put(x + 3, y + 1, rows[y][x], true));
+        } else if (fx === 'notes') {
+            const nx = x1 + 3 < W ? x1 + 2 : x0 - 3;
+            put(nx, y0 - 2, 'k'); put(nx, y0 - 1, 'k'); put(nx - 1, y0, 'k'); put(nx + 1, y0 - 2, 'k');
+        } else if (fx === 'hearts') {
+            put(x1, y0 - 2, 'm', true); put(x1 + 2, y0 - 2, 'm', true); put(x1 + 1, y0 - 1, 'm', true); put(x1, y0 - 1, 'm', true); put(x1 + 2, y0 - 1, 'm', true);
+        } else if (fx === 'glow' || fx === 'sparkle') {
+            [[x0 - 1, y0 - 1], [x1 + 1, y0], [x0 - 1, y1]].forEach(([x, y]) => { put(x, y, 'w', true); put(x - 1, y, 'h', true); put(x + 1, y, 'h', true); put(x, y - 1, 'h', true); put(x, y + 1, 'h', true); });
+        } else if (fx === 'smoke') {
+            put(cx - 1, y0 - 1, 'n', true); put(cx, y0 - 2, 'N', true); put(cx + 1, y0 - 3, 'n', true);
+        } else if (fx === 'stripes') {
+            fruit.forEach(([x, y]) => { if (y % 2 === 0) grid[y][x] = grid[y][x] === 'y' ? 'k' : 'y'; });
+        } else if (fx === 'giant' || fx === 'tiny') {  // a giant: a bold outline round the fruit; a tiny one: a pale one
+            fruit.forEach(([x, y]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => put(x + dx, y + dy, fx === 'giant' ? 'k' : 'c', true)));
+        }
+        return grid.map(row => row.join(''));
+    }
     // A crop's own little picture (its ripe sprite), for buttons and lists instead of an emoji
     const iconCache = {};
     function cropImg(seed, size = 20) {  // (a mutation's seed shows the mutation's colours)
         const c = (st && st.crops && st.crops[seed]) || {}, base = c.base || seed, v = VARIANT[c.variant];
         const art = ART['ripe_' + base];
         if (!art) return prizeOf(seed).emoji;
-        if (!iconCache[seed]) iconCache[seed] = sprite('ripe_' + base + (v ? '_' + c.variant : ''), art, v ? v.ripe : {}).toDataURL();
+        if (!iconCache[seed]) iconCache[seed] = sprite('ripe_' + base + (v ? '_' + c.variant : ''), marked(art, v), v ? v.ripe : {}).toDataURL();
         return `<img class="g-ci" src="${iconCache[seed]}" width="${size}" height="${size}" alt="">`;
     }
     const ART = {
@@ -170,6 +228,8 @@
                 'n.kkkkkkkk', 'nkkkkkkkky', 'n.kkkkkkk.', 'n.kkkkkkk.'],
         // First Snow: a snowman (coal smile, carrot nose, a red scarf) and Babbo Natale (red cap with a white bobble,
         // a big white beard, a red coat and a black belt)
+        jack_lantern: ['.....gl.....', '......g.....', '...oooooo...', '..oOooooOo..', '.oOyyooyyOo.', '.oOyyooyyOo.',
+                '.oOoooyoooOo', '.oOyoyyoyOo.', '.oOyyyyyyOo.', '..oOyoyoOo..', '...oooooo...'],
         snowman: ['....kkkk....', '....kkkk....', '...kkkkkk...', '....wwww....', '...wkwwkw...', '...wwwoow...', '...wkkkkw...',
                 '..rrrrrrrr..', '....wwwwRr..', '.b.wwwwwwwb.', '..bwwkwwwb..', '..wwwwwwww..', '..wwwkwwww..', '...wwwwww...'],
         gardener_babbo: ['.......w..', '....rrrr..', '...rrrrr..', '..rrrrrr..', '.wwwwwwww.', '..ssssss..', '..skssks..', '.wwssssww.',
@@ -509,7 +569,7 @@
         const stg = stageOf(p);
         const kind = t.look || t.seed;  // a mutation's seed grows like its crop, but looks like the mutation (VARIANT)
         const v = VARIANT[t.variant] || null;
-        if (stg === 'ripe') return sprite('ripe_' + kind + (v ? '_' + t.variant : ''), ART['ripe_' + kind], v ? v.ripe : {});
+        if (stg === 'ripe') return sprite('ripe_' + kind + (v ? '_' + t.variant : ''), marked(ART['ripe_' + kind], v), v ? v.ripe : {});
         if (stg === 'seed') return sprite('seed', ART.seed);
         const shape = SHAPE[kind] ? '_' + SHAPE[kind] : '', swap = { ...(CROP_LEAF[kind] || {}), ...(v ? v.leaf : {}) };
         const name = stg + '_' + kind + (v ? '_' + t.variant : '');

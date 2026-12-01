@@ -87,10 +87,11 @@ DECOR_EFFECT = {
     "gnome": ("mutation", 1.5, "Mutations around him are 50% likelier. He watches. Things get strange."),
     "fairy_arch": ("mutation", 2.0, "Mutations around it are twice as likely. Something lives in it."),
     "snowman": ("keep", .25, "A mutation's seed planted next to him comes out as itself more often."),
+    "jack_lantern": ("mutation", 1.5, "Mutations around it are 50% likelier: it grins all night, and things grow strange."),
 }
 AURA_CAP = {"grow": .5, "compost": 3, "extra": .5, "mutation": 3.0, "keep": .4}
 DECOR = ("gnome", "bench", "scarecrow", "pond", "lantern", "snowman", "birdbath", "wheelbarrow", "watering_can", "sundial", "beehive",
-         "fairy_arch")
+         "fairy_arch", "jack_lantern")
 GARDENERS = {
     "gardener_farmer": "Plants grow 25% faster: he waters everything, including things that aren't plants.",
     "gardener_frog": "+1 compost on every harvest: he carries the basket.",

@@ -57,6 +57,8 @@ PRIZES = [
      "note": "Orange, pointy, honest."},
     {"id": "seed_sunflower", "tier": "common", "kind": "seed", "emoji": "🌻", "name": "Sunflower seeds",
      "note": "It will stare at the sun. Let it."},
+    {"id": "seed_monster", "tier": "rare", "kind": "seed", "emoji": "🌺", "name": "Monstrous flower seeds",
+     "note": "Grows big, grows teeth. Don't feed it after midnight. Do feed it before."},
     {"id": "seed_peas", "tier": "common", "kind": "seed", "emoji": "🫛", "name": "Pea seeds",
      "note": "They climb. They have ambitions."},
     {"id": "seed_beet", "tier": "common", "kind": "seed", "emoji": "🍠", "name": "Beetroot seeds",
@@ -158,8 +160,9 @@ PRIZES = [
      "note": "Glows from the inside. Lights your way to the slow replies."},
     {"id": "gardener_death", "tier": "legendary", "kind": "gardener", "emoji": "💀", "name": "Mr. Death", "banner": "lantern",
      "note": "Very polite. Collects his dues: every third harvest brings three extra compost."},
-    {"id": "seed_monster", "tier": "rare", "kind": "seed", "emoji": "🌺", "name": "Monstrous flower seeds", "banner": "lantern",
-     "note": "Grows big, grows teeth. Don't feed it after midnight. Do feed it before."},
+    {"id": "jack_lantern", "tier": "rare", "kind": "decor", "emoji": "🎃", "img": "/static/img/tomato/deco_jack_lantern.svg",
+     "name": "Carved jack-o'-lantern", "banner": "lantern",
+     "note": "Grins all night. Things grown next to it come out strange more often."},
     {"id": "trail_wisp", "tier": "rare", "kind": "trail", "emoji": "🔥", "name": "Cursor trail: will-o'-wisps", "banner": "lantern",
      "note": "Little blue flames follow your cursor. Don't follow them back."},
     {"id": "companion_lantern", "tier": "rare", "kind": "companion", "emoji": "🏮", "name": "Corner lantern", "banner": "lantern",
@@ -177,6 +180,10 @@ PRIZES = [
     {"id": "companion_globe", "tier": "rare", "kind": "companion", "emoji": "🌨️", "name": "Corner snow globe", "banner": "winter",
      "note": "A tiny snow globe sits in the corner of every page. Tap it, and it snows."},
 ]
+# 🌱 a seed shows its packet (drawn from the garden's sprites: `manage.py seed_packets`), not an emoji
+for _p in PRIZES:
+    if _p["kind"] == "seed" and not _p.get("img"):
+        _p["img"] = f"/static/img/tomato/seeds/{_p['id']}.png"
 BY_ID = {p["id"]: p for p in PRIZES}
 STACKS = ("seed", "decor")          # you can own many
 EQUIP = ("badge", "trail", "hat", "companion")   # one of each worn at a time
@@ -190,7 +197,7 @@ BANNERS = {
     "lantern": {"name": "Lantern Night", "emoji": "🏮", "months": (11,),
                 "tagline": "When the lanterns are lit, something tall and polite comes to tend the garden.",
                 "featured": {"legendary": ["lantern_tomato", "gardener_death"],
-                             "rare": ["seed_monster", "trail_wisp", "companion_lantern"]}},
+                             "rare": ["jack_lantern", "trail_wisp", "companion_lantern"]}},
     "winter": {"name": "First Snow", "emoji": "❄️", "months": (12,), "art": "/static/img/tomato/snow_globe.png",
                "tagline": "The snow came early, and someone in a red coat is humming in the garden. Not that one. The other one.",
                "featured": {"legendary": ["globe_tomato", "gardener_babbo"],

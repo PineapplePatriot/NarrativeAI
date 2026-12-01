@@ -10055,7 +10055,8 @@ class TomatoBannerTests(TomatoMachineTests):
         self.assertFalse(M.banner_open("lantern", self.JAN))
         self.assertEqual(M.banner_ends("lantern", self.NOV).isoformat(), "2026-11-30")
         standard = {p["id"] for t in ("common", "rare", "legendary") for p in M.pool(t, self.NOV)}
-        self.assertFalse(standard & {"lantern_tomato", "gardener_death", "seed_monster", "trail_wisp", "companion_lantern"})
+        self.assertFalse(standard & {"lantern_tomato", "gardener_death", "jack_lantern", "trail_wisp", "companion_lantern"})
+        self.assertIn("seed_monster", standard)  # seeds are always in the machine; cosmetics are seasonal
         self.give(1)
         with self.assertRaises(ValueError):
             M.spin(self.user, 1, today=self.JAN, banner="lantern")
@@ -10086,7 +10087,7 @@ class TomatoBannerTests(TomatoMachineTests):
         self.assertEqual((out[0]["id"], out[0]["promise"]), ("gardener_death", "promise"))
         # A rare (roll .1): featured half the time
         out, _ = M.spin(self.user, 1, rng=self.Rolls(.1, .2), today=self.NOV, banner="lantern")
-        self.assertEqual((out[0]["tier"], out[0]["id"]), ("rare", "seed_monster"))
+        self.assertEqual((out[0]["tier"], out[0]["id"]), ("rare", "jack_lantern"))
         with self.assertRaises(ValueError):
             M.promise(self.user, "gardener_frog", banner="lantern")  # not featured there
         with self.assertRaises(ValueError):
