@@ -225,7 +225,7 @@ def grind(g, m, n=1):
     G._log(g, f"⚙️ The mill turned: {made} bag{'s' if made != 1 else ''} of flour on the shelf. It sang a little.")
 
 
-def hint(g, who="", rng=None):
+def hint(g, who="", rng=None, log=True):
     """📖 Someone shares a secret recipe: its ingredients show in the book. Returns the recipe id or None."""
     import random
     rng = rng or random.SystemRandom()
@@ -234,7 +234,8 @@ def hint(g, who="", rng=None):
         return None
     rid = rng.choice(unknown)
     g.setdefault("hints", []).append(rid)
-    G._log(g, f"📖 {who or 'Someone'} told you a recipe: {G.describe(RECIPES[rid]['needs'])} make something good. It's in the book.")
+    if log:
+        G._log(g, f"📖 {who or 'Someone'} told you a recipe: {G.describe(RECIPES[rid]['needs'])} make something good. It's in the book.")
     return rid
 
 

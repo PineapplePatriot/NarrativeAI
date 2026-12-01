@@ -204,12 +204,12 @@ def gift(g, m, who, kind, item):
     from mainapp import tomato_crafts as C
     charming = kind == "bouquet" and verdict == "likes" and (took or {}).get("charm", 0) >= C.CHARMING
     what = f"“{took['name']}” ({'★' * took['charm']})" if kind == "bouquet" and took else _label(kind, item)
-    G._log(g, f"{n['emoji']} You gave {n['name']} {what}. {line}" + (" They put it in water straight away." if charming else ""))
-    _heart(g, m, who, {"likes": 2 + (1 if charming else 0), "dislikes": -1}.get(verdict, 1))
     import random
     from mainapp import tomato_kitchen as K
-    if verdict != "dislikes" and random.SystemRandom().random() < K.HINT_CHANCE:  # 📖 pleased, they share a recipe
-        K.hint(g, n["name"])
+    told = K.hint(g, n["name"], log=False) if verdict != "dislikes" and random.SystemRandom().random() < K.HINT_CHANCE else None
+    G._log(g, f"{n['emoji']} You gave {n['name']} {what}. {line}" + (" They put it in water straight away." if charming else "")
+              + (f" 📖 They tell you a recipe in return: {G.describe(K.RECIPES[told]['needs'])} make something good." if told else ""))
+    _heart(g, m, who, {"likes": 2 + (1 if charming else 0), "dislikes": -1}.get(verdict, 1))
 
 
 def _requests(who):
