@@ -12,14 +12,14 @@
   var onScreenPage = window.location.pathname.indexOf("/screen/") !== -1;
   var seenKey = "na_messenger_last_seen_id";
 
-  function showInAppToast(item) {
+  function showInAppToast(item, app) {
     if (onScreenPage) return;
     var existing = document.getElementById("naMessengerToast");
     if (existing) existing.remove();
 
     var toast = document.createElement("a");
     toast.id = "naMessengerToast";
-    toast.href = screenUrl + "?thread=" + encodeURIComponent(item.thread_id || "");
+    toast.href = app ? screenUrl + "?app=" + app : screenUrl + "?thread=" + encodeURIComponent(item.thread_id || "");
     toast.style.cssText =
       "position:fixed;bottom:20px;right:20px;z-index:9999;background:#1c2032;color:#f1f5f9;" +
       "border:1px solid rgba(56,189,248,0.5);border-radius:14px;padding:12px 16px;max-width:320px;" +
@@ -41,7 +41,7 @@
     }, 8000);
   }
 
-  function showBrowserNotification(item) {
+  function showBrowserNotification(item, app) {
     if (!("Notification" in window) || Notification.permission !== "granted") return;
     try {
       var n = new Notification("💬 " + (item.sender_name || "TeleChat"), {
@@ -50,7 +50,7 @@
       });
       n.onclick = function () {
         window.focus();
-        window.location.href = screenUrl + "?thread=" + encodeURIComponent(item.thread_id || "");
+        window.location.href = app ? screenUrl + "?app=" + app : screenUrl + "?thread=" + encodeURIComponent(item.thread_id || "");
       };
     } catch (e) {}
   }
@@ -67,6 +67,24 @@
           var cnt = data.total_unread || 0;
           badge.style.display = cnt > 0 ? "inline-flex" : "none";
           badge.textContent = cnt;
+        }
+        var stBadge = document.getElementById("subtextDockBadge");  // 🌐 Subtext: replies, mentions, posts
+        if (stBadge) {
+          var sc = data.subtext_unread || 0;
+          stBadge.style.display = sc > 0 ? "inline-flex" : "none";
+          stBadge.textContent = sc;
+        }
+        var note = data.subtext_latest;
+        if (note && note.id) {
+          var seenNote = "";
+          try { seenNote = sessionStorage.getItem(seenKey + "_subtext") || ""; } catch (e) {}
+          if (note.id !== seenNote) {
+            try { sessionStorage.setItem(seenKey + "_subtext", note.id); } catch (e) {}
+            var item = {thread_id: "", id: note.id, sender_name: "🌐 Subtext · " + ({reply: "a new reply", mention: "you were mentioned",
+                        reaction: "a reaction", post: "a new post"}[note.kind] || "something new"), text: note.text};
+            if (data.in_app_toasts !== false && !onScreenPage) showInAppToast(item, "subtext");
+            if (data.browser_notifications && (document.hidden || !onScreenPage)) showBrowserNotification(item, "subtext");
+          }
         }
         var latest = data.latest_unread;
         if (latest && latest.id) {

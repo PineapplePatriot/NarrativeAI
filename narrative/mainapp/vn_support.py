@@ -49,6 +49,7 @@ def scene_context(user, thread=None):
     return {
         "user_name": name,
         "persona": persona.get("description") or getattr(user, "persona_description", "") or "",
+        "persona_photo": persona.get("photo") or "",  # 🎭 who they are in this chat has a picture of their own
         "clock": clock.strftime("%A, %d %B %Y, %H:%M"),
         "memory": data.get("memory") or "",
         "scenario": data.get("scenario_override") or "",

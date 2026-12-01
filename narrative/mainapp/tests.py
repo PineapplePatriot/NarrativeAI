@@ -10055,7 +10055,8 @@ class TomatoBannerTests(TomatoMachineTests):
         self.assertFalse(M.banner_open("lantern", self.JAN))
         self.assertEqual(M.banner_ends("lantern", self.NOV).isoformat(), "2026-11-30")
         standard = {p["id"] for t in ("common", "rare", "legendary") for p in M.pool(t, self.NOV)}
-        self.assertFalse(standard & {"lantern_tomato", "gardener_death", "seed_monster", "trail_wisp", "companion_lantern"})
+        self.assertFalse(standard & {"lantern_tomato", "gardener_death", "jack_lantern", "trail_wisp", "companion_lantern"})
+        self.assertIn("seed_monster", standard)  # seeds are always in the machine; cosmetics are seasonal
         self.give(1)
         with self.assertRaises(ValueError):
             M.spin(self.user, 1, today=self.JAN, banner="lantern")
@@ -10064,6 +10065,13 @@ class TomatoBannerTests(TomatoMachineTests):
         self.assertEqual([b["id"] for b in M.public(self.score, self.JAN)["banners"]], ["standard"])
 
     def test_rate_up_guarantee_after_a_miss_and_its_own_pity(self):
+        # (the state a spin returns is today's: pinned to November, when Lantern Night runs)
+        from datetime import datetime, timezone as dt_tz
+        from unittest import mock as _mock
+        with _mock.patch("mainapp.tomato_machine.timezone.now", return_value=datetime(2026, 11, 16, 12, tzinfo=dt_tz.utc)):
+            self._rate_up_in_november()
+
+    def _rate_up_in_november(self):
         from mainapp import tomato_machine as M
         self.give(5)
         # A legendary (roll .01 < 4%), then the 50/50 lost (.9): a standard legendary, and the next one is featured
@@ -10079,7 +10087,7 @@ class TomatoBannerTests(TomatoMachineTests):
         self.assertEqual((out[0]["id"], out[0]["promise"]), ("gardener_death", "promise"))
         # A rare (roll .1): featured half the time
         out, _ = M.spin(self.user, 1, rng=self.Rolls(.1, .2), today=self.NOV, banner="lantern")
-        self.assertEqual((out[0]["tier"], out[0]["id"]), ("rare", "seed_monster"))
+        self.assertEqual((out[0]["tier"], out[0]["id"]), ("rare", "jack_lantern"))
         with self.assertRaises(ValueError):
             M.promise(self.user, "gardener_frog", banner="lantern")  # not featured there
         with self.assertRaises(ValueError):
