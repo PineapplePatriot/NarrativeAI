@@ -9,8 +9,13 @@
 - Prizes (tomatoes toward a spin, and a ribbon for the trophy wall): 1st 300, 2nd 150, 3rd 60, 4th 20. First in all
   three in one week is Best in show: a rare seed besides.
 - Judging happens on Sunday (or on the first visit after it), and the results stay up until the next ones.
+- Each month has a theme (THEMES): an entry that fits it scores +THEME_BONUS. A fine dish or crop (from mutated
+  plants) scores +FINE_BONUS; bouquets with real flowers, and a mix of them, score higher.
+- The judges' tastes show as far as they're known: what giving has taught, one more like at 3 hearts, all at 6. A
+  friend judges a little kinder (+0.1 a heart).
+- 🧺 The stall (a cottage-quest unlock): one pantry dish a day sold for tomatoes (STALL_PRICE).
 Kept in TomatoScore.garden["fair"]: {"week", "entries" {contest: entry}, "results" {week, contests}, "trophies" [...],
-"seen"}.
+"seen", "sold" (day), "sales"}.
 """
 import random
 
@@ -34,11 +39,38 @@ CONTESTS = {
                 "rivals": ["the florist's roses (professional, frankly unfair)", "a child's fistful of dandelions",
                            "Mrs. Kovač's peonies", "the Bellini twins' wild poppies", "a dried arrangement, very serious"]},
 }
+# 🍂 each month's fair has a theme: entries that fit it score +THEME_BONUS (shown all week, so it can be planned for)
+THEME_BONUS = 2
+THEMES = {
+    1: ("Frost fair", "❄️", ["seed_snowdrop", "seed_garlic", "seed_beet", "borscht", "pea_soup", "lavender_tea", "plum_dumplings"]),
+    2: ("Candlemas fair", "🕯️", ["seed_snowdrop", "seed_forgetmenot", "honey_cake", "pancakes", "bread", "flatbread"]),
+    3: ("First green", "🌱", ["seed_peas", "seed_basil", "seed_tulip", "pesto", "pea_soup", "flower_salad"]),
+    4: ("Tulip week", "🌷", ["seed_tulip", "seed_forgetmenot", "seed_carrot", "carrot_cake", "carrot_crisps", "rose_jelly"]),
+    5: ("May blossom", "🌸", ["seed_rose", "seed_strawberry", "tree_cherry", "strawberry_tart", "strawberry_jam", "cherry_jam"]),
+    6: ("Midsummer", "☀️", ["seed_rose", "seed_poppy", "seed_lavender", "lavender_tea", "poppy_roll", "fruit_salad"]),
+    7: ("Hot days", "🌶️", ["seed_chili", "seed_watermelon", "seed_tomato", "melon_salad", "chili_sauce", "tomato_salad"]),
+    8: ("High summer", "🍅", ["seed_tomato", "seed_eggplant", "seed_pepper", "ratatouille", "stuffed_peppers", "ketchup", "pizza"]),
+    9: ("Harvest home", "🌾", ["seed_wheat", "seed_sunflower", "tree_apple", "tree_pear", "apple_pie", "pear_tart", "sunflower_bread"]),
+    10: ("Lantern night", "🎃", ["seed_pumpkin", "seed_monster", "seed_mandrake", "mutation", "pumpkin_pie", "pumpkin_risotto", "monster_jam"]),
+    11: ("Marigold days", "🏵️", ["seed_marigold", "seed_garlic", "tree_plum", "marigold_rice", "garden_stew", "plum_dumplings"]),
+    12: ("Winter lights", "✨", ["seed_snowdrop", "seed_blueberry", "honey", "blueberry_pie", "honey_cake", "roasted_seeds", "garden_stew"]),
+}
+FINE_BONUS = 2  # a fine dish, or a fine crop (one from a mutated plant), scores this much more
+STALL_PRICE = (30, 12)  # 🧺 the stall: a dish sells for 30 + 12 per ingredient tomatoes (fine: half as much again), one a day
+
+
+def theme(day=None):
+    name, emoji, likes = THEMES[(day or timezone.localdate()).month]
+    return {"name": name, "emoji": emoji, "likes": likes}
+
+
 # how big a crop is, for the biggest harvest (0 to 10)
 SIZE = {"seed_watermelon": 9, "seed_pumpkin": 9, "seed_mandrake": 6, "seed_eggplant": 5, "seed_sunflower": 6, "seed_pepper": 4,
         "seed_beet": 4, "seed_monster": 5, "seed_tomato": 3, "seed_carrot": 3, "seed_garlic": 3, "seed_strawberry": 2,
         "seed_chili": 2, "seed_blueberry": 2, "seed_peas": 2, "seed_basil": 2,
-        "seed_wheat": 3, "tree_apple": 4, "tree_pear": 4, "tree_cherry": 2, "tree_plum": 3}
+        "seed_wheat": 3, "tree_apple": 4, "tree_pear": 4, "tree_cherry": 2, "tree_plum": 3,
+        "seed_rose": 2, "seed_tulip": 2, "seed_lavender": 2, "seed_poppy": 2, "seed_marigold": 2, "seed_forgetmenot": 1,
+        "seed_snowdrop": 1}
 
 
 def _week(day=None):
@@ -64,18 +96,31 @@ def judges(week):
 
 
 def _quality(contest, entry):
-    """0 to 10: how good the entry itself is."""
+    """0 to 10: how good the entry itself is (a fine one, up to FINE_BONUS over)."""
     from mainapp import tomato_kitchen as K
+    fine = FINE_BONUS if entry.get("fine") else 0
     if contest == "harvest":
         if entry["kind"] == "mutation":
             mut = G.MUTANT[entry["item"]]
             return min(10, SIZE.get(mut["crop"], 3) * (1.6 if mut["id"].startswith("giant_") else 1.2) + (1 if mut["rare"] else 0))
-        return SIZE.get(entry["item"], 3)
+        return SIZE.get(entry["item"], 3) + fine
     if contest == "dish":
         r = K.RECIPES[entry["item"]]
-        return min(10, 2 + sum(r["needs"].values()) * 1.5 + (2 if r.get("secret") else 0))
+        return min(10, 2 + sum(r["needs"].values()) * 1.5 + (2 if r.get("secret") else 0)) + fine
     b = entry.get("bouquet") or {}
-    return min(10, b.get("charm", 1) * 1.6 + sum((b.get("stems") or {}).values()) * .4)
+    stems = b.get("stems") or {}
+    flowers = sum(n for k, n in stems.items() if G.CROPS.get(k, {}).get("flower"))  # real flowers count for more
+    kinds = len(stems)  # and a mix of them
+    return min(10, b.get("charm", 1) * 1.6 + sum(stems.values()) * .4 + flowers * .3 + max(0, kinds - 2) * .5)
+
+
+def _themed(contest, entry, th):
+    """Whether the entry fits the month's theme."""
+    if contest == "bouquet":
+        return any(k in th["likes"] for k in ((entry.get("bouquet") or {}).get("stems") or {}))
+    if contest == "harvest" and entry["kind"] == "mutation":
+        return "mutation" in th["likes"] or G.MUTANT[entry["item"]]["crop"] in th["likes"]
+    return entry["item"] in th["likes"]
 
 
 def _tag(contest, entry):
@@ -87,12 +132,12 @@ def _tag(contest, entry):
     return entry["item"]
 
 
-def _judge(week, contest, entry, who):
-    """(points, verdict) from one judge."""
+def _judge(week, contest, entry, who, hearts=0):
+    """(points, verdict) from one judge. A friend is a little kinder: +0.1 a heart."""
     from mainapp import tomato_village as V
     n = V.NEIGHBOURS[who]
     tag = _tag(contest, entry)
-    mood = random.Random(f"{week} {contest} {who} {entry.get('item')}").uniform(0, 2)
+    mood = random.Random(f"{week} {contest} {who} {entry.get('item')}").uniform(0, 2) + hearts * .1
     if tag in n["likes"]:
         return 2 + mood, "likes"
     if tag in n["dislikes"]:
@@ -116,8 +161,14 @@ def judge(g, m, week, rng=None):
         r = random.Random(f"rivals {week} {contest}")
         q = _quality(contest, entry)
         notes, pts = [], q
+        th = entry.get("theme") or {}
+        if th and _themed(contest, entry, th):
+            pts += THEME_BONUS
+            notes.append(f"{th['emoji']} Just right for {th['name'].lower()}.")
+        if entry.get("fine"):
+            notes.append("✨ The judges can tell it's something special.")
         for who in panel:
-            p, verdict = _judge(week, contest, entry, who)
+            p, verdict = _judge(week, contest, entry, who, V._village(g)["hearts"].get(who, 0))
             pts += p
             notes.append(f"{V.NEIGHBOURS[who]['emoji']} {V.NEIGHBOURS[who]['name']} {LINES[verdict]}")
         rivals = [{"who": name, "score": round(r.uniform(5, 10.5) + sum(r.uniform(0, 2) for _ in panel), 1)}
@@ -173,14 +224,18 @@ def enter(g, m, contest, kind, item, today=None):
         raise ValueError("This week's fair has been judged: the next one opens on Monday.")
     if contest in f["entries"]:
         raise ValueError("You've already entered that one this week.")
-    entry = {"kind": kind, "item": item}
+    entry = {"kind": kind, "item": item, "theme": theme(day)}
     if contest == "harvest":
         if kind == "crop":
             if g["shelf"].get(item, 0) < 1:
                 raise ValueError("None of those on the shelf.")
+            fine = (g.get("fine") or {}).get(item, 0) > 0  # the best one goes in: a fine crop if there is one
+            if fine:
+                g["fine"][item] -= 1
+                g["fine"] = {k: v for k, v in g["fine"].items() if v > 0}
             g["shelf"][item] -= 1
             g["shelf"] = {k: v for k, v in g["shelf"].items() if v > 0}
-            entry["what"] = f"your {G.CROPS[item]['name'].lower()}"
+            entry.update(fine=fine, what=f"your {'fine ' if fine else ''}{G.CROPS[item]['name'].lower()}")
         elif kind == "mutation":
             if item not in G.MUTANT or m["items"].get(f"seed_{item}", 0) < 1:
                 raise ValueError("You have no seed of that mutation.")
@@ -207,6 +262,52 @@ def enter(g, m, contest, kind, item, today=None):
     G._log(g, f"🎪 Entered in the fair ({CONTESTS[contest]['name'].lower()}): {entry['what']}. Judging on Sunday.")
 
 
+def tastes(g, who):
+    """What's known of a judge's taste: what giving has taught, and more with friendship (3 hearts: one more like;
+    6: every like and dislike)."""
+    from mainapp import tomato_village as V
+    v, n = V._village(g), V.NEIGHBOURS[who]
+    hearts, learned = v["hearts"].get(who, 0), v["learned"].get(who, [])
+    likes = [t for t in n["likes"] if t in learned or hearts >= 6]
+    if hearts >= 3 and len(likes) < len(n["likes"]):
+        likes.append(next(t for t in n["likes"] if t not in likes))
+    dislikes = [t for t in n["dislikes"] if t in learned or hearts >= 6]
+    return likes, dislikes
+
+
+def _name(tag):
+    from mainapp import tomato_kitchen as K
+    if tag in ("bouquet", "mutation"):
+        return "a bouquet" if tag == "bouquet" else "mutations"
+    return K.RECIPES[tag]["name"] if tag in K.RECIPES else G.CROPS[tag]["name"]
+
+
+def stall_price(rid, fine=False):
+    from mainapp import tomato_kitchen as K
+    base = STALL_PRICE[0] + STALL_PRICE[1] * sum(K.RECIPES[rid]["needs"].values())
+    return int(base * 1.5) if fine else base
+
+
+def sell(g, m, rid, today=None):
+    """🧺 The stall (built in the cottage quest): one dish a day sold for tomatoes toward a spin."""
+    from mainapp import tomato_house as H, tomato_kitchen as K
+    f = _fair(g)
+    day = str(today or timezone.localdate())
+    if H.ENABLED and not H.has(g, "stall"):
+        raise ValueError("You need a stall first: it's built in the cottage quest.")
+    if f.get("sold") == day:
+        raise ValueError("You've sold today's dish. The stall opens again tomorrow.")
+    if rid not in K.RECIPES or (g.get("pantry") or {}).get(rid, 0) < 1:
+        raise ValueError("None of that in the pantry.")
+    K._tidy(g)
+    fine = K.take(g, rid)
+    price = stall_price(rid, fine)
+    m["earned"] = int(m.get("earned") or 0) + price
+    f["sold"] = day
+    f["sales"] = int(f.get("sales") or 0) + 1
+    G._log(g, f"🧺 Sold {'a fine ' if fine else ''}{K.RECIPES[rid]['name'].lower()} at the stall. 🍅 +{price} tomatoes toward your next spin.")
+
+
 def read(g):
     f = _fair(g)
     f["seen"] = (f.get("results") or {}).get("week", "")
@@ -218,9 +319,23 @@ def public(g, today=None):
     day = today or timezone.localdate()
     week = _week(day)
     res = f.get("results")
+    from mainapp import tomato_house as H, tomato_kitchen as K
+    th = theme(day)
+
+    def judge_card(w):
+        likes, dislikes = tastes(g, w)
+        return {"id": w, "name": V.NEIGHBOURS[w]["name"], "emoji": V.NEIGHBOURS[w]["emoji"],
+                "hearts": V._village(g)["hearts"].get(w, 0), "likes": [_name(t) for t in likes],
+                "dislikes": [_name(t) for t in dislikes]}
+    stall = None
+    if not H.ENABLED or H.has(g, "stall"):
+        stall = {"open": f.get("sold") != str(day), "sales": int(f.get("sales") or 0),
+                 "prices": {k: stall_price(k) for k in (g.get("pantry") or {}) if k in K.RECIPES}}
     return {
+        "theme": {"name": th["name"], "emoji": th["emoji"], "likes": [_name(t) for t in th["likes"]], "bonus": THEME_BONUS},
+        "stall": stall,
         "open": ENABLED and f.get("judged") != week, "days_left": (6 - day.weekday()),
-        "judges": [{"id": w, "name": V.NEIGHBOURS[w]["name"], "emoji": V.NEIGHBOURS[w]["emoji"]} for w in judges(week)],
+        "judges": [judge_card(w) for w in judges(week)],
         "contests": [{"id": k, "name": c["name"], "emoji": c["emoji"], "ask": c["ask"],
                       "entry": (f["entries"].get(k) or {}).get("what")} for k, c in CONTESTS.items()],
         "results": res, "unread": bool(res and res.get("week") != f["seen"]),

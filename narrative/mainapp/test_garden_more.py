@@ -1,3 +1,6 @@
+import datetime as dt
+from unittest import mock
+
 from pathlib import Path
 
 from django.test import SimpleTestCase, TestCase
@@ -156,3 +159,54 @@ class ChapterThreeTests(SimpleTestCase):
         self.assertEqual(H.ready(g, m), (True, ""))
         H.build(g, m)
         self.assertEqual(len(g["pantry"]), 1)  # six went to the tables
+
+
+class FairReworkTests(SimpleTestCase):
+    """🎪 Themes, fine entries, flowers in bouquets, judges' tastes through friendship, and the stall."""
+
+    def test_every_month_has_a_theme_of_real_things(self):
+        from mainapp import tomato_fair as F, tomato_kitchen as K
+        self.assertEqual(sorted(F.THEMES), list(range(1, 13)))
+        for mo, (_name, _emoji, likes) in F.THEMES.items():
+            for t in likes:
+                self.assertTrue(t in G.CROPS or t in K.RECIPES or t == "mutation", f"{mo}: {t}")
+
+    def test_fine_and_themed_entries_score_more(self):
+        from mainapp import tomato_fair as F
+        plain = {"kind": "dish", "item": "tomato_soup"}
+        self.assertEqual(F._quality("dish", {**plain, "fine": True}), F._quality("dish", plain) + F.FINE_BONUS)
+        dec = F.theme(dt.date(2026, 12, 3))
+        self.assertTrue(F._themed("dish", {"kind": "dish", "item": "honey_cake"}, dec))
+        self.assertFalse(F._themed("dish", plain, dec))
+
+    def test_real_flowers_make_a_better_bouquet(self):
+        from mainapp import tomato_fair as F
+        greens = {"bouquet": {"charm": 3, "stems": {"seed_carrot": 3, "seed_basil": 3}}}
+        flowers = {"bouquet": {"charm": 3, "stems": {"seed_rose": 2, "seed_tulip": 2, "seed_poppy": 2}}}
+        self.assertGreater(F._quality("bouquet", flowers), F._quality("bouquet", greens))
+
+    def test_friendship_shows_a_judges_taste(self):
+        from mainapp import tomato_fair as F, tomato_village as V
+        who = "rosa"
+        g = {"village": {"hearts": {who: 0}}}
+        self.assertEqual(F.tastes(g, who), ([], []))
+        g["village"]["hearts"][who] = 3
+        self.assertEqual(len(F.tastes(g, who)[0]), 1)
+        g["village"]["hearts"][who] = 6
+        self.assertEqual(F.tastes(g, who), (V.NEIGHBOURS[who]["likes"], V.NEIGHBOURS[who]["dislikes"]))
+
+    def test_the_stall_sells_one_dish_a_day_once_built(self):
+        from mainapp import tomato_fair as F, tomato_house as H
+        g = {"pantry": {"tomato_soup": 2}, "fine_dishes": {"tomato_soup": 1}, "log": []}
+        m = {"items": {}, "earned": 0}
+        day = dt.date(2026, 12, 2)
+        with mock.patch.object(H, "has", return_value=False), self.assertRaises(ValueError):
+            F.sell(g, m, "tomato_soup", today=day)
+        with mock.patch.object(H, "has", return_value=True):
+            F.sell(g, m, "tomato_soup", today=day)
+            self.assertEqual(m["earned"], F.stall_price("tomato_soup", fine=True))  # the fine one goes first
+            self.assertEqual(g["pantry"]["tomato_soup"], 1)
+            with self.assertRaises(ValueError):
+                F.sell(g, m, "tomato_soup", today=day)
+            F.sell(g, m, "tomato_soup", today=day + dt.timedelta(days=1))
+        self.assertEqual(g["fair"]["sales"], 2)

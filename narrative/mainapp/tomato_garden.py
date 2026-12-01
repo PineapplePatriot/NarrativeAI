@@ -704,10 +704,12 @@ def act(user, body):
         if action == "collect":
             return _locked(user, lambda g, m: K.collect(g, m))
         return _locked(user, lambda g, m: K.eat(g, m, str(body.get("id") or "")))
-    if action in ("fair_enter", "fair_read"):  # 🎪 the village fair (mainapp/tomato_fair.py)
+    if action in ("fair_enter", "fair_read", "stall_sell"):  # 🎪 the village fair (mainapp/tomato_fair.py)
         from mainapp import tomato_fair as F
         if action == "fair_read":
             return _locked(user, lambda g, m: F.read(g))
+        if action == "stall_sell":
+            return _locked(user, lambda g, m: F.sell(g, m, str(body.get("id") or "")))
         return _locked(user, lambda g, m: F.enter(g, m, str(body.get("contest") or ""), str(body.get("kind") or ""),
                                                   str(body.get("item") if body.get("item") is not None else "")))
     if action == "arrange":  # 💐 a bouquet from the shelf (mainapp/tomato_crafts.py)

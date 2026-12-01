@@ -1505,7 +1505,10 @@
         if (!box || !f) return;
         $('gFairNote').textContent = f.unread ? '🎉 New results' : '';
         const when = f.open ? (f.days_left ? `Judging on Sunday, in ${f.days_left} day${f.days_left > 1 ? 's' : ''}.` : 'Judging today!') : 'This week is judged: the next fair opens on Monday.';
-        let html = `<p class="muted g-small">${when} This week's judges: ${f.judges.map(j => `${j.emoji} ${esc(j.name)}`).join(', ')}. Each has their own taste.</p>`;
+        let html = `<p class="muted g-small">${when}</p>`;
+        if (f.theme) html += `<div class="g-theme"><b>${f.theme.emoji} This month: ${esc(f.theme.name)}</b><small class="muted">Entries that fit score +${f.theme.bonus}: ${f.theme.likes.map(esc).join(', ')}.</small></div>`;
+        html += `<div class="g-judges">${f.judges.map(j => `<div class="g-judge"><b>${j.emoji} ${esc(j.name)}</b> <small class="muted">${'♥'.repeat(Math.min(j.hearts, 10)) || '♡'}</small>
+            <small>${j.likes.length ? `Likes ${j.likes.map(esc).join(', ')}.` : '<span class="muted">Their taste is a mystery: give them things, or make friends.</span>'}${j.dislikes.length ? ` <span class="muted">Not ${j.dislikes.map(esc).join(', ')}.</span>` : ''}</small></div>`).join('')}</div>`;
         html += `<div class="g-contests">${f.contests.map(c => {
             const opts = fairOptions(c.id);
             return `<div class="g-contest"><b>${c.emoji} ${esc(c.name)}</b>
@@ -1523,6 +1526,14 @@
                     <ol class="g-board">${c.board.map(x => `<li class="${x.you ? 'you' : ''}">${esc(x.you ? 'You' : x.who)} <span class="muted">${x.score}</span></li>`).join('')}</ol>
                     <small class="muted">${c.notes.map(esc).join(' ')}</small></div>`).join('')}</details>`;
         }
+        if (f.stall) {
+            const pantry = (st.kitchen || {}).pantry || [];
+            html += `<h3 class="g-sub">🧺 Your stall</h3>` + (!f.stall.open ? '<p class="muted g-small">Sold out for today: back tomorrow.</p>'
+                : pantry.length ? `<p class="muted g-small">One dish a day, for tomatoes toward a spin (fine ones fetch half as much again).</p><div class="g-giftrow"><select data-stall-for>${pantry.map(d => `<option value="${d.id}">${d.emoji} ${esc(d.name)}${d.fine ? ' ✨' : ''} · 🍅 ${d.fine ? Math.floor(f.stall.prices[d.id] * 1.5) : f.stall.prices[d.id]}</option>`).join('')}</select>
+                    <button type="button" class="na-btn" data-stall>Sell</button></div>`
+                : '<p class="muted g-small">Nothing in the pantry to sell. Cook something first.</p>')
+                + (f.stall.sales ? `<small class="muted">${f.stall.sales} sold so far.</small>` : '');
+        }
         const t = f.trophies || [];
         html += `<h3 class="g-sub">Trophy wall</h3>` + (t.length
             ? `<div class="g-trophies">${t.slice().reverse().map(x => `<span class="g-trophy" title="${esc((x.place ? ['', 'First', 'Second', 'Third'][x.place] + ' place, ' : '') + (x.contest === 'best' ? 'Best in show' : (f.contests.find(c => c.id === x.contest) || {}).name || '') + ', week ' + x.week.split('-W')[1] + ': ' + x.what)}">${ribbonSvg(x.place, 30)}</span>`).join('')}</div>`
@@ -1533,6 +1544,13 @@
         if (res && f.unread && res.open) call({ action: 'fair_read' }).then(s => { st.fair = s.fair; $('gFairNote').textContent = ''; }).catch(() => {});
     }
     $('gFair')?.addEventListener('click', async (e) => {
+        const sb = e.target.closest('[data-stall]');
+        if (sb) {
+            sb.disabled = true;
+            try { take(await call({ action: 'stall_sell', id: sb.parentElement.querySelector('select').value })); }
+            catch (err) { if (window.NADialog) NADialog.alert(err.message); sb.disabled = false; }
+            return;
+        }
         const b = e.target.closest('[data-fair]');
         if (!b) return;
         const [kind, item] = (b.parentElement.querySelector('select').value || ':').split(':');

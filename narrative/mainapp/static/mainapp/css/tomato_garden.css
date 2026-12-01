@@ -187,3 +187,8 @@
 .g-area.on { background: #f5cf3a; color: #1d1b26; border-color: #c9971a; font-weight: 600; }
 .g-packet { image-rendering: pixelated; object-fit: contain; }
 .g-fine { color: #c9971a; font-size: 12px; font-weight: 600; } .g-recipe.hinted { border-color: rgba(201, 151, 26, .5); }
+/* 🎪 the fair: the month's theme, the judges and what's known of their taste */
+.g-theme { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; margin: 6px 0; border-radius: 10px; background: rgba(232,185,35,.12); border: 1px dashed rgba(168,130,15,.45); }
+.g-judges { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; margin: 6px 0 10px; }
+.g-judge { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: var(--na-surface-2, rgba(127,127,127,.08)); }
+.g-judge small:first-of-type { color: #d6463a; letter-spacing: 1px; }
