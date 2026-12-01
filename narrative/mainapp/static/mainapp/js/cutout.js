@@ -44,18 +44,56 @@
     }
     const data = ctx.getImageData(0, 0, w, h);
     const p = data.data;
-    // The real key colour, read off the picture's border rather than trusted from the prompt.
-    const rs = [], gs = [], bs = [];
-    const sample = (x, y) => {const i = (y * w + x) * 4; rs.push(p[i]); gs.push(p[i + 1]); bs.push(p[i + 2]);};
-    for (let x = 0; x < w; x += 3) {sample(x, 0); sample(x, h - 1);}
-    for (let y = 0; y < h; y += 3) {sample(0, y); sample(w - 1, y);}
-    const kr = median(rs), kg = median(gs), kb = median(bs);
-    const [hard, soft] = {tight: [34, 72], normal: [48, 100], loose: [70, 135]}[strength] || [48, 100];
-    const dist = new Float32Array(w * h);
-    for (let i = 0, j = 0; j < w * h; i += 4, j++) {
-      const dr = p[i] - kr, dg = p[i + 1] - kg, db = p[i + 2] - kb;
-      dist[j] = Math.sqrt(dr * dr + dg * dg + db * db);
+    const orig = new Uint8ClampedArray(w * h);  // a picture that already has transparency keeps it
+    for (let j = 0; j < w * h; j++) orig[j] = p[j * 4 + 3];
+    // The real background, read off the picture's border rather than trusted from the prompt. It can be two
+    // colours: a "transparent" checkerboard that was painted in, white and grey.
+    const border = [];
+    const sample = (x, y) => {const i = (y * w + x) * 4; if (p[i + 3] > 200) border.push([p[i], p[i + 1], p[i + 2]]);};
+    for (let x = 0; x < w; x += 2) {sample(x, 0); sample(x, 1); sample(x, h - 1); sample(x, h - 2);}
+    for (let y = 0; y < h; y += 2) {sample(0, y); sample(1, y); sample(w - 1, y); sample(w - 2, y);}
+    if (border.length < (w + h) * 0.4) {  // the border is already see-through: it's been cut before
+      ctx.putImageData(data, 0, 0);
+      return canvas;
     }
+    const mid = (list) => [0, 1, 2].map((c) => median(list.map((x) => x[c])));
+    const d3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    // The commonest shade on the border is the backdrop (the character may touch the edge too); a second common
+    // shade not far from it is the other checkerboard square.
+    const commonest = (list) => {
+      const bins = new Map();
+      for (const x of list) {const k = (x[0] >> 4) * 256 + (x[1] >> 4) * 16 + (x[2] >> 4); (bins.get(k) || bins.set(k, []).get(k)).push(x);}
+      let top = [];
+      for (const v of bins.values()) if (v.length > top.length) top = v;
+      return top;
+    };
+    const first = commonest(border);
+    const keys = [mid(first)];
+    const firstNear = border.filter((x) => d3(x, keys[0]) < 18).length;
+    const other = commonest(border.filter((x) => d3(x, keys[0]) > 20 && d3(x, keys[0]) < 90));
+    if (other.length > firstNear * 0.25) keys.push(mid(other));
+    // Two colours: the distance is to the line between them (where the squares meet, the picture blends the two).
+    // On a grey checkerboard any colour cast counts double: pale skin is close to light grey, but warm.
+    const grey = keys.every((k) => Math.max(...k) - Math.min(...k) < 14);
+    const seg = keys.length > 1 ? [keys[1][0] - keys[0][0], keys[1][1] - keys[0][1], keys[1][2] - keys[0][2]] : null;
+    const segLen2 = seg ? seg[0] * seg[0] + seg[1] * seg[1] + seg[2] * seg[2] || 1 : 1;
+    const keyDist = (r, g, b) => {
+      if (!seg) {const dr = r - keys[0][0], dg = g - keys[0][1], db = b - keys[0][2]; return Math.sqrt(dr * dr + dg * dg + db * db);}
+      const vr = r - keys[0][0], vg = g - keys[0][1], vb = b - keys[0][2];
+      const t = Math.max(0, Math.min(1, (vr * seg[0] + vg * seg[1] + vb * seg[2]) / segLen2));
+      const er = vr - t * seg[0], eg = vg - t * seg[1], eb = vb - t * seg[2];
+      return Math.sqrt(er * er + eg * eg + eb * eb) * (grey ? 2 : 1);
+    };
+    const near = (x) => keyDist(x[0], x[1], x[2]);
+    // How uneven the background is: the tolerance follows it, so a clean white backdrop doesn't take pale skin,
+    // glasses or highlights with it, and a noisy one still comes off.
+    const onBack = border.map(near).filter((d) => d < 40).sort((a, b) => a - b);  // (not the character where it touches)
+    const spread = onBack[Math.floor(onBack.length * 0.75)] || 0;
+    const [cap, extra, widen] = {tight: [34, -4, 28], normal: [48, 0, 36], loose: [70, 18, 50]}[strength] || [48, 0, 36];
+    const hard = Math.max(10, Math.min(cap, spread * 1.6 + 10 + extra));
+    const soft = hard + widen;
+    const dist = new Float32Array(w * h);
+    for (let i = 0, j = 0; j < w * h; i += 4, j++) dist[j] = keyDist(p[i], p[i + 1], p[i + 2]);
     const alpha = new Uint8ClampedArray(w * h).fill(255);
     const seen = new Uint8Array(w * h);
     const queue = new Int32Array(w * h);
@@ -75,8 +113,23 @@
       if (j >= w) visit(j - w);
       if (j < w * (h - 1)) visit(j + w);
     }
-    // Pockets of background closed off by an arm or hair: the key colour never appears on the character.
-    for (let j = 0; j < w * h; j++) if (!seen[j] && dist[j] < hard * 0.6) alpha[j] = 0;
+    // Pockets of background closed off by an arm or hair: only a patch big enough to be background, and as close to
+    // the key as the backdrop itself is (a glint on glasses or a pale cheek stays).
+    const pocket = Math.max(6, Math.min(hard * 0.6, spread * 1.2 + 6)), minArea = Math.max(40, w * h * 0.0005);
+    const inPocket = new Uint8Array(w * h);
+    // (On a white or light grey backdrop an enclosed white patch is as likely a shirt, an eye or a lens: kept.)
+    const pale = keys.every((k) => Math.min(...k) > 185 && Math.max(...k) - Math.min(...k) < 14);
+    for (let s0 = 0; s0 < w * h && !pale; s0++) {
+      if (seen[s0] || inPocket[s0] || dist[s0] >= pocket) continue;
+      head = 0; tail = 0; queue[tail++] = s0; inPocket[s0] = 1;
+      while (head < tail) {
+        const j = queue[head++], x = j % w;
+        for (const n of [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j >= w ? j - w : -1, j < w * (h - 1) ? j + w : -1]) {
+          if (n >= 0 && !seen[n] && !inPocket[n] && dist[n] < pocket) {inPocket[n] = 1; queue[tail++] = n;}
+        }
+      }
+      if (tail >= minArea) for (let q = 0; q < tail; q++) alpha[queue[q]] = 0;
+    }
     // The edge band: kept pixels within three pixels of a removed one. Their colour is part key colour.
     let band = new Uint8Array(w * h);
     for (let j = 0; j < w * h; j++) if (alpha[j] < 255) band[j] = 1;
@@ -90,6 +143,7 @@
       band = grown;
     }
     // Spill removal: take out the part of each edge pixel's colour that leans toward the key colour.
+    const [kr, kg, kb] = keys[0];
     const km = (kr + kg + kb) / 3;
     let dx = kr - km, dy = kg - km, dz = kb - km;
     const norm = Math.hypot(dx, dy, dz) || 1;
@@ -104,7 +158,7 @@
           p[i + 2] = Math.max(0, Math.min(255, p[i + 2] - lean * dz));
         }
       }
-      p[i + 3] = alpha[j];
+      p[i + 3] = Math.min(alpha[j], orig[j]);
     }
     ctx.putImageData(data, 0, 0);
     return canvas;
@@ -154,11 +208,10 @@
           ${note ? `<p class="cutout-note">${note}</p>` : ""}
           <div class="cutout-pair"><figure><img data-before alt=""><figcaption>Now</figcaption></figure>
             <figure class="cutout-checker"><canvas data-after></canvas><figcaption>Cut out</figcaption></figure></div>
-          <div class="cutout-strength">
-            <button type="button" data-s="tight">Keep more edge</button><button type="button" data-s="normal" class="is-on">Normal</button>
-            <button type="button" data-s="loose">Remove more background</button></div>
+          <div class="cutout-strength" role="group" aria-label="Strength">
+            <button type="button" data-s="tight">Keep more edge</button><button type="button" data-s="normal" class="is-on">Normal</button><button type="button" data-s="loose">Remove more background</button></div>
           <p class="cutout-note">Works best on a plain background. Edges look wrong? Try another strength.</p>
-          <div class="cutout-actions"><button type="button" data-no>Cancel</button><button type="button" data-yes class="is-primary">Keep the cut-out</button></div>
+          <div class="cutout-actions"><button type="button" class="na-btn" data-no>Cancel</button><button type="button" data-yes class="na-btn na-primary">Keep the cut-out</button></div>
         </div>`;
       document.body.append(back);
       let canvas = null;
