@@ -10064,6 +10064,13 @@ class TomatoBannerTests(TomatoMachineTests):
         self.assertEqual([b["id"] for b in M.public(self.score, self.JAN)["banners"]], ["standard"])
 
     def test_rate_up_guarantee_after_a_miss_and_its_own_pity(self):
+        # (the state a spin returns is today's: pinned to November, when Lantern Night runs)
+        from datetime import datetime, timezone as dt_tz
+        from unittest import mock as _mock
+        with _mock.patch("mainapp.tomato_machine.timezone.now", return_value=datetime(2026, 11, 16, 12, tzinfo=dt_tz.utc)):
+            self._rate_up_in_november()
+
+    def _rate_up_in_november(self):
         from mainapp import tomato_machine as M
         self.give(5)
         # A legendary (roll .01 < 4%), then the 50/50 lost (.9): a standard legendary, and the next one is featured
