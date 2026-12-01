@@ -192,3 +192,12 @@
 .g-judges { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; margin: 6px 0 10px; }
 .g-judge { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: var(--na-surface-2, rgba(127,127,127,.08)); }
 .g-judge small:first-of-type { color: #d6463a; letter-spacing: 1px; }
+/* 🏅 earned badges, with progress */
+.g-badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.g-badge { display: flex; flex-direction: column; gap: 3px; padding: 10px; border-radius: 10px; background: var(--na-surface-2, rgba(127,127,127,.08)); opacity: .72; }
+.g-badge.got { opacity: 1; box-shadow: inset 0 0 0 1px rgba(232,185,35,.6); }
+.g-badge .e { font-size: 1.6rem; line-height: 1; filter: grayscale(.85); }
+.g-badge.got .e { filter: none; }
+.g-badge-bar { display: block; height: 5px; border-radius: 3px; background: rgba(127,127,127,.22); overflow: hidden; }
+.g-badge-bar i { display: block; height: 100%; background: #e8b923; }
+.g-badge-done { color: #3a9a4a; font-weight: 600; }

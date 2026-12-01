@@ -195,6 +195,36 @@ PRIZES = [
     {"id": "companion_globe", "tier": "rare", "kind": "companion", "emoji": "🌨️", "name": "Corner snow globe", "banner": "winter",
      "note": "A tiny snow globe sits in the corner of every page. Tap it, and it snows."},
 ]
+# --- More to wear, from the standard banner ---
+PRIZES += [
+    {"id": "trail_notes", "tier": "rare", "kind": "trail", "emoji": "🎵", "name": "Cursor trail: music notes",
+     "note": "Your cursor hums. Signora Rosa says it's slightly flat."},
+    {"id": "trail_fireflies", "tier": "rare", "kind": "trail", "emoji": "🪲", "name": "Cursor trail: fireflies",
+     "note": "Little warm lights drift up behind your cursor."},
+    {"id": "trail_seeds", "tier": "rare", "kind": "trail", "emoji": "🌰", "name": "Cursor trail: scattered seeds",
+     "note": "Your cursor sows as it goes. Nothing comes up. Probably."},
+    {"id": "companion_cat", "tier": "rare", "kind": "companion", "emoji": "🐈", "name": "Corner cat",
+     "note": "A cat naps in the corner of every page. Tap it. It will not care."},
+    {"id": "companion_bulba", "tier": "rare", "kind": "companion", "emoji": "🥔", "name": "Bulba, peeking",
+     "note": "Bulba peeks up from the corner of every page, to keep an eye on things."},
+]
+# --- 🏅 Earned, never pulled: given for what you do in the garden (mainapp/tomato_awards.py says how) ---
+PRIZES += [
+    {"id": "badge_ribbon", "tier": "rare", "kind": "badge", "emoji": "🎀", "name": "Badge: Blue ribbon", "earned": "Win first place at the fair."},
+    {"id": "badge_best", "tier": "legendary", "kind": "badge", "emoji": "🏆", "name": "Badge: Best in show", "earned": "Win all three contests at one fair."},
+    {"id": "badge_almanac", "tier": "rare", "kind": "badge", "emoji": "📖", "name": "Badge: Almanac keeper", "earned": "Find 20 different mutations."},
+    {"id": "badge_orders", "tier": "rare", "kind": "badge", "emoji": "📋", "name": "Badge: Order regular", "earned": "Fill 50 orders on the board."},
+    {"id": "badge_cookbook", "tier": "rare", "kind": "badge", "emoji": "📕", "name": "Badge: Cookbook", "earned": "Cook 15 different recipes."},
+    {"id": "badge_cottage", "tier": "rare", "kind": "badge", "emoji": "🏡", "name": "Badge: Cottage keeper", "earned": "Build the cottage, porch and all."},
+    {"id": "badge_feast", "tier": "legendary", "kind": "badge", "emoji": "🍽️", "name": "Badge: The village feast", "earned": "Finish the cottage quest: the village feast."},
+    {"id": "badge_friend", "tier": "rare", "kind": "badge", "emoji": "💌", "name": "Badge: Good neighbour", "earned": "Reach 10 hearts with a neighbour."},
+    {"id": "badge_trader", "tier": "rare", "kind": "badge", "emoji": "🧺", "name": "Badge: Market trader", "earned": "Sell 20 dishes at your stall."},
+    {"id": "trail_petals", "tier": "rare", "kind": "trail", "emoji": "🌸", "name": "Cursor trail: rose petals", "earned": "Give Signora Rosa her balcony concert."},
+    {"id": "companion_crow", "tier": "rare", "kind": "companion", "emoji": "🐦‍⬛", "name": "Sir Corvin, perched", "earned": "Reach 6 hearts with Sir Corvin."},
+]
+for _p in PRIZES:
+    if _p.get("earned"):
+        _p["note"] = f"Earned, not pulled: {_p['earned'][0].lower()}{_p['earned'][1:]}"
 # 🌱 a seed shows its packet (drawn from the garden's sprites: `manage.py seed_packets`), not an emoji
 for _p in PRIZES:
     if _p["kind"] == "seed" and not _p.get("img"):
@@ -228,7 +258,7 @@ def season(today=None):
 def pool(tier, today=None):
     """The standard banner's things of a tier (seasonal skins in their season; no banner's own)."""
     now = season(today)
-    return [p for p in PRIZES if p["tier"] == tier and p.get("season") in (None, now) and not p.get("banner")]
+    return [p for p in PRIZES if p["tier"] == tier and p.get("season") in (None, now) and not p.get("banner") and not p.get("earned")]
 
 
 def banner_open(bid, today=None):
@@ -481,7 +511,7 @@ def public(score, today=None):
         "promise": m["promise"], "promise_sure": m["promise_sure"],
         "items": m["items"], "equipped": m["equipped"], "history": m["history"][:20],
         "odds": ODDS, "season": now,
-        "prizes": [{**p, "now": p.get("season") in (None, now) and (not p.get("banner") or banner_open(p["banner"], today))}
+        "prizes": [{**p, "now": not p.get("earned") and p.get("season") in (None, now) and (not p.get("banner") or banner_open(p["banner"], today))}
                    for p in PRIZES],
         "banners": [{"id": bid, "name": b["name"], "emoji": b["emoji"], "tagline": b["tagline"], "art": b.get("art", ""),
                      "featured": b.get("featured") or {}, "open": banner_open(bid, today),

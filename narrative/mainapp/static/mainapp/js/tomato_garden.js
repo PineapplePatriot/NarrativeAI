@@ -1100,6 +1100,7 @@
         paintVillage();
         paintCrafts();
         paintFair();
+        paintBadges();
         if (sel) paintTile();
     }
     // 🏡 The cottage: the stage being built, its builder's order, the last scene between Il Dattore and Pantaleone
@@ -1475,6 +1476,17 @@
         $('gPcFresh').onclick = redraw;
         redraw();
         if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+    }
+
+    // 🏅 Earned things to wear (mainapp/tomato_awards.py): badges, a trail and a companion, with how far along each is
+    function paintBadges() {
+        const box = $('gBadges'), a = st.awards || [];
+        if (!box) return;
+        $('gBadgeCount').textContent = `${a.filter(x => x.got).length} of ${a.length}`;
+        box.innerHTML = `<p class="muted g-small">Earned by what you do here, never pulled. Wear them from the machine's collection.</p>
+            <div class="g-badges">${a.map(x => `<div class="g-badge${x.got ? ' got' : ''}" title="${esc(x.how)}">
+                <span class="e">${x.emoji}</span><b>${esc(x.name.replace(/^(Badge|Cursor trail): /, '').replace(/^./, ch => ch.toUpperCase()))}</b><small class="muted">${esc(x.how)}</small>
+                ${x.got ? '<small class="g-badge-done">✓ Earned</small>' : `<span class="g-badge-bar"><i style="width:${Math.round(100 * x.have / x.need)}%"></i></span><small class="muted">${x.have} / ${x.need}</small>`}</div>`).join('')}</div>`;
     }
 
     // 🎪 The village fair (mainapp/tomato_fair.py): three contests a week, judged on Sunday, ribbons on the wall

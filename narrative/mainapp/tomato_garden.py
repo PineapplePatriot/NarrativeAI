@@ -627,6 +627,8 @@ def _locked(user, fn):
         _orders(g, m)
         _babbo(g, m)
         _robot(g, m)
+        from mainapp import tomato_awards as A
+        A.check(g, m)
         score.machine, score.garden = m, g
         score.save(update_fields=["machine", "garden"])
     return public(score)
@@ -793,7 +795,7 @@ def public(score):
     return {"crafts": crafts, "bouquets": crafts["vase"], "fair": F.public(g),"cols": COLS, "rows": rows(g), "tiles": tiles,
             "areas": [{"id": k, "name": a["name"], "emoji": a["emoji"], "cols": a["cols"], "rows": a.get("rows") or rows(g),
                        "grow": a.get("grow", 0), "trees": bool(a.get("trees"))} for k, a in AREAS.items() if area_open(g, k)], "house": H.public(g, m), "basket": basket, "compost": m["compost"],
-            "kitchen": K.public(g), "village": V.public(g),
+            "kitchen": K.public(g), "village": V.public(g), "awards": __import__("mainapp.tomato_awards", fromlist=["public"]).public(g, m),
             "gardeners": [{"id": pid, "about": about} for pid, about in GARDENERS.items() if _has(m, pid)],
             "shed": [{"id": pid, "about": about} for pid, about in GARDENERS.items()
                      if owns(m, pid) and not _has(m, pid)], "crew_max": CREW,

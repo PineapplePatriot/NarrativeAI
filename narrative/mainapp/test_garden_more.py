@@ -210,3 +210,31 @@ class FairReworkTests(SimpleTestCase):
                 F.sell(g, m, "tomato_soup", today=day)
             F.sell(g, m, "tomato_soup", today=day + dt.timedelta(days=1))
         self.assertEqual(g["fair"]["sales"], 2)
+
+
+class EarnedTests(SimpleTestCase):
+    """🏅 Badges, a trail and a companion earned in the garden; more trails and companions in the machine."""
+
+    def test_earned_things_are_never_pulled(self):
+        earned = {p["id"] for p in M.PRIZES if p.get("earned")}
+        self.assertTrue(earned)
+        for tier in ("common", "rare", "legendary"):
+            self.assertFalse(earned & {p["id"] for p in M.pool(tier)})
+
+    def test_every_trail_and_companion_is_drawn(self):
+        js = (ROOT / "static/js/tomato.js").read_text(encoding="utf-8")
+        for p in M.PRIZES:
+            if p["kind"] in ("trail", "companion"):
+                self.assertRegex(js, rf"\b{p['id']}: ", p["id"])
+
+    def test_earning_once_with_a_log_line(self):
+        from mainapp import tomato_awards as A
+        g = {"log": [], "filled": 50, "almanac": {}, "fair": {"trophies": [{"place": 1}]}, "village": {"hearts": {"corvin": 6}}}
+        m = {"items": {}}
+        A.check(g, m)
+        self.assertEqual({k for k in m["items"]}, {"badge_orders", "badge_ribbon", "companion_crow"})
+        A.check(g, m)
+        self.assertEqual(sum("Earned" in x if isinstance(x, str) else "Earned" in str(x) for x in g["log"]), 3)
+        got = {x["id"]: x for x in A.public(g, m)}
+        self.assertTrue(got["badge_orders"]["got"])
+        self.assertEqual((got["badge_almanac"]["have"], got["badge_almanac"]["need"]), (0, 20))
