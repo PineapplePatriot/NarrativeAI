@@ -56,3 +56,13 @@ class ChatPictureTests(TestCase):
         shots = messenger.ONE_REF_SHOTS[1:]
         self.assertEqual(len({s.split(",")[0] for s in shots}), 4)  # full body, profile, seated, from behind
         self.assertTrue(any("FULL BODY" in s for s in shots))
+
+    def test_part_of_them_in_the_shot_brings_their_picture(self):
+        self.mira.photo_neutral.save("n.png", __import__("django.core.files.base", fromlist=["ContentFile"]).ContentFile(png()))
+        _, prompt, refs = self.snap("No people: notes on the bench, her gloved hand holding a pen")
+        self.assertIn("ONLY PART OF MIRA", prompt)
+        self.assertIn("gloved hand", prompt)
+        self.assertEqual(len(refs), 1)
+        _, prompt, refs = self.snap("No people: the rain on the window")
+        self.assertIn("no hands or arms", prompt)
+        self.assertEqual(messenger.part_of_them("my boots on the dashboard"), "my boots")

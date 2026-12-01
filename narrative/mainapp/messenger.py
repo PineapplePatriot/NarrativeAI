@@ -914,8 +914,9 @@ def thread_data(thread):
         "group_avatar_changed": float(raw.get("group_avatar_changed") or 0),  # 🙈 per chat: they may answer up to 5 minutes later
         # 🧭 the "Before you start" card was answered; 🎭 who the user is in this chat only (else their usual persona)
         "started": bool(raw.get("started", False)),
-        "persona": {k: str((raw.get("persona") or {}).get(k) or "").strip()[:{"name": 80, "description": 8000}[k]]
-                    for k in ("name", "description")} if isinstance(raw.get("persona"), dict) else {},
+        "persona": {k: str((raw.get("persona") or {}).get(k) or "").strip()[:{"name": 80, "description": 8000, "photo": 500}[k]]
+                    for k in ("name", "description", "photo") if (raw.get("persona") or {}).get(k)}
+                   if isinstance(raw.get("persona"), dict) else {},
         # 🧠 the chat's memory: a running summary of what fell out of view, and how many recent messages are read
         "memory": str(raw.get("memory") or "")[:6000],
         "memory_upto": max(0, int(raw.get("memory_upto") or 0)),
@@ -1294,8 +1295,10 @@ def linked_block(user, thread, data):
             "the characters only know what they themselves were part of):\n" + "\n\n".join(parts))
 
 
-def branch_chat(user, thread, message_id):
-    """⑂ A new chat that starts as this one up to (and with) one message; the original stays as it is."""
+def branch_chat(user, thread, message_id, memory="then", clock="now"):
+    """⑂ A new chat that starts as this one up to (and with) one message; the original stays as it is.
+    memory "then": what it remembered at that message (the summary is redone up to there); "now": everything it
+    remembers now, later events included. clock "then": the chat's time goes back to that message; "now": real time."""
     from mainapp.models import MessengerThread
     data = thread_data(thread)
     idx = next((i for i, m in enumerate(data["messages"]) if m.get("id") == message_id), None)
@@ -1308,11 +1311,111 @@ def branch_chat(user, thread, message_id):
     raw.update({"messages": kept, "unread": 0, "regen_prev": [], "last_auto_at": None,
                 "pinned_id": data["pinned_id"] if any(m.get("id") == data["pinned_id"] for m in kept) else None,
                 "branch_of": {"thread_id": thread.id, "message_id": message_id, "title": thread.title}})
-    if data["memory_upto"] > len(kept):  # the memory also tells what came after the branch point: refresh it
+    if memory != "now" and data["memory_upto"] > len(kept):  # the memory also tells what came after: redone to there
         raw.update({"memory_upto": len(kept), "memory_stale": True})
+    if clock == "then" and kept and ts_of(kept[-1]):  # 🕰️ the branch picks up at that message's time
+        raw["clock_offset"] = ts_of(kept[-1]) + 60 - time.time()
     branch = MessengerThread.objects.create(user=user, title=f"{thread.title or 'Chat'} · branch", is_group=thread.is_group, data=raw)
     branch.characters.set(list(thread.characters.all()))
     return branch
+
+
+EXPORT_FORMAT = "narrativeai-screen-chat"
+EXPORT_SKIP = ("regen_prev", "lore_pending", "lore_draft")  # working state, not the chat
+
+
+def known_personas(user, limit=40):
+    """🎭 Everyone the user has played: chat personas on the Screen, in their roleplay chats and in stories, newest
+    first, each once (by name and description). [{name, description, photo, where}]"""
+    from mainapp import chats as chats_mod
+    from mainapp.models import Chat, MessengerThread, Story
+    out, seen = [], set()
+
+    def add(p, where):
+        name = str((p or {}).get("name") or "").strip()[:80]
+        about = str((p or {}).get("description") or "").strip()[:2000]
+        key = (name.lower(), about[:200].lower())
+        if name and key not in seen:
+            seen.add(key)
+            out.append({"name": name, "description": about, "photo": str((p or {}).get("photo") or ""), "where": where})
+
+    for t in MessengerThread.objects.filter(user=user).order_by("-updated")[:limit]:
+        add((t.data or {}).get("persona"), f"Screen chat “{t.title}”")
+    for chat in Chat.objects.filter(character__author=user).select_related("character")[:limit]:
+        try:
+            add(chats_mod.read(chat).get("persona"), f"chat with {chat.character.name}")
+        except Exception:  # noqa: BLE001 - an unreadable chat file just isn't offered
+            continue
+    for story in Story.objects.filter(author=user)[:limit]:
+        if (story.persona or {}).get("mode") == "story":
+            add(story.persona, f"story “{story.title}”")
+    return out
+
+
+def persona_picture(user, thread, style="chat"):
+    """🖼️ A picture of who the user is in this chat, drawn from the persona's description. style "chat": in the art
+    style of the chat's character (their picture as a STYLE reference only); "plain": the description alone."""
+    data = thread_data(thread)
+    persona = data.get("persona") or {}
+    if not persona.get("description") and not persona.get("name"):
+        raise ValueError("Write who you are in this chat first (a name and a description).")
+    first = thread.characters.first()
+    prof = char_profile(first) if first else {}
+    art = prof.get("art_style_notes") or ""
+    refs = load_character_references(first)[:1] if (first and style == "chat") else []
+    prompt = (f"A character portrait of {persona.get('name') or 'this person'}: chest-up three-quarter view, a natural "
+              f"in-character expression, a simple background.\nWho they are and how they look: "
+              f"{persona.get('description', '')[:1200]}\n"
+              + (f"Art style: {art}.\n" if art else "")
+              + ("The attached picture is a STYLE REFERENCE ONLY (another person): copy its art style, rendering, line "
+                 "and colour, and never its face, hair, body or clothes. This is someone else.\n" if refs else "")
+              + "One person, no text, no border.")
+    img, _ = make_picture(user, prompt, references=refs or None)
+    url = default_storage.url(default_storage.save(f"messenger/personas/{user.id}-{uuid.uuid4().hex[:8]}.png", ContentFile(img)))
+    set_persona_photo(thread, url)
+    return url
+
+
+def set_persona_photo(thread, url):
+    thread.refresh_from_db(fields=["data"])
+    raw = dict(thread.data or {})
+    raw["persona"] = {**(raw.get("persona") or {}), "photo": url}
+    thread.data = raw
+    thread.save(update_fields=["data"])
+
+
+def export_chat(thread):
+    """⬇ A chat as a file of our own: its characters (by slug and name), its title, kind, and everything it holds."""
+    data = {k: v for k, v in (thread.data or {}).items() if k not in EXPORT_SKIP}
+    return {"format": EXPORT_FORMAT, "version": 1, "exported": timezone.now().isoformat(), "title": thread.title,
+            "is_group": thread.is_group,
+            "characters": [{"slug": c.slug, "name": c.name} for c in thread.characters.all()], "data": data}
+
+
+def import_chat(user, payload, characters):
+    """⬆ A chat from our own file, as a new chat: its characters are found among the user's (by slug, then name)."""
+    from mainapp.models import MessengerThread
+    if not isinstance(payload, dict) or payload.get("format") != EXPORT_FORMAT:
+        raise ValueError("That isn't a Screen chat file (this app's own export).")
+    by_slug = {c.slug: c for c in characters}
+    by_name = {c.name.strip().lower(): c for c in characters}
+    found, missing = [], []
+    for person in payload.get("characters") or []:
+        c = by_slug.get(str(person.get("slug") or "")) or by_name.get(str(person.get("name") or "").strip().lower())
+        (found if c else missing).append(c or person.get("name") or person.get("slug") or "?")
+    if missing:
+        raise ValueError("These characters aren't in your library: " + ", ".join(map(str, missing))
+                         + ". Add them (or import their cards) first.")
+    if not found:
+        raise ValueError("The file has no characters.")
+    data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
+    data = {k: v for k, v in data.items() if k not in EXPORT_SKIP}
+    data.update(unread=0, linked=[], last_auto_at=None)  # a fresh copy: no links to chats it came from
+    thread = MessengerThread.objects.create(user=user, title=str(payload.get("title") or "Imported chat")[:200] + " · imported",
+                                            is_group=bool(payload.get("is_group")) and len(found) > 1, data=data)
+    thread.characters.set(found)
+    thread_data(thread)  # (a malformed file fails here, not later)
+    return thread
 
 
 def ensure_thread_for_character(user, character):
@@ -2633,17 +2736,27 @@ def generate_messenger_photo(user, character, description="", kind="casual", thr
     place_img = _read_storage_image(place_url) if place_url else None
 
     if shot_type == "pov_object":
-        # No people in it: their portraits stay out (image models copy whoever is in a reference). With an art style in
-        # words, none at all; without one, a single picture labelled as style only.
-        refs = [] if prof.get("art_style_notes") else refs[:1]
         subject = re.sub(r"^\s*no people\s*:\s*", "", desc_clean, flags=re.I)
+        part = part_of_them(subject)
+        if part:
+            # 🖐 part of them is in the shot (their hand on the notes, their boots on the dash): their picture comes along,
+            # so the skin, nails, sleeves and rings are theirs, and never the face or the rest of them
+            refs = refs[:1]
+            people_line = (f"ONLY PART OF {character.name.upper()} IS IN THE PHOTO: {part}, as the scene says; nothing "
+                           f"else of them (no face, no reflection, no full body). The attached picture is {character.name}, "
+                           f"so that part matches them: skin, nails, sleeves, gloves, rings, and the art style.\n")
+        else:
+            # No people in it: their portraits stay out (image models copy whoever is in a reference). With an art style
+            # in words, none at all; without one, a single picture labelled as style only.
+            refs = [] if prof.get("art_style_notes") else refs[:1]
+            people_line = (f"NO PEOPLE: nobody is in this photo. {character.name} does not appear: no face, no body, no "
+                           f"reflection, and no hands or arms either (a hand in frame never looks like theirs).\n"
+                           + (f"The attached picture is a STYLE REFERENCE ONLY: copy its art style, rendering, lighting and "
+                              f"colours, and never the person in it.\n" if refs else ""))
         prompt = (
             f"Create a candid photo taken by {character.name} with their phone's camera in a {setting_note}, of what "
             f"they're looking at.\n"
-            f"NO PEOPLE: nobody is in this photo. {character.name} does not appear: no face, no body, no reflection, "
-            f"and no hands or arms either (a hand in frame never looks like theirs).\n"
-            + (f"The attached picture is a STYLE REFERENCE ONLY: copy its art style, rendering, lighting and colours, and "
-               f"never the person in it.\n" if refs else "")
+            + people_line
             + f"CRITICAL STYLE LOCK: art style: {art_style}. Do NOT switch to stock photorealism if the style is illustrated/anime, and vice versa.\n"
             f"Camera angle & framing: {camera_angle}.\n"
             + (f"Where they are right now (the photo is taken there unless it says otherwise): {here}.\n" if here else "")
@@ -2836,7 +2949,7 @@ def see_sticker(user, sticker):
 
 STATUS_EVERY = 6 * 3600  # (the "sometimes" gap; see STATUS_HABITS)
 # ✨ hours between their own statuses (then a jitter of up to the same again): who they are decides
-STATUS_HABITS = {"rarely": 40, "sometimes": 12, "often": 5}
+STATUS_HABITS = {"rarely": 30, "sometimes": 12, "often": 5}
 STORY_HOURS = 48  # a story is up for 48 hours, then it's one of their memos
 
 
@@ -2847,8 +2960,17 @@ def status_due(character, now=None):
     prof = char_profile(character)
     gap = STATUS_HABITS.get(prof.get("status_habit"), 12) * 3600
     last = max([ts_of(s) for s in prof.get("stories") or []] or [0])
-    jitter = int(hashlib.md5(f"{character.slug}{int(now // 86400)}".encode()).hexdigest(), 16) % gap
-    return now - last >= gap + jitter
+    # a little earlier or later each time (80% to 120% of their habit), never days on top of it
+    jitter = int(hashlib.md5(f"{character.slug}{int(now // 86400)}".encode()).hexdigest(), 16) % max(1, int(gap * 0.4))
+    return now - last >= gap * 0.8 + jitter
+
+
+def status_overdue(character, now=None):
+    """How long past due their next status is (for picking who posts first), in seconds."""
+    now = now or time.time()
+    prof = char_profile(character)
+    last = max([ts_of(s) for s in prof.get("stories") or []] or [0])
+    return now - last - STATUS_HABITS.get(prof.get("status_habit"), 12) * 3600
 
 
 def _words(text):
@@ -2874,6 +2996,8 @@ def post_own_status(user, character, thread=None):
     before = [f"- {s.get('emoji', '')} {s.get('text', '')}" + (f" [picture: {s['photo_prompt'][:80]}]" if s.get("photo_prompt") else "")
               for s in (prof.get("stories") or [])[:8]]
     here = scene_line(thread_data(thread), character.name) if thread is not None else ""
+    import random as _rnd
+    with_picture = _rnd.random() < 0.5  # 🖼️ the app decides (left to the model, it almost never adds one)
     prompt = (f"{character.name} posts a messenger status (like a Telegram story) on their own. It's {rt['clock']}.\n"
               f"Who they are here: {(prof['modern_persona'] or character.description or '')[:900]}\n"
               f"How they text: {prof['texting_style'][:300]}\nTheir scenario: {prof['scenario'][:400]}\n"
@@ -2886,9 +3010,11 @@ def post_own_status(user, character, thread=None):
                 "something from their day or from what's been going on in the chats, without private details). Never "
                 "repeat a subject or a picture idea from the list above. No motivational quotes, aphorisms or "
                 "inspirational captions unless that is genuinely who they are. Under 200 characters, complete "
-                "sentences, not cut off. Add a picture only when it makes the status; describe it (with 'No people:' "
-                "first when they're not in it).\n"
-                'Answer with JSON only: {"emoji": "one emoji", "text": "the status", "photo": "what the picture shows, or empty"}')
+                "sentences, not cut off. "
+                + ("THIS STATUS COMES WITH A PICTURE they took: describe it concretely (with 'No people:' first when "
+                   "they're not in it), and write the text to go with it.\n" if with_picture else
+                   "This one is text only: photo empty.\n")
+                + 'Answer with JSON only: {"emoji": "one emoji", "text": "the status", "photo": "what the picture shows, or empty"}')
     data = ask_json(user, prompt, need=("text",), max_tokens=1200, task="summary", temperature=0.9)
     text = re.sub(r"\s+", " ", str(data["text"])).strip()
     if len(text) > 280:  # too long: end at the last full sentence, never mid-word
@@ -2899,6 +3025,11 @@ def post_own_status(user, character, thread=None):
              "at": timezone.localtime(timezone.now()).strftime("%H:%M"), "ts": time.time(), "own": True,
              "thread_id": thread.id if thread is not None else None}  # 💬 replies to it go to the chat it came from
     save_char_profile(character, {"stories": [story, *(prof.get("stories") or [])][:30], "status_emoji": story["emoji"]})
+    if story["photo_prompt"] and user_profile(user).get("auto_photos"):  # 🖼️ drawn now, when photos are automatic
+        try:
+            story = story_picture(user, character, story["id"])
+        except Exception as e:  # noqa: BLE001 - the status stands; the picture can be made when it's viewed
+            log.info("messenger: status picture skipped: %s", e)
     return story
 
 
@@ -3149,6 +3280,17 @@ def suggest(user, thread, what, hint=""):
     return ideas[:3]
 
 
+PART_OF_THEM = re.compile(
+    r"\b(?:my|his|her|their|a|one|gloved|bare)?\s*(hands?|fingers?|palms?|wrists?|forearms?|arms?|sleeves?|cuffs?|gloves?|"
+    r"knees?|legs?|feet|foot|toes|shoes?|boots?|sneakers|lap|nails?|рук[аиуою]|пальц\w*|ног[аиуою]|рукав\w*)\b", re.I)
+
+
+def part_of_them(text):
+    """🖐 The part of the photographer the photo shows ("their gloved hand", "my boots"), or ''. """
+    found = [m.group(0).strip() for m in PART_OF_THEM.finditer(str(text or ""))]
+    return ", ".join(dict.fromkeys(found))[:120]
+
+
 def user_picture(user, thread, description, ref_urls=(), with_me=True):
     """🎨 A picture the user sends: a photo of them (their persona picture as the reference) or of anything, with up
     to 5 references (their persona, the character's pictures for a photo of the two of them, uploads), in the chat's
@@ -3161,8 +3303,10 @@ def user_picture(user, thread, description, ref_urls=(), with_me=True):
     me_name = persona.get("name") or user_name(user)  # (the same name "📍 Right now" uses)
     me_look = (persona.get("description") or getattr(user, "persona_description", "") or "")[:600]
     refs = []
-    if with_me and getattr(user, "persona_photo_neutral", None):
-        item = _read_storage_image(user.persona_photo_neutral)
+    part = "" if with_me else part_of_them(description)  # 🖐 a photo of something, with their own hand in it
+    mine = persona.get("photo") or (user.persona_photo_neutral if getattr(user, "persona_photo_neutral", None) else None)
+    if (with_me or part) and mine:  # 🎭 who they are in this chat has their own picture, else their usual persona's
+        item = _read_storage_image(mine)
         if item:
             refs.append(item)
     for u in list(ref_urls)[:5]:
@@ -3176,7 +3320,10 @@ def user_picture(user, thread, description, ref_urls=(), with_me=True):
         me_look += f"\nRight now (wins over the usual look): {here}"
     people = (f"{me_name} is in it" + (" (the person in the first reference picture: keep their face, hair and build)"
                                          if with_me and refs else "") + (f". How they look: {me_look}" if me_look else "")
-              if with_me else "NO PEOPLE unless the description names someone")
+              if with_me else
+              (f"Only part of {me_name} is in it: {part}, as described, nothing else of them (no face)"
+               + (" (the first reference picture is them, so that part matches: skin, nails, sleeves, rings)" if refs else "")
+               if part else "NO PEOPLE unless the description names someone"))
     prompt = (f"A candid smartphone photo that {me_name} took and sends in a private chat. {people}.\n"
               f"Other reference pictures, if any, show people or things that belong in the photo: keep them as they are.\n"
               f"Art style: {style}.\nWhat the photo shows: {description}")

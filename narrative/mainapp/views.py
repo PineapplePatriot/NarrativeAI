@@ -5181,18 +5181,20 @@ def messenger_api(request):
 
             # ✨ now and then a character posts a status of their own (one per poll at most)
             if u_prof.get("auto_statuses", True) and threads:
-                for t in threads:
-                    for c in t.characters.all():
-                        from django.core.cache import cache
-                        if messenger.is_set_up(c) and messenger.status_due(c) and cache.add(f"tg-status-try:{c.id}", 1, 3600):
-                            try:
-                                messenger.post_own_status(request.user, c, thread=t)
-                            except Exception as e:
-                                log.info("messenger: no status from %s: %s", c.name, e)
-                            break
-                    else:
+                from django.core.cache import cache
+                due = [(messenger.status_overdue(c), c, t) for t in threads for c in t.characters.all()
+                       if messenger.is_set_up(c) and messenger.status_due(c)]
+                seen_chars = set()
+                for _, c, t in sorted(due, key=lambda x: -x[0]):  # the longest overdue first, whichever chat they're in
+                    if c.id in seen_chars:
                         continue
-                    break
+                    seen_chars.add(c.id)
+                    if cache.add(f"tg-status-try:{c.id}", 1, 1800):
+                        try:
+                            messenger.post_own_status(request.user, c, thread=t)
+                        except Exception as e:
+                            log.info("messenger: no status from %s: %s", c.name, e)
+                        break
 
             # 🎉 a lively group talks among themselves after a few quiet minutes (one group per poll)
             for t in threads:
@@ -5276,6 +5278,13 @@ def messenger_api(request):
             stickers.append(st_item)
             messenger.save_user_profile(request.user, {"custom_stickers": stickers})
             return JsonResponse({"sticker": st_item, "url": url})
+
+        if kind == "persona_photo":  # 🎭 a picture of who they are in this chat
+            thread = MessengerThread.objects.filter(user=request.user, id=request.POST.get("thread_id") or 0).first()
+            if not thread:
+                return JsonResponse({"error": "Chat not found."}, status=404)
+            messenger.set_persona_photo(thread, url)
+            return JsonResponse({"thread": messenger.serialize_thread_full(thread, request.user)})
 
         if kind == "group_avatar":  # 🖼️ a group chat's own picture, uploaded by the user
             thread = MessengerThread.objects.filter(user=request.user, id=request.POST.get("thread_id") or 0, is_group=True).first()
@@ -5594,7 +5603,9 @@ def messenger_api(request):
             if action == "new_chat":
                 thread = messenger.new_chat_like(request.user, thread)
             elif action == "branch_chat":
-                thread = messenger.branch_chat(request.user, thread, body.get("message_id"))
+                thread = messenger.branch_chat(request.user, thread, body.get("message_id"),
+                                               memory="now" if body.get("memory") == "now" else "then",
+                                               clock="then" if body.get("clock") == "then" else "now")
             else:
                 thread.title = str(body.get("title") or "").strip()[:200] or thread.title
                 thread.save(update_fields=["title", "updated"])
@@ -5747,7 +5758,10 @@ def messenger_api(request):
         if body.get("group_mode") in messenger.GROUP_MODES:  # 👥 conversation or lively
             td["group_mode"] = body["group_mode"]
         if isinstance(body.get("persona"), dict):  # 🎭 who they are in this chat ({} = their usual persona)
+            photo = "" if body["persona"].get("photo") == "" else (td.get("persona") or {}).get("photo", "")
             td["persona"] = {k: str(body["persona"].get(k) or "").strip() for k in ("name", "description")}
+            if photo and (td["persona"]["name"] or td["persona"]["description"]):
+                td["persona"]["photo"] = photo  # 🖼️ their picture stays with the persona while its words change
         if body.get("clock"):  # 🕰️ the chat's own clock (real, resume, or a date and time)
             try:
                 td["clock_offset"] = messenger.set_clock(thread, body["clock"])
@@ -5869,6 +5883,42 @@ def messenger_api(request):
         except ai_client.AIError as e:
             return JsonResponse({"error": str(e)}, status=400)
         return JsonResponse({"note": note})
+
+    if action == "known_personas":  # 🎭 everyone they've played, to be someone again in a new chat
+        return JsonResponse({"personas": messenger.known_personas(request.user)})
+
+    if action == "persona_photo_use":  # 🎭 a persona played before brings its picture along (one of theirs only)
+        thread = MessengerThread.objects.filter(user=request.user, id=body.get("thread_id")).first()
+        url = str(body.get("url") or "")
+        if not thread or not any(p["photo"] == url for p in messenger.known_personas(request.user) if p["photo"]):
+            return JsonResponse({"error": "That picture isn't one of your personas'."}, status=400)
+        messenger.set_persona_photo(thread, url)
+        return JsonResponse({"thread": messenger.serialize_thread_full(thread, request.user)})
+
+    if action == "persona_picture":  # 🖼️ who they are in this chat, drawn from the words (in the chat's art style)
+        thread = MessengerThread.objects.filter(user=request.user, id=body.get("thread_id")).prefetch_related("characters").first()
+        if not thread:
+            return JsonResponse({"error": "Chat not found."}, status=404)
+        try:
+            messenger.persona_picture(request.user, thread, style="plain" if body.get("style") == "plain" else "chat")
+        except (ValueError, ai_client.AIError) as e:
+            return JsonResponse({"error": str(e)}, status=400)
+        return JsonResponse({"thread": messenger.serialize_thread_full(thread, request.user)})
+
+    if action == "export_chat":  # ⬇ this chat as a file of our own
+        thread = MessengerThread.objects.filter(user=request.user, id=body.get("thread_id")).prefetch_related("characters").first()
+        if not thread:
+            return JsonResponse({"error": "Chat not found."}, status=404)
+        return JsonResponse({"file": messenger.export_chat(thread)})
+
+    if action == "import_chat":  # ⬆ a chat file of our own, as a new chat
+        try:
+            thread = messenger.import_chat(request.user, body.get("file"), chars)
+        except ValueError as e:
+            return JsonResponse({"error": str(e)}, status=400)
+        return JsonResponse({"thread": messenger.serialize_thread_full(thread, request.user),
+                             "threads": [messenger.serialize_thread_summary(t) for t in
+                                         MessengerThread.objects.filter(user=request.user).prefetch_related("characters")]})
 
     if action == "suggest":  # 🥔 ideas when they're stuck: a reply, a photo to send, a photo to ask for
         thread = MessengerThread.objects.filter(user=request.user, id=body.get("thread_id")).prefetch_related("characters").first()

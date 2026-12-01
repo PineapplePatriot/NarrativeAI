@@ -11,7 +11,7 @@ from mainapp.models import Character, MessengerThread
 from users.models import ConnectionProfile
 
 
-class GroupChatTests(TestCase):
+class GroupBase(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(username="grouper", persona_name="Rowan")
         ConnectionProfile.objects.create(user=self.user, name="Main OR", provider=ConnectionProfile.PROVIDER_OPENROUTER,
@@ -24,6 +24,8 @@ class GroupChatTests(TestCase):
         return self.client.post(reverse("messenger_api"), data=json.dumps({"action": "create_thread", **body}),
                                 content_type="application/json").json()["thread"]
 
+
+class GroupChatTests(GroupBase):
     def test_a_named_chat_with_one_person_is_not_a_group(self):
         first = self.create(character_slugs=[self.mira.slug], title="Night shift", force_new=True, is_group=True)
         self.assertFalse(MessengerThread.objects.get(pk=first["id"]).is_group)
@@ -67,3 +69,87 @@ class GroupChatTests(TestCase):
         migration.ungroup(apps, None)
         thread.refresh_from_db()
         self.assertFalse(thread.is_group)
+
+
+class StatusTimingTests(GroupBase):
+    def test_statuses_come_on_time_and_half_with_pictures(self):
+        import random
+        self.assertTrue(messenger.status_due(self.mira))  # never posted: due
+        messenger.save_char_profile(self.mira, {"status_habit": "rarely", "stories": [{"id": "s", "ts": time.time() - 3600 * 40}]})
+        self.assertTrue(messenger.status_due(self.mira))  # at most 120% of 30 hours, not days more
+        with patch.object(messenger, "ask_json", return_value={"text": "Closed early.", "emoji": "🔒", "photo": "No people: the shut door"}) as m, \
+             patch.object(random, "random", return_value=0.1):
+            story = messenger.post_own_status(self.user, self.mira)
+        self.assertIn("COMES WITH A PICTURE", m.call_args.args[1])
+        self.assertEqual(story["photo_prompt"], "No people: the shut door")
+
+
+class BranchAndExportTests(GroupBase):
+    def chat(self):
+        thread = messenger.create_thread(self.user, [self.mira])
+        data = messenger.thread_data(thread)
+        data["messages"] = [{"id": f"m{i}", "role": "user" if i % 2 == 0 else "assistant", "text": f"line {i}",
+                             "ts": time.time() - 86400 * 3 + i * 60} for i in range(6)]
+        data.update(memory="They argued, then made up.", memory_upto=6)
+        messenger.save_thread_data(thread, data)
+        return thread
+
+    def post(self, **body):
+        return self.client.post(reverse("messenger_api"), data=json.dumps(body), content_type="application/json")
+
+    def test_a_branch_can_keep_its_memory_and_go_back_in_time(self):
+        thread = self.chat()
+        then = MessengerThread.objects.get(pk=self.post(action="branch_chat", thread_id=thread.id, message_id="m2", clock="then").json()["thread"]["id"])
+        d = messenger.thread_data(then)
+        self.assertTrue(d.get("memory_stale"))  # what it knew back then: redone
+        self.assertLess(abs(messenger.chat_now(d) - (time.time() - 86400 * 3 + 180)), 120)  # the clock is back there
+        knows = MessengerThread.objects.get(pk=self.post(action="branch_chat", thread_id=thread.id, message_id="m2", memory="now").json()["thread"]["id"])
+        self.assertFalse(messenger.thread_data(knows).get("memory_stale"))
+
+    def test_export_and_import_make_a_copy(self):
+        thread = self.chat()
+        file = self.post(action="export_chat", thread_id=thread.id).json()["file"]
+        self.assertEqual(file["format"], "narrativeai-screen-chat")
+        r = self.post(action="import_chat", file=file)
+        copy = MessengerThread.objects.get(pk=r.json()["thread"]["id"])
+        self.assertEqual([m["text"] for m in messenger.thread_data(copy)["messages"]], [f"line {i}" for i in range(6)])
+        self.assertEqual(list(copy.characters.all()), [self.mira])
+        file["characters"] = [{"slug": "nope", "name": "Nobody"}]
+        self.assertIn("Nobody", self.post(action="import_chat", file=file).json()["error"])
+        self.assertEqual(self.post(action="import_chat", file={"x": 1}).status_code, 400)
+
+
+class PersonaTests(GroupBase):
+    def post(self, **body):
+        return self.client.post(reverse("messenger_api"), data=json.dumps(body), content_type="application/json")
+
+    def test_personas_played_anywhere_can_be_used_again_with_their_picture(self):
+        from mainapp.models import Story
+        a = messenger.create_thread(self.user, [self.mira])
+        self.post(action="thread_settings", thread_id=a.id, persona={"name": "Wren", "description": "A diver."})
+        Story.objects.create(author=self.user, title="Salt", persona={"mode": "story", "name": "Kit", "description": "A thief."})
+        names = [p["name"] for p in self.post(action="known_personas").json()["personas"]]
+        self.assertEqual(set(names), {"Wren", "Kit"})
+        messenger.set_persona_photo(a, "/media/messenger/personas/w.png")
+        self.post(action="thread_settings", thread_id=a.id, persona={"name": "Wren", "description": "A deep-sea diver."})
+        a.refresh_from_db()
+        self.assertEqual(messenger.thread_data(a)["persona"]["photo"], "/media/messenger/personas/w.png")  # kept
+        b = messenger.create_thread(self.user, [self.ivo])
+        self.assertEqual(self.post(action="persona_photo_use", thread_id=b.id, url="/media/x.png").status_code, 400)
+        r = self.post(action="persona_photo_use", thread_id=b.id, url="/media/messenger/personas/w.png")
+        self.assertEqual(r.json()["thread"]["persona"]["photo"], "/media/messenger/personas/w.png")
+
+    def test_a_persona_picture_is_drawn_from_the_words_in_the_chats_style(self):
+        a = messenger.create_thread(self.user, [self.mira])
+        self.assertEqual(self.post(action="persona_picture", thread_id=a.id).status_code, 400)  # nothing written yet
+        self.post(action="thread_settings", thread_id=a.id, persona={"name": "Wren", "description": "Short black hair."})
+        messenger.save_char_profile(self.mira, {"art_style_notes": "soft anime"})
+        with patch.object(messenger, "make_picture", return_value=(b"png", 0)) as draw, \
+             patch.object(messenger, "load_character_references", return_value=[(b"x", "image/png")]), \
+             patch.object(messenger.default_storage, "save", return_value="messenger/personas/p.png"):
+            r = self.post(action="persona_picture", thread_id=a.id)
+        prompt = draw.call_args.args[1]
+        self.assertIn("Short black hair", prompt)
+        self.assertIn("STYLE REFERENCE ONLY", prompt)
+        self.assertIn("soft anime", prompt)
+        self.assertTrue(r.json()["thread"]["persona"]["photo"].endswith("p.png"))

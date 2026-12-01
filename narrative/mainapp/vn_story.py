@@ -24,6 +24,9 @@ def user_participant(user, context, me=None):
     none are used; their looks come from that character)."""
     if me is not None:
         return {"slug": "user", "name": context["user_name"], "persona": context["persona"], "sprites": {}, "avatar_url": ""}
+    if context.get("persona_photo"):  # this chat's own persona: its picture, not the usual persona's
+        return {"slug": "user", "name": context["user_name"], "persona": context["persona"],
+                "sprites": {"neutral": context["persona_photo"]}, "avatar_url": context["persona_photo"]}
     pictures = {}
     for emotion in sprites.BUILT_IN:
         field = getattr(user, "persona_photo_" + emotion, None)
