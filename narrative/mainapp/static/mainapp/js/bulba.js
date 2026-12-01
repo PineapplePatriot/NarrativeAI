@@ -382,6 +382,9 @@ function render() {
             <button type="button" data-make-pictures>🎨 Make ${ev.moods.length} mood picture${ev.moods.length === 1 ? '' : 's'} of ${esc(ev.name)}</button>
             <small>A few cents each, on your key. About 15 seconds per picture.${ev.later_url ? ` Later is fine too: the
               <a href="${esc(ev.later_url)}" target="_blank" rel="noopener">character's page</a> has a “✨ Make the missing moods” button, or ask me in any chat.` : ''}</small><div class="progress"></div></div>`;
+        if (ev.type === 'link_card') return `<div class="link-card"><b>${esc(ev.title)}</b><div class="link-card-btns">${(ev.links || [])
+            .filter(l => /^(https:\/\/|\/)/.test(l.url || '')).map(l => `<a class="${l.primary ? 'primary' : ''}" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join('')}</div>
+            ${ev.note ? `<small>${esc(ev.note)}</small>` : ''}</div>`;
         if (ev.type === 'downloads') return `<div class="downloads">⬇ ${(ev.links || []).map(l =>
             `<a href="${esc(l.url)}" download>${esc(l.label)}</a>`).join('')}</div>`;
         if (ev.type === 'form') return basicsForm(i === types.lastIndexOf('form') && i > answeredUpTo && !busy, ev.answers);
