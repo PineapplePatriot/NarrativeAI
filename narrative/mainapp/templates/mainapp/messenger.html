@@ -441,6 +441,22 @@
   <script src="{% static 'mainapp/js/vn_scenes.js' %}?v=24"></script>
   <script src="{% static 'mainapp/js/vn_editor.js' %}?v=7"></script>
   <script src="{% static 'mainapp/js/stories.js' %}?v=2"></script>
+  <script>
+    // 🧭 The Screen's tours: the Screen itself on the first visit, then each app's own the first time it's opened;
+    // the ? menu's "Tour of this page" is the open app's
+    (function () {
+      var TOURED = {messenger: 1, scenes: 1, stories: 1, subtext: 1};
+      var forApp = function (app) { return TOURED[app] ? "screen_" + app : "screen"; };
+      window.NA_PAGE_TOUR = {name: "screen", auto: true, delay: 1400};
+      window.addEventListener("screen-app-changed", function (e) {
+        var name = forApp(e.detail && e.detail.app);
+        window.NA_PAGE_TOUR = {name: name, auto: true};
+        var T = window.NATour;
+        if (!T || T.active() || !T.seen("screen") || T.seen(name) || name === "screen") return;
+        setTimeout(function () { if (!T.active() && !(window.NAPopupBusy && NAPopupBusy())) T.start(name); }, 900);
+      });
+    })();
+  </script>
   <script src="{% static 'mainapp/js/pulse.js' %}?v=1"></script>
   <script src="{% static 'mainapp/js/screen_home.js' %}?v=6"></script>
 </body>
