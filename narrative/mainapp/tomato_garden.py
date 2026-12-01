@@ -585,6 +585,9 @@ def _orders(g, m, rng=None, today=None):
         needs = {seed: n}
         reward = max(100, min(300, int(round(CROPS[seed]["hours"] * n * 3.4 / 10)) * 10))
     g["order_seq"] += 1
+    from mainapp import tomato_house as H
+    if H.has(g, "table"):  # 🍽️ after the village feast: every order pays a quarter more
+        reward = int(round(reward * 1.25 / 10)) * 10
     order = {"id": g["order_seq"], "needs": needs, "have": {k: 0 for k in needs}, "reward": reward,
              "from": rng.choice(NEIGHBOURS), "posted": int(now), "due": int(now + ORDER_DAYS * 86400),
              **({"dish": dish["name"], "emoji": dish["emoji"]} if dish else {})}

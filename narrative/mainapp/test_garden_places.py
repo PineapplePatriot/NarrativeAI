@@ -71,7 +71,7 @@ class PlacesTests(TestCase):
         g["house"].update(stage=8, building_until=1)  # the orchard finishes building
         H.tick(g, m)
         self.assertTrue(all(m["items"].get(t) == 1 for t in H.ORCHARD_TREES))
-        self.assertIsNone(H.current(g))
+        self.assertEqual(H.current(g)["id"], "bakery")  # the third chapter starts
 
     def test_chapter_two_follows_the_porch(self):
         self.assertEqual(H.STAGES[H.CHAPTER_TWO]["id"], "field")

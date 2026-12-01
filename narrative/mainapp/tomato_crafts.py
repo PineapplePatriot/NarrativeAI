@@ -48,6 +48,12 @@ def charm(stems, wrap):
     return max(1, min(5, c))
 
 
+def vase_max(g):
+    """Six bouquets; ten once Rosa's balcony concert is done (the bigger vase, mainapp/tomato_house.py)."""
+    from mainapp import tomato_house as H
+    return 10 if H.has(g, "vase") else VASE_MAX
+
+
 def _vase(g):
     out = []
     for b in g.get("bouquets") or []:
@@ -55,15 +61,15 @@ def _vase(g):
             out.append(b)
         elif b:  # an older plain entry
             out.append({"stems": {"seed_sunflower": 3}, "wrap": "kraft", "name": "A bouquet", "charm": 2, "at": 0})
-    g["bouquets"] = out[:VASE_MAX]
+    g["bouquets"] = out[:vase_max(g)]
     return g["bouquets"]
 
 
 def arrange(g, m, stems, wrap, name):
     """A bouquet from the shelf into the vase. Raises ValueError for the person."""
     vase = _vase(g)
-    if len(vase) >= VASE_MAX:
-        raise ValueError(f"The vase holds {VASE_MAX} bouquets: give one to a neighbour first.")
+    if len(vase) >= vase_max(g):
+        raise ValueError(f"The vase holds {vase_max(g)} bouquets: give one to a neighbour first.")
     picked = {}
     for k, n in (stems or {}).items():
         n = int(n) if str(n).lstrip("-").isdigit() else 0
@@ -102,5 +108,5 @@ def take(g):
 
 
 def public(g):
-    return {"vase": _vase(g), "max": VASE_MAX, "min_stems": STEMS_MIN, "max_stems": STEMS_MAX, "name_max": NAME_MAX,
+    return {"vase": _vase(g), "max": vase_max(g), "min_stems": STEMS_MIN, "max_stems": STEMS_MAX, "name_max": NAME_MAX,
             "stems": STEMS, "wraps": WRAPS, "charming": CHARMING}

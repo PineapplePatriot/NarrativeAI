@@ -45,8 +45,28 @@ STAGES = (
      "compost": 180, "hours": 48, "unlock": "mill", "about": "⚙️ The mill: wheat seeds every day, and bread, pizza and pancakes to discover in the kitchen."},
     {"id": "orchard", "name": "The orchard", "emoji": "🌳", "needs": {"seed_wheat": 8, "seed_blueberry": 4}, "mutations": 12,
      "compost": 240, "hours": 72, "unlock": "orchard", "about": "🌳 The orchard: four fruit trees that, once grown, give fruit again and again."},
+    # --- the third chapter: the village wakes up (each stage asks for what the other parts of the garden make, and
+    # makes one of them better). Besides crops: recipes (different dishes cooked), hearts {neighbour: n}, a bouquet of
+    # at least this charm (taken), ribbons (first places at the fair), dishes (this many different ones from the pantry,
+    # taken), fine (fine dishes, taken) ---
+    {"id": "bakery", "name": "The bakery reopens", "emoji": "🥖", "needs": {"flour": 4, "honey": 2}, "recipes": 6,
+     "compost": 260, "hours": 48, "unlock": "oven",
+     "about": "🔥 The oven: everything in the kitchen cooks twice as fast."},
+    {"id": "balcony", "name": "Rosa's balcony concert", "emoji": "🎭", "needs": {"seed_rose": 3}, "bouquet": 4, "hearts": {"rosa": 6},
+     "compost": 280, "hours": 24, "unlock": "vase",
+     "about": "💐 A bigger vase: it holds ten bouquets, and Rosa sends roses now and then."},
+    {"id": "stall", "name": "A stall at the fair", "emoji": "🎪", "needs": {"seed_sunflower": 6}, "ribbons": 1, "fine": 2,
+     "compost": 300, "hours": 36, "unlock": "stall",
+     "about": "🎪 Your own stall: sell one dish a day at the fair, for tomatoes."},
+    {"id": "spices", "name": "The spice garden", "emoji": "🧂", "needs": {"seed_basil": 6, "seed_garlic": 4, "seed_chili": 4, "seed_marigold": 4},
+     "mutations": 20, "compost": 340, "hours": 48, "unlock": "spice_rack",
+     "about": "🧂 The spice rack: one dish in three comes out fine, whatever went in."},
+    {"id": "feast", "name": "The village feast", "emoji": "🍽️", "needs": {"seed_tomato": 10, "seed_pumpkin": 3}, "dishes": 6,
+     "hearts": {"rosa": 3, "pepper": 3, "mirela": 3, "corvin": 3, "lyuba": 3}, "compost": 400, "hours": 72, "unlock": "table",
+     "about": "🍽️ The village table: every order pays a quarter more, from now on."},
 )
 CHAPTER_TWO = 5  # the stage the second chapter starts at
+CHAPTER_THREE = 9  # ...and the third
 MILL_WHEAT = 2  # wheat seeds a day from the mill
 ORCHARD_TREES = ("tree_apple", "tree_pear", "tree_cherry", "tree_plum")
 D, P = BUILDER, BANKER
@@ -100,7 +120,35 @@ SCENES = {
                 (D, "Apple, pear, cherry, plum. Once they're grown they fruit again, and again, and again."),
                 (P, "Forever?"),
                 (D, "Longer than your audit, certainly."),
-                (P, "…I'll allow it.")],
+                (P, "…I'll allow it."),
+                # the third chapter begins
+                (D, "The garden is finished. The village, however, is asleep. I intend to wake it."),
+                (P, "With what?"),
+                (D, "Bread. Music. A stall. Spices. And then a feast."),
+                (P, "A feast. For everyone. Paid for by…"),
+                (D, "You, yes. But they will bring the food. Mostly the gardener will. I have a list.")],
+    "bakery": [(D, "The bakery's oven was cold for eleven years. I relit it. It sighed."),
+               (P, "Ovens don't sigh."),
+               (D, "This one does. Also it cooks twice as fast now. I may have overdone the chimney."),
+               (P, "Mirela says it's the best bread in the valley. She said it to the bread, not to us.")],
+    "balcony": [(P, "Signora Rosa sang from her balcony for an hour. The whole street came out."),
+                (D, "I tuned the railings. They resonate in A."),
+                (P, "She cried at the bouquet. She says the vase is too small for what she's feeling."),
+                (D, "So I built a bigger one. Ten bouquets. And she'll send roses.")],
+    "stall": [(D, "A stall! Striped awning, a little bell, a scale that weighs in tomatoes."),
+              (P, "And a cash box. Locked. I have the key."),
+              (D, "One dish a day, sold at the fair. The village is already queueing."),
+              (P, "For the dishes, or for the bell?"),
+              (D, "Yes.")],
+    "spices": [(D, "The spice garden is planted in a spiral. For flavour."),
+               (P, "Spirals don't add flavour."),
+               (D, "Then why does everything taste better now? One dish in three comes out fine. Explain that."),
+               (P, "…I'll put it in the ledger as “miscellaneous”.")],
+    "feast": [(P, "Long tables down the whole street. Lanterns. Everyone came."),
+              (D, "Rosa sang. Pepper danced. Corvin bowed to every single guest. Lyuba fed them all twice."),
+              (P, "Mirela brought bread and said nothing. Then she said “thank you”. To you."),
+              (D, "From now on every order pays a quarter more. The village owes the garden. Happily."),
+              (P, "I checked. We're in profit. Don't tell him I smiled.")],
 }
 
 
@@ -168,6 +216,11 @@ def tick(g, m):
             G._log(g, f"🌳 {BUILDER} left four saplings in the basket: apple, pear, cherry and plum. They go in the orchard.")
         if current(g):
             _start(g, m)
+    week = G.timezone.localdate().isocalendar()[1]
+    if has(g, "vase") and h.get("rose_week") != week:  # 🌹 Rosa's roses, once a week, after the concert
+        h["rose_week"] = week
+        m["items"]["seed_rose"] = m["items"].get("seed_rose", 0) + 2
+        G._log(g, "🌹 A note from Signora Rosa, with two rose seeds: “For the vase, cara. Bigger is better.”")
     if has(g, "mill") and h.get("mill_day") != G.timezone.localdate().isoformat():  # ⚙️ the mill's wheat, daily
         h["mill_day"] = G.timezone.localdate().isoformat()
         m["items"]["seed_wheat"] = m["items"].get("seed_wheat", 0) + MILL_WHEAT
@@ -201,9 +254,56 @@ def ready(g, m):
         return False, f"Still to give from the shelf: {G.describe(missing)}."
     if _found(g) < stage.get("mutations", 0):
         return False, f"{BUILDER} needs {stage['mutations']} different mutations for it ({_found(g)} found so far)."
+    lack = _village_lacks(g, stage)
+    if lack:
+        return False, lack
     if m["compost"] < stage["compost"]:
         return False, f"It costs ♻ {stage['compost']} compost; you have {m['compost']}."
     return True, ""
+
+
+def _recipes(g):
+    return sum(1 for n in (g.get("book") or {}).values() if n)
+
+
+def _ribbons(g):
+    return sum(1 for t in (g.get("fair") or {}).get("trophies") or [] if t.get("place") == 1)
+
+
+def _village_lacks(g, stage):
+    """What a third-chapter stage still needs from the kitchen, the vase, the neighbours and the fair ('' if nothing)."""
+    from mainapp import tomato_crafts as C, tomato_kitchen as K, tomato_village as V
+    K._tidy(g)
+    if _recipes(g) < stage.get("recipes", 0):
+        return f"{BUILDER} wants {stage['recipes']} different recipes cooked first ({_recipes(g)} so far)."
+    for who, n in (stage.get("hearts") or {}).items():
+        have = V._village(g)["hearts"].get(who, 0)
+        if have < n:
+            return f"{V.NEIGHBOURS[who]['name']} needs to like you a bit more: {n} hearts ({have} now)."
+    if stage.get("bouquet") and not any(b.get("charm", 0) >= stage["bouquet"] for b in C._vase(g)):
+        return f"A bouquet of {stage['bouquet']}★ or more in the vase (arrange one with several kinds of stems)."
+    if _ribbons(g) < stage.get("ribbons", 0):
+        return f"A first place at the village fair ({_ribbons(g)} so far)."
+    if sum(g["fine_dishes"].values()) < stage.get("fine", 0):
+        return f"{stage['fine']} fine dishes in the pantry (cooked with mutated crops), {sum(g['fine_dishes'].values())} now."
+    if len(g["pantry"]) < stage.get("dishes", 0):
+        return f"{stage['dishes']} different dishes in the pantry for the tables ({len(g['pantry'])} now)."
+    return ""
+
+
+def _take_for(g, stage):
+    """The bouquet, dishes and fine dishes a stage uses up when it's built."""
+    from mainapp import tomato_crafts as C, tomato_kitchen as K
+    if stage.get("bouquet"):
+        vase = C._vase(g)
+        i = next(i for i, b in enumerate(vase) if b.get("charm", 0) >= stage["bouquet"])
+        vase.pop(i)
+        g["bouquets"] = vase
+    for _ in range(stage.get("fine", 0)):
+        rid = next(k for k, n in g["fine_dishes"].items() if n)
+        K.take(g, rid)
+    for rid in list(g["pantry"])[:stage.get("dishes", 0)]:
+        K.take(g, rid)
 
 
 def build(g, m):
@@ -212,6 +312,7 @@ def build(g, m):
         raise ValueError(why)
     h, stage = _house(g), current(g)
     m["compost"] -= stage["compost"]
+    _take_for(g, stage)
     now = int(G._now())
     h["building_until"] = now + stage["hours"] * 3600
     if now - h["started"] <= BUDGET_DAYS * 86400:
@@ -235,6 +336,14 @@ def public(g, m):
                      "lines": [{"who": who, "text": text} for who, text in SCENES.get(scene.get("key"), [])]}}
     if stage:
         out["current"] = {**{k: stage[k] for k in ("id", "name", "emoji", "about", "compost", "hours")},
+                          "extra": [x for x in (
+                              f"📖 {stage['recipes']} recipes cooked ({_recipes(g)})" if stage.get("recipes") else "",
+                              f"💐 a {stage['bouquet']}★ bouquet" if stage.get("bouquet") else "",
+                              f"🎀 {stage['ribbons']} first place at the fair ({_ribbons(g)})" if stage.get("ribbons") else "",
+                              f"✨ {stage['fine']} fine dishes" if stage.get("fine") else "",
+                              f"🍽️ {stage['dishes']} different dishes" if stage.get("dishes") else "",
+                              *[f"💗 {__import__('mainapp.tomato_village', fromlist=['NEIGHBOURS']).NEIGHBOURS[who]['name']} at {n} hearts"
+                                for who, n in (stage.get('hearts') or {}).items()]) if x],
                           "needs": [{"seed": k, "name": G.CROPS[k]["name"], "n": n, "have": min(n, h["have"].get(k, 0))}
                                     for k, n in stage["needs"].items()],
                           "mutations": stage.get("mutations", 0), "found": _found(g),

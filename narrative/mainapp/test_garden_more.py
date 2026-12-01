@@ -120,3 +120,39 @@ class KitchenReworkTests(SimpleTestCase):
         book = {b["id"]: b for b in K.public(g)["book"]}
         self.assertNotIn("crops", book[rid]["needs"])  # its ingredients show, its name doesn't yet
         self.assertEqual(book[rid]["name"], "???")
+
+
+class ChapterThreeTests(SimpleTestCase):
+    def test_the_third_chapter_asks_the_other_parts_of_the_garden(self):
+        from unittest import mock
+        from mainapp import tomato_house as H, tomato_kitchen as K
+        g = {"tiles": {}, "shelf": {}, "log": [], "almanac": {}, "harvests": 0, "orders": [],
+             "house": {"stage": H.CHAPTER_THREE, "begun": 1, "have": {"flour": 4, "honey": 2}, "started": 0, "building_until": 0}}
+        m = {"compost": 999, "items": {}}
+        self.assertEqual(H.current(g)["id"], "bakery")
+        ok, why = H.ready(g, m)
+        self.assertFalse(ok)
+        self.assertIn("6 different recipes", why)
+        g["book"] = {rid: 1 for rid in list(K.RECIPES)[:6]}
+        self.assertEqual(H.ready(g, m), (True, ""))
+        with mock.patch.object(G, "_now", return_value=10 ** 6):
+            H.build(g, m)
+        g["house"]["building_until"] = 1
+        with mock.patch.object(G, "_now", return_value=10 ** 7):
+            H.tick(g, m)
+        self.assertTrue(H.has(g, "oven"))
+        self.assertEqual(H.current(g)["id"], "balcony")
+        ok, why = H.ready(g, m)
+        self.assertIn("still to give", why.lower())
+
+    def test_the_feast_takes_six_dishes_and_raises_every_order(self):
+        from mainapp import tomato_house as H, tomato_kitchen as K
+        feast = next(i for i, s in enumerate(H.STAGES) if s["id"] == "feast")
+        g = {"tiles": {}, "shelf": {}, "log": [], "almanac": {}, "harvests": 0, "orders": [], "book": {},
+             "village": {"hearts": {w: 5 for w in ("rosa", "pepper", "mirela", "corvin", "lyuba")}},
+             "pantry": {rid: 1 for rid in list(K.RECIPES)[:7]},
+             "house": {"stage": feast, "begun": 1, "have": {"seed_tomato": 10, "seed_pumpkin": 3}, "started": 0, "building_until": 0}}
+        m = {"compost": 999, "items": {}}
+        self.assertEqual(H.ready(g, m), (True, ""))
+        H.build(g, m)
+        self.assertEqual(len(g["pantry"]), 1)  # six went to the tables

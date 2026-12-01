@@ -1118,7 +1118,8 @@
         else {
             const missing = c.needs.some(x => x.have < x.n) || (c.mutations && c.found < c.mutations);
             const chips = c.needs.map(x => `<span class="g-chip${x.have >= x.n ? ' full' : ''}">${cropImg(x.seed)} ${x.have}/${x.n}</span>`).join('')
-                + (c.mutations ? `<span class="g-chip${c.found >= c.mutations ? ' full' : ''}" title="Different mutations found">🧬 ${Math.min(c.found, c.mutations)}/${c.mutations}</span>` : '');
+                + (c.mutations ? `<span class="g-chip${c.found >= c.mutations ? ' full' : ''}" title="Different mutations found">🧬 ${Math.min(c.found, c.mutations)}/${c.mutations}</span>` : '')
+                + (c.extra || []).map(x => `<span class="g-chip" title="From the kitchen, the vase, the neighbours or the fair">${esc(x)}</span>`).join('');
             const canGive = c.needs.some(x => x.have < x.n && (st.shelf || {})[x.seed]);
             body = missing
                 ? `<div class="g-next"><span>1. Give him:</span> ${chips}
