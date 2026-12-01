@@ -370,7 +370,7 @@ def spin(user, n=1, rng=None, today=None, banner="standard"):
         m["history"] = ([{**r, "at": when} for r in reversed(results)] + m["history"])[:HISTORY]
         score.machine = m
         score.save(update_fields=["machine"])
-    return results, public(score)
+    return results, public(score, today)  # the same day the spin was drawn on
 
 
 def _change(user, fn):

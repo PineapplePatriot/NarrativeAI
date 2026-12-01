@@ -144,11 +144,13 @@ def _chub_card(user, path):
 # Janitor
 # ---------------------------------------------------------------------------
 
-JANITOR_BLOCKED = ("Janitor only shows cards to a logged-in browser, so I can't fetch it from here. The app's "
-                   "JanitorAI import page (/main/import/janitor/, also the 📥 From JanitorAI button on the Characters "
-                   "page) has two ways that work, phones included: a bookmark button that sends the card from their "
-                   "own logged-in browser in one tap, or pasting the whole card page. Or they paste the definition "
-                   "(personality, scenario, first message) to me, and I'll set it up from that.")
+JANITOR_BLOCKED = ("Janitor only shows cards to a logged-in browser, so this can't be fetched from here. Walk them "
+                   "through the JanitorAI import page step by step, with both links: JanitorAI "
+                   "(https://janitorai.com) to find the card, and the [📥 JanitorAI import page](/main/import/janitor/) "
+                   "to bring it in, by the bookmark button (explain what that is: a saved button in their own "
+                   "browser that reads the card where they're logged in and brings it into the app, set up once) "
+                   "or by pasting the whole card page. See the character guide, \"JanitorAI\". Or they paste the "
+                   "definition (personality, scenario, first message) to you.")
 
 
 def _janitor_card(user, char_id):
@@ -263,7 +265,8 @@ def tool_bring_in_card(session, args):
 def tool_defs(fn, STR):
     return [
         fn("find_card", "Search Chub (the biggest card site) for character cards by words (a name, a fandom, a "
-           "trope). Adult cards only show when mature content is on. Janitor has no search: ask for a link.",
+           "trope). Adult cards only show when mature content is on. Janitor has no search: walk them through the "
+           "JanitorAI import page (character guide, \"JanitorAI\").",
            {"query": STR}, ["query"]),
         fn("bring_in_card", "Bring a card in from a Chub or Janitor link (or a Chub result's id) as a new "
            "character, with its picture and lorebook when it has them. Undo removes it.",

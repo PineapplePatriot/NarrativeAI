@@ -8,8 +8,11 @@ if (window.NATomato) NATomato.watch(() => busy, 'bulba');  // 🍅 a long Bulba 
 const STAGE_LABELS = { extras: 'Extras', taste: 'How replies read', preset: 'Your preset', persona: 'You in the story',
                        character: 'Your character', story: 'Story extras', done: 'Done' };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-// Light formatting for Bulba's messages: paragraphs, **bold**, *italics*
-const fmt = t => esc(t).split(/\n{2,}/).map(p => `<p>${p.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+// Light formatting for Bulba's messages: paragraphs, **bold**, *italics*, [links](https://… or /an/app/page) (only
+// those two kinds: a link opens in a new tab, so the setup stays where it is)
+const LINK = /\[([^\]\n]{1,120})\]\((https:\/\/[^\s()<>"]+|\/[^\s()<>"]*)\)/g;
+const fmt = t => esc(t).split(/\n{2,}/).map(p => `<p>${p.replace(LINK, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
     .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>').replace(/\n/g, '<br>')}</p>`).join('');
 // Samples are written by the user's model with their preset, which may colour speech with <font color> or use
 // <b>, <i>, <span style="color:...">: show those few tags as in a chat (everything else stays escaped)
