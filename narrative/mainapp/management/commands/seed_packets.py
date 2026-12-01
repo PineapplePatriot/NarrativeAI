@@ -179,7 +179,7 @@ class Command(BaseCommand):
         out.mkdir(parents=True, exist_ok=True)
         made = 0
         for seed, crop in G.CROPS.items():
-            if crop.get("base") or crop.get("variant"):  # a mutation's seed: drawn below, from its crop
+            if crop.get("base") or crop.get("variant") or crop.get("product"):  # a mutation's seed: drawn below, from its crop
                 continue
             rows = art.get("ripe_" + seed) or art.get("leafy")
             packet(rows, pal).save(out / f"{seed}.png")

@@ -58,7 +58,22 @@ CROPS = {  # seed id → what grows
     "tree_pear": {"name": "Pear", "hours": 96, "compost": 3, "tree": True, "regrow": 24},
     "tree_cherry": {"name": "Cherry", "hours": 84, "compost": 2, "tree": True, "regrow": 20, "plural": "cherries"},
     "tree_plum": {"name": "Plum", "hours": 90, "compost": 3, "tree": True, "regrow": 22},
+    # --- 🌷 flowers: for bouquets and the bees; they pollinate what grows around them (FLOWER_HELP) ---
+    "seed_rose": {"name": "Rose", "hours": 36, "compost": 3, "flower": True},
+    "seed_tulip": {"name": "Tulip", "hours": 18, "compost": 2, "flower": True},
+    "seed_lavender": {"name": "Lavender", "hours": 22, "compost": 2, "flower": True, "one": "sprig of lavender",
+                      "plural": "sprigs of lavender"},
+    "seed_poppy": {"name": "Poppy", "hours": 16, "compost": 2, "flower": True, "plural": "poppies"},
+    "seed_marigold": {"name": "Marigold", "hours": 14, "compost": 1, "flower": True},
+    "seed_forgetmenot": {"name": "Forget-me-not", "hours": 12, "compost": 1, "flower": True},
+    "seed_snowdrop": {"name": "Snowdrop", "hours": 20, "compost": 2, "flower": True, "season": (12, 1, 2)},
+    # --- made, not grown: what the garden gives besides crops (on the shelf like one; never planted) ---
+    "honey": {"name": "Jar of honey", "hours": 0, "compost": 0, "product": True, "one": "jar of honey", "plural": "jars of honey"},
 }
+FLOWERS = tuple(k for k, c in CROPS.items() if c.get("flower"))
+# 🐝 What a flower does for the patches next to it: every flower pollinates (mutations a little likelier), a marigold
+# keeps the pests off too (a chance of a second crop). A flower harvested next to a beehive brings a jar of honey.
+FLOWER_HELP = {"pollen": 1.25, "marigold": .2}
 # 🗺️ Places: the cottage garden, and what the cottage quest's second chapter opens (mainapp/tomato_house.py). Tiles
 # outside the cottage garden are keyed "<place>:x,y". The greenhouse grows everything faster; the orchard is for trees
 # (and trees grow nowhere else): a grown tree is picked again and again.
@@ -161,6 +176,21 @@ MUTATIONS = {
                     ("star_cherry", "🌟", "Star-shaped cherries", True)],
     "tree_plum": [("blue_plum", "🫐", "Midnight plums", False), ("giant_plum", "🟣", "A plum like a fist", False),
                   ("sleepy_plum", "😴", "A plum that dozes on the branch", True)],
+    # --- 🌷 flowers ---
+    "seed_rose": [("black_rose", "🖤", "A black rose", False), ("striped_rose", "🍬", "A rose striped like a sweet", False),
+                  ("bowing_rose", "🎩", "A rose that bows when you pass", True)],
+    "seed_tulip": [("parrot_tulip", "🦜", "A parrot tulip, feathered at the edges", False), ("twin_tulip", "🌷", "Two tulips on one stem", False),
+                   ("shy_tulip", "😴", "A tulip that closes when you look at it", True)],
+    "seed_lavender": [("white_lavender", "🤍", "White lavender", False), ("giant_lavender", "🪻", "Lavender as tall as you", False),
+                      ("humming_lavender", "🎵", "Lavender the bees sing to", True)],
+    "seed_poppy": [("white_poppy", "🤍", "A white poppy", False), ("giant_poppy", "🌺", "A poppy the size of a plate", False),
+                   ("dreaming_poppy", "✨", "A poppy that dreams out loud", True)],
+    "seed_marigold": [("red_marigold", "🔴", "A red marigold", False), ("twin_marigold", "🌼", "Twin marigolds", False),
+                      ("crowned_marigold", "👑", "A marigold that thinks it's a queen", True)],
+    "seed_forgetmenot": [("pink_forgetmenot", "🩷", "Pink forget-me-nots", False), ("giant_forgetmenot", "💙", "Forget-me-nots you can't miss", False),
+                         ("remembering_forgetmenot", "💭", "Forget-me-nots that remember everything", True)],
+    "seed_snowdrop": [("golden_snowdrop", "🌟", "A golden snowdrop", False), ("twin_snowdrop", "❄️", "Twin snowdrops", False),
+                      ("glass_snowdrop", "🔮", "A glass snowdrop", True)],
 }
 MUTANT = {mid: {"id": mid, "crop": crop, "emoji": e, "name": n, "rare": r} for crop, ms in MUTATIONS.items() for mid, e, n, r in ms}
 # Seeds of the variants: they grow like their crop (seed id "seed_<mutation id>")
@@ -320,6 +350,17 @@ def aura(g, key, n_rows=None):
     for d in near:
         kind, n, _ = DECOR_EFFECT[d]
         out[kind] = out[kind] * n if kind == "mutation" else out[kind] + n
+    blooms = set()  # 🌷 the flowers growing next to it (a flower doesn't count for itself)
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            t = g["tiles"].get(f"{pre}{x + dx},{y + dy}")
+            if (dx or dy) and t and t.get("kind") == "plant" and base(t.get("seed")) in FLOWERS:
+                blooms.add(base(t["seed"]))
+    if blooms:
+        out["mutation"] *= FLOWER_HELP["pollen"]
+        out["flowers"] = sorted(blooms)
+    if "seed_marigold" in blooms:
+        out["extra"] += FLOWER_HELP["marigold"]
     for k, cap in AURA_CAP.items():
         out[k] = min(cap, out[k])
     out["grow"] += AREAS[area].get("grow", 0)  # 🪟 the greenhouse, on top
@@ -481,6 +522,8 @@ def _harvest(g, m, key, by="", rng=None):
         _log(g, f"(The shelf is full of {crop['name'].lower()}s: that one went straight to the compost.)")
     elif near["extra"] and (rng or random.SystemRandom()).random() < near["extra"] and _shelve(g, base(tile["seed"])):
         _log(g, f"🌾 Nothing got pecked: a second {crop['name'].lower()} went on the shelf.")
+    if base(tile["seed"]) in FLOWERS and "beehive" in near["by"] and _shelve(g, "honey"):  # 🐝
+        _log(g, "🍯 The bees were busy: a jar of honey on the shelf.")
     return got
 
 
@@ -675,6 +718,9 @@ def act(user, body):
                 raise ValueError("Something is already there.")
             if pid not in CROPS or not m["items"].get(pid):
                 raise ValueError("You have no seeds of that kind. The Sauce-o-Matic does.")
+            season = CROPS[pid].get("season")
+            if season and timezone.localdate().month not in season:  # ❄️ snowdrops: winter only
+                raise ValueError(f"{CROPS[pid]['name']}s only grow in winter (December to February). Keep the seeds till then.")
             if bool(CROPS[pid].get("tree")) != bool(AREAS[area].get("trees")):
                 raise ValueError("Trees go in the orchard, and only trees do." if AREAS[area].get("trees")
                                  else "A tree needs the orchard.")
@@ -724,7 +770,7 @@ def public(score):
             crop = CROPS[t["seed"]]
             near = aura(g, key)
             speed = growth(t["seed"], m) + near["grow"]
-            item.update(near=[d for d in near["by"]], seed=t["seed"], look=base(t["seed"]), variant=crop.get("variant", ""), name=crop["name"], progress=round(p, 4), stage=stage(p),
+            item.update(near=[d for d in near["by"]], flowers=near.get("flowers", []), seed=t["seed"], look=base(t["seed"]), variant=crop.get("variant", ""), name=crop["name"], progress=round(p, 4), stage=stage(p),
                         left=int(max(0, (1 - p) * crop["hours"] * 3600 / speed)), rate=speed / (crop["hours"] * 3600))
         else:
             item["id"] = t.get("id")
@@ -750,5 +796,7 @@ def public(score):
             "prizes": {**{p["id"]: {"name": p["name"], "emoji": p["emoji"], "img": p.get("img", "")} for p in M.PRIZES
                           if p["kind"] in ("seed", "decor", "gardener")},
                        MINE: {"name": gardener_name(g, MINE), "emoji": "🧑‍🌾", "img": ""},
-                       **{sid: {"name": f"{MUTANT[mid]['name']} seeds", "emoji": MUTANT[mid]["emoji"]} for sid, mid in VARIANT_SEEDS.items()}},
+                       **{sid: {"name": f"{MUTANT[mid]['name']} seeds", "emoji": MUTANT[mid]["emoji"],
+                                "img": f"/static/img/tomato/seeds/{sid}.png"} for sid, mid in VARIANT_SEEDS.items()},
+                       "honey": {"name": "Jar of honey", "emoji": "🍯", "img": ""}},
             "keep": {"common": KEEP[False], "rare": KEEP[True]}}

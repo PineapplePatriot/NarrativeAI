@@ -18,6 +18,8 @@ NAME_MAX = 40
 STEMS = {  # what can go in, and as what
     "seed_sunflower": "flower",
     "seed_monster": "flower",
+    "seed_rose": "flower", "seed_tulip": "flower", "seed_poppy": "flower", "seed_snowdrop": "flower",
+    "seed_lavender": "flower", "seed_marigold": "flower", "seed_forgetmenot": "flower",
     "seed_carrot": "greens",
     "seed_tomato": "accent",
     "seed_basil": "greens",

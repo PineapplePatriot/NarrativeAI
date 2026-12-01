@@ -110,6 +110,23 @@
                 '.......g........', '.....lgggl......', '......lgl.......', '.......g........', '......bgb.......'],
         bloom: ['......F.F.......', '.....lgFgl......', '..F...lgl...F...', '.lgl...g...lgl..', '..lgl..g..lgF...', '...lgggggggl....',
                 '.......g........', '.....lgggl......', '......lgl.......', '.......g........', '......bgb.......'],
+        // 🌷 flowers (and the honey the bees make)
+        ripe_seed_rose: ['......rr........', '.....rRRr.......', '....rRrrRr......', '....rrRRrr......', '.....rrrr..l....', '......lg..lgl...',
+                '..lgl..g...l....', '.lgl...g........', '.......g........', '.......g........', '......bgb.......'],
+        ripe_seed_tulip: ['...m.....y......', '..mmm...yyy.....', '..mam...yhy.....', '..mmm...yyy.....', '...g.....g......',
+                '..lgl...lgl.....', '...g..l..g......', '...g.lgl.g......', '....gg.gg.......', '......g.........', '.....bgb........'],
+        ripe_seed_lavender: ['...p...p...p....', '..pPp.pPp.pPp...', '...p...p...p....', '..pPp.pPp.pPp...', '...g...g...g....',
+                '...g...g...g....', '...g...g...g....', '....g..g..g.....', '.....g.g.g......', '......ggg.......', '......bgb.......'],
+        ripe_seed_poppy: ['....rr..rr......', '...rrrrrrrr.....', '...rrrkkrrr.....', '...rrrkkrrr.....', '....rrrrrr......',
+                '......g.........', '......g...l.....', '......g..lgl....', '.....lg...g.....', '......g...g.....', '.....bgbbgb.....'],
+        ripe_seed_marigold: ['..ooo....ooo....', '.oOyOo..oOyOo...', '.oyyyo..oyyyo...', '.oOyOo..oOyOo...', '..ooo....ooo....',
+                '...g..l...g.....', '...g.lgl..g.....', '...gg.g..gg.....', '.....gggg.......', '.......g........', '......bgb.......'],
+        ripe_seed_forgetmenot: ['..u.u...u.u.....', '.uuyuu.uuyuu....', '..u.u...u.u.....', '....u.u.....u.u.', '...uuyuu...uuyuu',
+                '..g.u.u.g...u.u.', '..g..g..g....g..', '..lg.g.gl...g...', '....ggg.....g...', '.....g...gggg...', '....bgbbbgb.....'],
+        ripe_seed_snowdrop: ['....g.....g.....', '...gw....gw.....', '...www...www....', '...wlw...wlw....', '....w.....w.....',
+                '....g.....g.....', '...lg.....gl....', '..lgg.....ggl...', '....gg...gg.....', '......ggg.......', '......bgb.......'],
+        ripe_honey: ['................', '......TTTT......', '.....TttttT.....', '.....yYYYYy.....', '....yyyyyyyy....', '....yyhhyyyy....',
+                '....yyhyyyyy....', '....yyyyyyyy....', '....YyyyyyyY....', '.....YYYYYY.....', '................'],
         ripe_seed_tomato: ['......l.l.......', '.....lglgl......', '..l..rrlgl..l...', '.lgl.rRg...lgl..', '..lgl..g.rr.l...',
                 '...lgggggrRl....', '.rr....g........', '.rR..lgggl......', '......lgl.......', '.......g........', '......bgb.......'],
         ripe_seed_carrot: ['....l..l..l.....', '...lgl.gl.gl....', '....lglglgl.....', '.....lgggl......', '......ggg.......',
@@ -294,6 +311,8 @@
     const SHAPE = { seed_carrot: 'feather', seed_sunflower: 'stalk', seed_pumpkin: 'vine', seed_watermelon: 'vine', seed_monster: 'spiky',
         seed_peas: 'stake', seed_beet: 'rosette', seed_strawberry: 'rosette', seed_mandrake: 'rosette', seed_basil: 'shrub', seed_eggplant: 'shrub',
         seed_blueberry: 'shrub', seed_garlic: 'tuft', seed_wheat: 'tuft',
+        seed_rose: 'stalk', seed_tulip: 'tuft', seed_lavender: 'tuft', seed_poppy: 'stalk', seed_marigold: 'rosette',
+        seed_forgetmenot: 'rosette', seed_snowdrop: 'tuft',
         tree_apple: 'tree', tree_pear: 'tree', tree_cherry: 'tree', tree_plum: 'tree' };
     const CROP_LEAF = { seed_beet: { G: 'e' }, seed_eggplant: { G: 'P' }, seed_blueberry: { l: 'g', g: 'G', G: 'v' }, seed_garlic: { l: 'q', g: 'Q' },
         seed_mandrake: { l: 'g', g: 'G', G: 'T' }, seed_watermelon: { G: 'd' }, seed_chili: { g: 'G' }, seed_pepper: { l: 'g' },
@@ -301,11 +320,34 @@
         seed_wheat: { l: 'h', g: 'H' }, tree_pear: { G: 'd' }, tree_cherry: { G: 'e' }, tree_plum: { G: 'P' } };
     const FLOWER = { seed_tomato: 'y', seed_carrot: 'w', seed_sunflower: 'y', seed_pumpkin: 'y', seed_monster: 'm', seed_peas: 'w', seed_beet: 'y',
         seed_basil: 'w', seed_garlic: 'm', seed_strawberry: 'w', seed_eggplant: 'p', seed_pepper: 'w', seed_chili: 'w', seed_blueberry: 'a',
-        seed_watermelon: 'y', seed_mandrake: 'p', seed_wheat: 'h', tree_apple: 'm', tree_pear: 'w', tree_cherry: 'a', tree_plum: 'w' };
+        seed_watermelon: 'y', seed_mandrake: 'p', seed_wheat: 'h', tree_apple: 'm', tree_pear: 'w', tree_cherry: 'a', tree_plum: 'w',
+        seed_rose: 'r', seed_tulip: 'm', seed_lavender: 'p', seed_poppy: 'r', seed_marigold: 'o', seed_forgetmenot: 'u', seed_snowdrop: 'w' };
     // 🧬 A mutation looks like one from the sprout on: its leaves tinted (leaf), its ripe crop recoloured (ripe), its
     // flower (flower), a little effect (fx: glow, sparkle, stripes, legs, wink, face, zz, hat, twin,
     // notes, smoke, crown, scream) and a size (scale)
     const VARIANT = {
+        // 🌷 flowers
+        black_rose: { leaf: { l: 'd' }, flower: 'k', ripe: { r: 'N', R: 'k' } },
+        striped_rose: { leaf: { l: 'h' }, flower: 'a', ripe: { R: 'w' }, fx: 'stripes' },
+        bowing_rose: { leaf: { l: 'l' }, flower: 'r', ripe: {}, fx: 'hat' },
+        parrot_tulip: { leaf: { l: 'h' }, flower: 'y', ripe: { m: 'o', a: 'y', y: 'r', h: 'y' }, fx: 'stripes' },
+        twin_tulip: { leaf: { l: 'l' }, flower: 'm', ripe: {}, fx: 'twin' },
+        shy_tulip: { leaf: { l: 'd' }, flower: 'a', ripe: { m: 'a', y: 'a' }, fx: 'zz' },
+        white_lavender: { leaf: { l: 'c' }, flower: 'w', ripe: { p: 'w', P: 'c' } },
+        giant_lavender: { leaf: { l: 'p' }, flower: 'p', ripe: {}, scale: 1.4 },
+        humming_lavender: { leaf: { l: 'q' }, flower: 'v', ripe: { p: 'v', P: 'V' }, fx: 'notes' },
+        white_poppy: { leaf: { l: 'c' }, flower: 'w', ripe: { r: 'w' } },
+        giant_poppy: { leaf: { l: 'r' }, flower: 'r', ripe: {}, scale: 1.4 },
+        dreaming_poppy: { leaf: { l: 'v' }, flower: 'v', ripe: { r: 'v', k: 'y' }, fx: 'sparkle', glow: '120,120,255', night: true },
+        red_marigold: { leaf: { l: 'r' }, flower: 'r', ripe: { o: 'r', O: 'R' } },
+        twin_marigold: { leaf: { l: 'y' }, flower: 'o', ripe: {}, fx: 'twin' },
+        crowned_marigold: { leaf: { l: 'y', g: 'Y' }, flower: 'y', ripe: { o: 'y', O: 'Y' }, fx: 'crown' },
+        pink_forgetmenot: { leaf: { l: 'a' }, flower: 'a', ripe: { u: 'a' } },
+        giant_forgetmenot: { leaf: { l: 'u' }, flower: 'u', ripe: {}, scale: 1.4 },
+        remembering_forgetmenot: { leaf: { l: 'q' }, flower: 'U', ripe: { u: 'U' }, fx: 'notes' },
+        golden_snowdrop: { leaf: { l: 'y' }, flower: 'y', ripe: { w: 'y' }, fx: 'glow', glow: '255,214,90' },
+        twin_snowdrop: { leaf: { l: 'c' }, flower: 'w', ripe: {}, fx: 'twin' },
+        glass_snowdrop: { leaf: { l: 'q', g: 'Q' }, flower: 'q', ripe: { w: 'q' }, fx: 'sparkle', alpha: .75 },
         heart_tomato: { leaf: { l: 'm' }, flower: 'm', ripe: { r: 'm', R: 'r' }, fx: 'hearts' },
         stripy_tomato: { leaf: { l: 'h' }, flower: 'y', ripe: { R: 'y' }, fx: 'stripes' },
         golden_tomato: { leaf: { l: 'y', g: 'Y' }, flower: 'y', ripe: { r: 'y', R: 'Y' }, fx: 'glow', glow: '255,214,90' },
@@ -1000,7 +1042,8 @@
         }
         box.innerHTML = `<h3>${cropImg(t.seed, 22)} ${esc(t.name)}</h3>${t.variant ? `<p class="muted g-small">A mutation's seed: it comes out as itself
             ${Math.round(st.keep[st.almanac.find(a => a.id === t.variant)?.rare ? 'rare' : 'common'] * 100)}% of the time (with its seed back), otherwise as an ordinary ${esc(prizeOf(st.crops[t.seed].base).name.replace(/ seeds$/, '').toLowerCase())}.</p>` : ''}
-            ${(t.near || []).length ? `<div class="g-near"><span class="muted g-small">Helped by</span>${t.near.map(d => `<span class="g-chip" title="${esc((st.decor_effect || {})[d] || '')}">${prizePic(d, 18)} ${esc(prizeOf(d).name)}</span>`).join('')}</div>` : ''}<div id="gLive"></div>`;
+            ${(t.near || []).length ? `<div class="g-near"><span class="muted g-small">Helped by</span>${t.near.map(d => `<span class="g-chip" title="${esc((st.decor_effect || {})[d] || '')}">${prizePic(d, 18)} ${esc(prizeOf(d).name)}</span>`).join('')}</div>` : ''}
+            ${(t.flowers || []).length ? `<div class="g-near"><span class="muted g-small">Flowers beside it</span>${t.flowers.map(f => `<span class="g-chip" title="${f === 'seed_marigold' ? 'Pollinates (mutations a little likelier) and keeps the pests off (a chance of a second crop)' : 'Pollinates: mutations a little likelier'}">${cropImg(f, 18)} ${esc(st.crops[f].name)}</span>`).join('')}</div>` : ''}<div id="gLive"></div>`;
         paintTileLive();
     }
     function paintTileLive() {
@@ -1035,7 +1078,7 @@
         const items = Object.entries(st.basket);
         $('gBasket').innerHTML = items.length ? `<div class="g-basket">${items.map(([k, n]) => `<button type="button" class="g-bitem${armed === k ? ' armed' : ''}"
                 draggable="true" data-item="${k}" title="Drag it onto a patch, or tap it and then a patch">
-                <span class="e" title="${esc((st.decor_effect || {})[k] || '')}">${st.crops[k] ? cropImg(k, 24) : prizePic(k, 26)}</span><span>${esc(st.prizes[k] ? prizeOf(k).name : st.crops[k] ? st.crops[k].name + ' seeds' : k)}</span><b>×${n}</b></button>`).join('')}</div>`
+                <span class="e" title="${esc((st.decor_effect || {})[k] || '')}">${st.crops[k] ? `<img class="g-ci g-packet" src="/static/img/tomato/seeds/${esc(k)}.png" width="20" height="26" alt="">` : prizePic(k, 26)}</span><span>${esc(st.prizes[k] ? prizeOf(k).name : st.crops[k] ? st.crops[k].name + ' seeds' : k)}</span><b>×${n}</b></button>`).join('')}</div>`
             : '<p class="muted g-small">Empty. Seeds and decorations come from the Sauce-o-Matic.</p>';
         $('gBasket').insertAdjacentHTML('beforeend', `<p class="muted g-small">${items.length ? (armed ? `Now tap a free patch for the ${esc(prizeOf(armed).name.toLowerCase())}. ` : 'Drag a seed or a decoration onto a patch, or tap it and then a patch. ') : ''}Each tomato you throw at a chat or Bulba waters every plant: ${Math.round(st.water / 60)} minutes of growth.</p>`);
         const gard = (x, on) => `<div class="g-gard${on ? '' : ' resting'}"><span class="e">${prizeOf(x.id).emoji}</span><div><b>${esc(prizeOf(x.id).name)}</b><br>
@@ -1221,7 +1264,8 @@
     const WRAP_LOOK = { kraft: ['#c79a66', '#a8794a'], newspaper: ['#ece7da', '#9a958a'], lace: ['#fbf8f2', '#d9cfc0'], ribbon: null };
     function bouquetSvg(stems, wrap, size = 96) {
         // stems drawn as a fan: greenery at the back, flowers in the middle, the odd accent in front
-        const order = ['seed_carrot', 'seed_basil', 'seed_peas', 'seed_tomato', 'seed_strawberry', 'seed_blueberry', 'seed_chili', 'seed_sunflower', 'seed_monster'];
+        const order = ['seed_carrot', 'seed_basil', 'seed_peas', 'seed_lavender', 'seed_forgetmenot', 'seed_tomato', 'seed_strawberry', 'seed_blueberry',
+            'seed_chili', 'seed_marigold', 'seed_snowdrop', 'seed_tulip', 'seed_poppy', 'seed_rose', 'seed_sunflower', 'seed_monster'];
         const GREENS = ['seed_carrot', 'seed_basil', 'seed_peas'];
         const list = [];
         order.forEach(k => { for (let i = 0; i < (stems[k] || 0); i++) list.push(k); });
@@ -1253,6 +1297,26 @@
             } else if (p.k === 'seed_sunflower') {
                 for (let j = 0; j < 10; j++) { const a = j * 36 * Math.PI / 180; s += `<ellipse cx="${(p.x + Math.cos(a) * 7).toFixed(1)}" cy="${(p.y + Math.sin(a) * 7).toFixed(1)}" rx="4" ry="2.2" fill="#f6c62e" transform="rotate(${j * 36} ${(p.x + Math.cos(a) * 7).toFixed(1)} ${(p.y + Math.sin(a) * 7).toFixed(1)})"/>`; }
                 s += `<circle cx="${x}" cy="${y}" r="5" fill="#6b4022"/><circle cx="${x}" cy="${y}" r="2" fill="#8a5a33"/>`;
+            } else if (p.k === 'seed_rose') {  // 🌹 swirled petals
+                s += `<circle cx="${x}" cy="${y}" r="7" fill="#c8202a"/><path d="M${p.x - 4} ${p.y} q4 -6 8 0 q-4 5 -8 0Z M${p.x - 2} ${p.y - 1} q2 -3 4 0" stroke="#7a1218" stroke-width="1" fill="none"/>`
+                    + `<path d="M${p.x - 7} ${p.y + 6} q3 -3 6 0" stroke="#3f8f2f" stroke-width="2" fill="none"/>`;
+            } else if (p.k === 'seed_tulip') {  // 🌷 a cup
+                s += `<path d="M${p.x - 6} ${p.y - 6} l3 4 l3 -5 l3 5 l3 -4 q0 10 -6 11 q-6 -1 -6 -11Z" fill="#ff7aa8" stroke="#c94f7e" stroke-width=".8"/>`;
+            } else if (p.k === 'seed_lavender') {  // 🪻 a spike of tiny buds
+                for (let j = 0; j < 6; j++) s += `<ellipse cx="${(p.x + (j % 2 ? 1.5 : -1.5)).toFixed(1)}" cy="${(p.y - j * 3).toFixed(1)}" rx="2" ry="1.6" fill="#8e5ac8"/>`;
+            } else if (p.k === 'seed_poppy') {  // 🌺 four papery petals, a dark heart
+                [[-4, -3], [4, -3], [-4, 3], [4, 3]].forEach(([dx, dy]) => { s += `<circle cx="${p.x + dx}" cy="${p.y + dy}" r="5" fill="#e0352b"/>`; });
+                s += `<circle cx="${x}" cy="${y}" r="2.6" fill="#1d1b26"/>`;
+            } else if (p.k === 'seed_marigold') {  // 🌼 ruffled orange pom-pom
+                for (let j = 0; j < 12; j++) { const a = j * 30 * Math.PI / 180; s += `<circle cx="${(p.x + Math.cos(a) * 5).toFixed(1)}" cy="${(p.y + Math.sin(a) * 5).toFixed(1)}" r="3" fill="${j % 2 ? '#f07b1d' : '#f5a623'}"/>`; }
+                s += `<circle cx="${x}" cy="${y}" r="3" fill="#c9971a"/>`;
+            } else if (p.k === 'seed_forgetmenot') {  // 💙 a cluster of small blue stars
+                [[-4, 0], [3, -3], [2, 4]].forEach(([dx, dy]) => {
+                    for (let j = 0; j < 5; j++) { const a = j * 72 * Math.PI / 180; s += `<circle cx="${(p.x + dx + Math.cos(a) * 2).toFixed(1)}" cy="${(p.y + dy + Math.sin(a) * 2).toFixed(1)}" r="1.6" fill="#4aa8e8"/>`; }
+                    s += `<circle cx="${p.x + dx}" cy="${p.y + dy}" r="1" fill="#f5cf3a"/>`;
+                });
+            } else if (p.k === 'seed_snowdrop') {  // 🤍 a nodding white bell
+                s += `<path d="M${x} ${y} q4 -2 4 2" stroke="#3f8f2f" stroke-width="1.4" fill="none"/><path d="M${p.x + 1} ${p.y + 2} q3 -2 6 0 q-1 6 -3 7 q-2 -1 -3 -7Z" fill="#fbfbf7" stroke="#cfd6d0" stroke-width=".6"/>`;
             } else {  // a monstrous flower: spiky, purple, with a little mouth
                 let d = '';
                 for (let j = 0; j < 14; j++) { const a = j * Math.PI / 7, r = j % 2 ? 5 : 11; d += `${j ? 'L' : 'M'}${(p.x + Math.cos(a) * r).toFixed(1)} ${(p.y + Math.sin(a) * r).toFixed(1)}`; }

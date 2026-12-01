@@ -185,3 +185,4 @@
 .g-area { border: 1px solid rgba(127,127,127,.35); background: var(--na-surface-2, rgba(127,127,127,.08)); color: inherit; border-radius: 999px; padding: 6px 12px; cursor: pointer; font: inherit; }
 .g-area small { opacity: .7; }
 .g-area.on { background: #f5cf3a; color: #1d1b26; border-color: #c9971a; font-weight: 600; }
+.g-packet { image-rendering: pixelated; object-fit: contain; }
