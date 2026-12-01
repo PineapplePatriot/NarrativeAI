@@ -144,9 +144,10 @@ def _chub_card(user, path):
 # Janitor
 # ---------------------------------------------------------------------------
 
-JANITOR_BLOCKED = ("Janitor only shows cards to a logged-in browser, so I can't fetch it from here. Two ways that "
-                   "work: export it with a Janitor card exporter add-on in your own browser (it saves a .json or .png "
-                   "card) and send me the file with 📎, or open the card on Janitor and paste its definition "
+JANITOR_BLOCKED = ("Janitor only shows cards to a logged-in browser, so I can't fetch it from here. The app's "
+                   "JanitorAI import page (/main/import/janitor/, also the 📥 From JanitorAI button on the Characters "
+                   "page) has two ways that work, phones included: a bookmark button that sends the card from their "
+                   "own logged-in browser in one tap, or pasting the whole card page. Or they paste the definition "
                    "(personality, scenario, first message) to me, and I'll set it up from that.")
 
 
@@ -161,6 +162,14 @@ def _janitor_card(user, char_id):
         c = resp.json() or {}
     except ValueError:
         raise CardSiteError(JANITOR_BLOCKED)
+    return janitor_card_from(user, c)
+
+
+def janitor_card_from(user, c):
+    """Janitor's own description of a card (its API answer, read here or by their browser) -> (card bytes, name).
+    A definition its creator hid stays hidden."""
+    if not isinstance(c, dict):
+        raise CardSiteError("That didn't read as a Janitor card.")
     if (c.get("is_nsfw") or c.get("nsfw")) and not _mature(user):
         raise CardSiteError("That card is marked as adult. Switch mature content on first if you want it.")
     personality = c.get("personality") or ""

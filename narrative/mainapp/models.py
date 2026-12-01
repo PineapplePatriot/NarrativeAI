@@ -77,6 +77,8 @@ class Character(models.Model):
     sprite_originals = models.JSONField(default=dict, blank=True)  # {sprite name: file path before its cut-out}
     side_story = models.ForeignKey("Story", on_delete=models.CASCADE, null=True, blank=True, related_name="side_characters")
     # ↑ a side character Bulba made for one story: plays in its scenes, stays out of the library and the phone
+    # 👗 Other sets of its chat pictures (an AU, another scenario), picked per chat (see mainapp/outfits.py)
+    outfits = models.JSONField(default=dict, blank=True)
     # Which story trackers are on for this character, custom fields and layout (see mainapp/trackers.py)
     tracker_config = models.JSONField(default=dict, blank=True)
     # The character's look: {"bg": url, "music": {"url", "name"}, "dialogue_color": "#rrggbb" or "preset"}.
@@ -268,11 +270,23 @@ class TomatoScore(models.Model):
     synced_at = models.DateTimeField(null=True, blank=True)         # the last sync (for the throwing-speed limit)
     day = models.DateField(null=True, blank=True)                   # the day `day_wild` counts (UTC)
     day_wild = models.PositiveIntegerField(default=0)               # chat + Bulba throws counted that day
+    month = models.CharField(max_length=7, blank=True, default="")  # 🏆 the month `month_wild` counts ("2026-12", London)
+    month_wild = models.PositiveIntegerField(default=0, db_index=True)  # chat + Bulba throws that month: the leaderboard
     machine = models.JSONField(default=dict, blank=True)            # 🎰 the Sauce-o-Matic (mainapp/tomato_machine.py)
     garden = models.JSONField(default=dict, blank=True)             # 🌻 the garden (mainapp/tomato_garden.py)
 
     def __str__(self):
         return f"{self.user}: {self.wild} tomatoes"
+
+
+class TomatoMonth(models.Model):
+    """🏆 A leaderboard month that's over: its top three were given their free pulls (once; mainapp/tomatoes.py)."""
+    month = models.CharField(max_length=7, unique=True)
+    winners = models.JSONField(default=list, blank=True)  # [{"place", "user_id", "name", "wild", "pulls"}]
+    settled_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Tomato month {self.month}"
 
 
 class TomatoArt(models.Model):

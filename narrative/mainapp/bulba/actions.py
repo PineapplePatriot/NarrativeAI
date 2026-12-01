@@ -108,9 +108,23 @@ def apply(session, pid):
             character.save()
         p["undo"] = {"created": character.id}
         p["result"] = {"slug": character.slug}
+        copied = []
+        if data.get("based_on_id"):  # 🪞 a variant: the chosen parts of the original come along
+            from mainapp.bulba import variants
+            source = Character.objects.filter(author=user, id=data["based_on_id"]).first()
+            if source is not None:
+                copied, new_wb = variants.copy_from(source, character, data.get("bring") or [])
+                if new_wb:
+                    p["undo"]["worldbook"] = new_wb
         if session.mode == "setup":  # the new character is the one Bulba works on now (not one it looked at before)
             session.focus = character
-        note = f"{character.name} is ready to chat."
+        note = f"{character.name} is ready to chat." + (f" Copied from the original: {', '.join(copied)}." if copied else "")
+    elif p["kind"] == "outfit":  # 👗 the same character, other pictures
+        from mainapp.bulba import variants
+        try:
+            note = variants.apply_outfit(session, p)
+        except ValueError as e:
+            raise ProposalError(str(e))
     elif p["kind"] == "theme":
         from mainapp.bulba import lore
         try:
@@ -239,6 +253,9 @@ def undo(session, pid):
         if before.get("worldbook"):  # an imported card's own lore goes with it
             from mainapp.models import Worldbook
             Worldbook.objects.filter(author=user, id=before["worldbook"], characters__isnull=True).delete()
+    elif p["kind"] == "outfit":
+        from mainapp.bulba import variants
+        variants.undo_outfit(session, before)
     elif p["kind"] == "theme":
         from mainapp.bulba import lore
         lore.undo_theme(session, p)

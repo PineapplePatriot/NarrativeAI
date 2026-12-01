@@ -10,7 +10,11 @@ profile, and **?** (a tour of the page, or "What's this?": click anything to hav
 - **Home**: your characters and recent chats; the way in.
 - **Characters**: everyone you can chat with. Create one, or import a SillyTavern / Chub card (.png or .json) with
   its lore and text rules. Each character has an Edit page: description, personality, greetings, mood pictures
-  (sprites), voice, and its **Trackers** page.
+  (sprites), voice, and its **Trackers** page. **👗 Outfits** (on the Edit page): other sets of its pictures (a
+  Modern AU, a uniform, another story), each with its own moods and profile picture; each chat picks one in the pen
+  menu (✏️ → ⚙ This chat → 👗), other chats keep the usual pictures. Its pictures are uploaded or made there
+  (✨ Make, ↻ redo, ↻✎ redo with a note). Bulba can also make a new card from an existing one (an AU, another
+  version), bringing its pictures, lorebook, trackers, look or voices along.
 - **Worldbooks** (SillyTavern calls them lorebooks): facts about a world that enter the story only when they come
   up. Each entry has keywords; when a keyword appears in recent messages or the director's notes, the entry is
   added to what the AI reads (the persona and character description too, if the book's setting says so). Other
@@ -116,8 +120,9 @@ profile, and **?** (a tour of the page, or "What's this?": click anything to hav
 - The character's Edit page → 🧩 **Sections**: the card as sections (one person, several, or a world), each with its
   cost; 🎯 **Focus** (General, Plot, Relationship, Slice of life, Adventure, Horror, Erotica) tells Bulba where the
   card's words go; ✨ Fill empty ones.
-- Bulba can find cards: "find me a … card" searches Chub; a Chub or Janitor link brings that card in (adult cards
-  only with mature content on); RisuRealm cards come in as a file via 📎.
+- Bulba can find cards: "find me a … card" searches Chub; a Chub link brings that card in (adult cards
+  only with mature content on); RisuRealm cards come in as a file via 📎. JanitorAI cards: the import page
+  (/main/import/janitor/, "📥 From JanitorAI" on the Characters page) with a bookmark button or "paste the page".
 
 **Words people ask about**
 - Persona: who you are in the story (name and a description the AI reads).

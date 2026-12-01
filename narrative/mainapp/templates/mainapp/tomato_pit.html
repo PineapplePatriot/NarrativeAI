@@ -34,15 +34,17 @@
   <div class="radio-panel" id="radioPanel" hidden role="dialog" aria-label="Pit radio and sounds"></div>
 
   <section class="pit-box" id="boardBox" data-accent="board" data-url="{% url 'tomato_board' %}">
-    <div class="pit-box-head"><h2>🏆 Leaderboard</h2><span class="muted" id="boardPlayers"></span></div>
+    <div class="pit-box-head"><h2>🏆 Leaderboard <small class="muted" id="boardMonth"></small></h2><span class="muted" id="boardPlayers"></span></div>
+    <p class="muted board-prizes" id="boardPrizes"></p>
     <p class="muted">Tomatoes thrown at a chat or at Bulba while waiting for a reply. Throws here in the Pit and on the
       splat wall don't count: you have to earn these.</p>
     <div class="board-me">
-      <div><span class="board-big" id="boardMine">0</span> <span class="muted">at chats and Bulba</span>
+      <div><span class="board-big" id="boardMine">0</span> <span class="muted">this month at chats and Bulba</span>
         <small class="muted" id="boardRank"></small></div>
       <label class="wall-check"><input type="checkbox" id="boardJoin"> <span>Show me on the leaderboard (as <b>{{ request.user.username }}</b>)</span></label>
     </div>
     <ol class="board-list" id="boardList"></ol>
+    <p class="muted board-last" id="boardLast" hidden></p>
     <p class="muted board-empty" id="boardEmpty" hidden>Nobody's on it yet. Be the first to be seen throwing.</p>
   </section>
 
@@ -190,7 +192,7 @@
 <script src="{% static 'mainapp/js/splat_art.js' %}?v=2" data-scenes="{% static 'defaults/backgrounds/' %}"></script>
 {{ radio|json_script:"radioData" }}
 <script src="{% static 'mainapp/js/pit_sound.js' %}?v=2" data-music="{% static 'defaults/music/pit/' %}"></script>
-<script src="{% static 'mainapp/js/tomato_pit.js' %}?v=12"></script>
+<script src="{% static 'mainapp/js/tomato_pit.js' %}?v=13"></script>
 <script src="{% static 'mainapp/js/tomato_machine.js' %}?v=8"></script>
 </body>
 </html>

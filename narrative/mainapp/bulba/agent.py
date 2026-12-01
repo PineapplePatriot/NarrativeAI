@@ -7,7 +7,7 @@ from pathlib import Path
 
 from mainapp import ai_client, basics, cards, model_profiles, presets, starters, thinking, writing_quality, experiences
 from mainapp.trackers import TRACKERS as TRACKER_LIST
-from mainapp.bulba import analyst, cardsearch, control, doctor, flow, library, lore, rules, tune
+from mainapp.bulba import analyst, cardsearch, control, doctor, flow, library, lore, rules, tune, variants
 
 INSTRUCTIONS = Path(__file__).resolve().parent.parent / "data" / "bulba" / "instructions.md"
 GUIDES_DIR = Path(__file__).resolve().parent.parent / "data" / "bulba" / "guides"
@@ -289,6 +289,11 @@ TOOLS = [
         {"name": STR, "description": STR, "scenario": STR, "greeting": STR,
          "personality": STR, "example_dialogue": STR,
          "second_name": {"type": "string", "description": "Only for a card with several people: the second one's name"},
+         "based_on": {"type": "string", "description": "A variant of one of their characters (an AU, another version, "
+                      "another scenario): its name. Read it first with read_card. A NEW character is made; the "
+                      "original stays as it is"},
+         "bring": {"type": "array", "items": {"type": "string", "enum": list(variants.BRING)},
+                   "description": "With based_on: what to copy from the original on Apply (ask them which)"},
          "sections": {"type": "object", "description": (
              "The card as sections: {\"kind\": \"character\"|\"ensemble\"|\"simulation\", \"shared\": {key: text}, "
              "\"people\": [{\"name\": \"...\", \"sections\": {key: text}, \"temperament\": {\"pace\": "
@@ -305,6 +310,7 @@ TOOLS = [
     *cardsearch.tool_defs(_fn, STR),
     *lore.tool_defs(_fn, STR),
     *tune.tool_defs(_fn, STR),
+    *variants.tool_defs(_fn, STR),
     *control.tool_defs(_fn, STR),
     *rules.tool_defs(_fn, STR),
     doctor.CARD_EDIT_TOOL,
@@ -1090,6 +1096,13 @@ def tool_propose_character(session, args):
     payload = polish.clean_written(session.user, payload)  # the known AI habits out of the draft (the greeting most)
     payload["name"] = name
     payload["second_name"] = str(args.get("second_name") or "").strip()[:100]
+    source = variants.find(session.user, args.get("based_on")) if args.get("based_on") else None
+    if args.get("based_on") and source is None:
+        return {"error": f"No character called “{args.get('based_on')}” to base it on.",
+                "characters": variants._names(session.user)}, []
+    if source is not None:
+        payload["based_on_id"] = source.id
+        payload["bring"] = [b for b in args.get("bring") or [] if b in variants.BRING]
     if sections:
         payload["sections"] = sections
         others = [p["name"] for p in sections["people"][1:] if p["name"]]
@@ -1109,6 +1122,10 @@ def tool_propose_character(session, args):
     summary += ["First message:", payload["greeting"]]
     if payload["example_dialogue"]:
         summary += ["Example dialogue:", payload["example_dialogue"]]
+    if source is not None:  # 🪞 a variant: say what comes along, and that the original stays
+        brought = [variants.BRING[b] for b in payload["bring"]]
+        summary = [f"A new character based on {source.name} (who stays as they are)."
+                   + (" Copied over on Apply: " + "; ".join(brought) + "." if brought else "")] + summary
     p = _proposal(session, "character", f"Character: {name}", summary, payload)
     return {"proposal": p["id"], "status": "waiting for Apply"}, [{"type": "proposal", "id": p["id"]}]
 
@@ -1119,7 +1136,7 @@ HANDLERS = {
     "write_samples": tool_write_samples, "record_preference": tool_record_preference,
     "propose_extras": tool_propose_extras, "propose_preset": tool_propose_preset,
     "propose_persona": tool_propose_persona, "propose_character": tool_propose_character,
-    **library.HANDLERS, **cardsearch.HANDLERS, **lore.HANDLERS, **tune.HANDLERS, **control.HANDLERS, **rules.HANDLERS,
+    **library.HANDLERS, **cardsearch.HANDLERS, **lore.HANDLERS, **tune.HANDLERS, **variants.HANDLERS, **control.HANDLERS, **rules.HANDLERS,
     "propose_card_edit": doctor.tool_propose_card_edit,
     "clean_card_writing": doctor.tool_clean_card_writing,
     **analyst.HANDLERS,
@@ -1413,7 +1430,7 @@ def skip_stage(session):
 TURN_ENDING = {"offer_choices", "write_samples", "show_basics_form", "show_extras_form", "retry_reply",
                "propose_preset_edit", "propose_card_edit", "propose_lorebook", "propose_lore_edit", "propose_theme", "propose_control", "offer_card_upload", "propose_extras", "propose_preset", "propose_persona", "propose_character",
                "polish_message", "fix_automatically", "propose_memory_edit", "propose_text_rules",
-               *tune.TURN_ENDING, "propose_texting_lore", "propose_texting_profile", "propose_texting_chat", "propose_texting_look",
+               *tune.TURN_ENDING, *variants.TURN_ENDING, "propose_texting_lore", "propose_texting_profile", "propose_texting_chat", "propose_texting_look",
                "retry_texting_reply"}
 
 

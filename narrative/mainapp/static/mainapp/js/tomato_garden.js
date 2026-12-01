@@ -192,6 +192,32 @@
         hat_straw: ['..hhhh..', '..HHHH..', 'hhhhhhhh'],
         hat_top: ['.kkkk.', '.kkkk.', '.rrrr.', 'kkkkkk'],
     };
+    // 🧑‍🌾 Their own gardener, from the maker's parts (the server keeps the choice: tomato_garden.ME_OPTIONS). Letters are
+    // PAL colours: A hair, X hat, C shirt, s skin (swapped for the one they picked)
+    const MINE_HAT = {
+        none: [], straw: ['..hhhhhh..', 'hhHHHHHHhh'], cap: ['..XXXXX...', '..XXXXXXXX'], beanie: ['....X.....', '..XXXXXX..', '..XXXXXX..'],
+        flower: ['...mym....', '....m.....'], bow: ['..XX..XX..', '...XXXX...'],
+    };
+    const MINE_HAIR = {
+        short: { top: ['..AAAAAA..'], side: '.' }, long: { top: ['..AAAAAA..'], side: 'A' }, bun: { top: ['....AA....', '..AAAAAA..'], side: '.' },
+        spiky: { top: ['..A.A.A...', '..AAAAAA..'], side: '.' }, bald: { top: [], side: '.' },
+    };
+    function mineArt(look) {
+        const hair = MINE_HAIR[look.hair] || MINE_HAIR.short, side = hair.side;
+        const rows = [...(MINE_HAT[look.hat] || []), ...(look.hat === 'straw' || look.hat === 'cap' ? [] : hair.top),
+            `.${side}ssssss${side}.`, `.${side}skssks${side}.`, `.${side}ssssss${side}.`,
+            '..CCCCCC..', '.CCCCCCCC.', 'sCCCCCCCCs', '.CCCCCCCC.'];
+        const swap = { A: look.hair_color, X: look.hat_color, C: look.shirt, s: look.skin };
+        return rows.map(r => r.replace(/[AXCs]/g, ch => swap[ch] || ch));
+    }
+    const mineLegs = look => [['..DD..DD..', '..kk..kk..'], ['...DD.DD..', '...kk.kk..']].map(f => f.map(r => r.replace(/D/g, look.pants)));
+    let mineKey = '';
+    function dressMine(look) {
+        mineKey = 'gardener_mine:' + JSON.stringify(look);
+        ART.gardener_mine = mineArt(look);
+        LEGS.gardener_mine = mineLegs(look);
+    }
+
     // each tree's ripe sprite: the generic tree, its fruit (X) in the tree's colour
     [['tree_apple', 'r'], ['tree_pear', 'h'], ['tree_cherry', 'R'], ['tree_plum', 'p']].forEach(([id, c]) => { ART['ripe_' + id] = ART.ripe_tree.map(r => r.replace(/X/g, c)); });
     const LEGS = {  // two walking frames under each gardener
@@ -288,6 +314,8 @@
     const LINES = {
         gardener_farmer: ['Back in my day, tomatoes were thrown uphill.', 'Needs more water. Everything needs more water.', 'Good soil, this.'],
         gardener_frog: ['Ribbit. (Professionally.)', 'Basket is ready.', 'This is my job and I love it.'],
+        gardener_mine: ['Tomatoes first. Always tomatoes.', 'I talk to the tomatoes. They listen.', 'That one is nearly red!',
+                        'Do you like my outfit? You picked it.', 'I water the tomatoes twice. Just in case.'],
         gardener_robot: ['BEEP. WEED DETECTED. (It was a flower.)', 'HARVEST SCHEDULE: OPTIMAL.', 'BOOP.'],
         gardener_witch: ['♪ hmm hmm hmmm ♪', 'Sunflowers gossip, you know.', 'Grow, little one.'],
         gardener_death: ['Everything ripens in its time. I simply wait.', 'Lovely evening for it.', 'No, the flower bites. That is normal.',
@@ -339,6 +367,7 @@
         const fresh = !st;
         st = s; gotAt = Date.now();
         st.all = s.tiles;
+        if (st.me) dressMine(st.me);
         applyView();
         syncGardeners();
         paintSide();
@@ -377,15 +406,27 @@
     }
     const bits = [];  // droplets, notes, sparks
     function act(w) {
-        const n = { gardener_farmer: 5, gardener_witch: 2, gardener_robot: 3, gardener_frog: 0, gardener_death: 2, gardener_babbo: 4, visitor_dattore: 3 }[w.id] || 0;
+        const n = { gardener_farmer: 5, gardener_witch: 2, gardener_robot: 3, gardener_frog: 0, gardener_death: 2, gardener_babbo: 4, visitor_dattore: 3, gardener_mine: 3 }[w.id] || 0;
         for (let i = 0; i < n; i++) bits.push({ x: w.x + (w.flip ? -6 : 6), y: w.y - 10, vx: (Math.random() - .5) * 8 + (w.flip ? -8 : 8),
-            vy: -10 - Math.random() * 8, life: 1, kind: w.id === 'gardener_farmer' ? 'drop' : w.id === 'gardener_witch' ? 'note' : w.id === 'gardener_death' ? 'wisp' : w.id === 'gardener_babbo' ? 'snow' : 'spark' });
+            vy: -10 - Math.random() * 8, life: 1, kind: w.id === 'gardener_farmer' || w.id === 'gardener_mine' ? 'drop' : w.id === 'gardener_witch' ? 'note' : w.id === 'gardener_death' ? 'wisp' : w.id === 'gardener_babbo' ? 'snow' : 'spark' });
         if (w.id === 'gardener_frog') w.hop = 1;
         if (Math.random() < .3) { w.say = LINES[w.id][Math.floor(Math.random() * LINES[w.id].length)]; w.sayFor = 3.2; }
     }
+    // 👋 Left alone for a while (no pointer, no keys), the gardeners wave at the screen now and then
+    let lastActive = Date.now();
+    ['pointermove', 'pointerdown', 'keydown', 'scroll'].forEach(ev => addEventListener(ev, () => { lastActive = Date.now(); }, { passive: true }));
+    const WAVE_HI = ['Hello?', 'Still there?', '👋', 'Come and see the tomatoes!', 'Psst.'];
     function step(w, dt) {
         if (w.sayFor > 0) w.sayFor -= dt;
+        if (w.wave > 0) w.wave -= dt;
+        if (w.held) return;  // in their hand: no walking
         if (w.hop > 0) w.hop = Math.max(0, w.hop - dt * 2.5);
+        if (!w.visitor && Date.now() - lastActive > 20000 && !(w.wave > 0) && Math.random() < dt / 9) {
+            w.wave = 2.4; w.wait = Math.max(w.wait, 2.6); w.flip = false;
+            if (Math.random() < .5) { w.say = WAVE_HI[Math.floor(Math.random() * WAVE_HI.length)]; w.sayFor = 2.4; }
+            return;
+        }
+        if (w.wave > 0) return;
         if (w.wait > 0) { w.wait -= dt; if (w.wait <= 0) pickTarget(w); return; }
         const dx = w.tx - w.x, dy = w.ty - w.y, d = Math.hypot(dx, dy);
         if (d < 1) { if (w.goal === 'tend') act(w); w.wait = 1.5 + Math.random() * 3; return; }
@@ -608,13 +649,24 @@
             }
         });
         walkers.forEach(w => {
-            const body = sprite(w.id, ART[w.id]), legs = LEGS[w.id][moving && w.wait <= 0 ? Math.floor(w.frame) % 2 : 0];
-            const leg = sprite(w.id + '_l' + legs[0], legs), hop = Math.sin((w.hop || 0) * Math.PI) * 5;
-            things.push({ y: w.y, f: () => {
+            if (!ART[w.id]) return;
+            const name = w.id === 'gardener_mine' ? mineKey : w.id;  // re-dressed: a new picture, not the cached one
+            const walking = moving && w.wait <= 0 && !w.held;
+            const body = sprite(name, ART[w.id]), legs = LEGS[w.id][walking ? Math.floor(w.frame) % 2 : 0];
+            const leg = sprite(name + '_l' + legs[0], legs), hop = Math.sin((w.hop || 0) * Math.PI) * 5;
+            const lift = w.held ? 6 + Math.sin(sec * 9) * 1.5 : 0;  // picked up: off the ground, legs dangling
+            things.push({ y: w.held ? 999 : w.y, f: () => {
                 g.save();
-                const x = Math.round(w.x - 5), y = Math.round(w.y - body.height - leg.height - hop);
+                const x = Math.round(w.x - 5), y = Math.round(w.y - body.height - leg.height - hop - lift);
+                if (w.held) { g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x + 2, Math.round(w.y) - 1, 6, 1); }  // its shadow below
                 if (w.flip) { g.translate(x * 2 + 10, 0); g.scale(-1, 1); }
                 put(body, x, y); put(leg, x, y + body.height);
+                if (w.wave > 0) {  // 👋 a hand up, waving
+                    g.fillStyle = PAL.s;
+                    const up = Math.floor(sec * 6) % 2;
+                    g.fillRect(x + 10, y + body.height - 6 - up, 1, 3);
+                    g.fillRect(x + 10 + (up ? 1 : 0), y + body.height - 7 - up, 1, 1);
+                }
                 g.restore();
             } });
         });
@@ -667,8 +719,9 @@
             g.globalCompositeOperation = 'source-over';
         }
         bits.forEach(b => {
-            g.fillStyle = b.kind === 'drop' ? '#7cc0ff' : b.kind === 'note' ? '#d7b4ff' : b.kind === 'wisp' ? '#7ef0e6' : b.kind === 'snow' ? '#ffffff' : '#ffe066';
-            if (b.kind === 'note') { g.fillRect(b.x, b.y, 1, 3); g.fillRect(b.x - 1, b.y + 2, 1, 1); } else g.fillRect(b.x, b.y, 1, b.kind === 'drop' ? 2 : 1);
+            g.fillStyle = b.kind === 'drop' ? '#7cc0ff' : b.kind === 'note' ? '#d7b4ff' : b.kind === 'wisp' ? '#7ef0e6' : b.kind === 'snow' ? '#ffffff' : b.kind === 'heart' ? '#ff6b9a' : '#ffe066';
+            if (b.kind === 'heart') { const x = Math.round(b.x), y = Math.round(b.y); g.fillRect(x - 1, y, 1, 1); g.fillRect(x + 1, y, 1, 1); g.fillRect(x - 1, y + 1, 3, 1); g.fillRect(x, y + 2, 1, 1); }
+            else if (b.kind === 'note') { g.fillRect(b.x, b.y, 1, 3); g.fillRect(b.x - 1, b.y + 2, 1, 1); } else g.fillRect(b.x, b.y, 1, b.kind === 'drop' ? 2 : 1);
         });
         // speech bubbles, in normal-size text
         g.setTransform(1, 0, 0, 1, 0, 0);
@@ -709,12 +762,56 @@
     function cell(p) { const x = Math.floor((p.x - GX) / TT), y = Math.floor((p.y - GY) / TT); return st && x >= 0 && y >= 0 && x < st.cols && y < st.rows ? { x, y } : null; }
     cv.addEventListener('pointermove', (e) => { hover = cell(at(e)); });
     cv.addEventListener('pointerleave', () => { hover = null; });
+    // 🤚 Pick a gardener up and put it down somewhere else; on a plant, it works there first. A tap is a pat (hearts).
+    const PET = ['Hehe.', '♥', 'Again!', 'That tickles.', '*happy gardening noises*'];
+    const walkerAt = p => [...walkers.values()].find(w => Math.abs(w.x - p.x) < 7 && p.y < w.y + 2 && p.y > w.y - 26);
+    let drag = null, dragged = false;
+    cv.addEventListener('pointerdown', (e) => {
+        if (!st) return;
+        const p = at(e), w = walkerAt(p);
+        if (!w) return;
+        drag = { w, x0: p.x, y0: p.y, moved: false };
+        cv.setPointerCapture(e.pointerId);
+    });
+    cv.addEventListener('pointermove', (e) => {
+        if (!drag) return;
+        const p = at(e);
+        if (!drag.moved && Math.hypot(p.x - drag.x0, p.y - drag.y0) < 3) return;
+        if (!drag.moved) { drag.moved = true; drag.w.held = true; drag.w.say = drag.w.visitor ? 'Oh! Careful.' : 'Wheee!'; drag.w.sayFor = 1.5; }
+        e.preventDefault();
+        drag.w.x = Math.max(6, Math.min(W - 6, p.x));
+        drag.w.y = Math.max(30, Math.min(H - 2, p.y + 8));  // the feet just under the finger
+    });
+    function pat(w) {  // hearts, a happy hop and a word
+        for (let i = 0; i < 5; i++) bits.push({ x: w.x + (Math.random() - .5) * 8, y: w.y - 22, vx: (Math.random() - .5) * 10, vy: -16 - Math.random() * 10, life: 1.1, kind: 'heart' });
+        w.hop = 1;
+        const lines = Math.random() < .5 ? PET : LINES[w.id] || PET;
+        w.say = lines[Math.floor(Math.random() * lines.length)]; w.sayFor = 2.6;
+    }
+    const letGo = () => {
+        if (!drag) return;
+        const w = drag.w;
+        if (!drag.moved) pat(w);  // a tap (mouse or finger): a pat
+        if (drag.moved) {
+            dragged = true;  // the click that follows is the drop, not a pat
+            w.held = false; w.hop = 1;
+            const c = cell({ x: w.x, y: w.y - 4 }), t = c && tileAt(c.x, c.y);
+            if (t && t.kind === 'plant' && !w.visitor) {  // dropped on a plant: it tends that one first
+                w.tx = GX + c.x * TT + TT / 2 + (w.x < GX + c.x * TT + TT / 2 ? -9 : 9); w.ty = GY + c.y * TT + TT - 1;
+                w.goal = 'tend'; w.wait = 0;
+                w.say = (st.crops[t.seed] || {}).name ? `On it: the ${st.crops[t.seed].name.toLowerCase()}!` : 'On it!'; w.sayFor = 2.4;
+            } else { w.wait = 2 + Math.random() * 2; w.say = w.visitor ? 'Hmph.' : 'New spot. Nice.'; w.sayFor = 2; }
+        }
+        drag = null;
+    };
+    cv.addEventListener('pointerup', letGo);
+    cv.addEventListener('pointercancel', letGo);
     cv.addEventListener('click', (e) => {
         if (!st) return;
+        if (dragged) { dragged = false; return; }
         const p = at(e);
         if (p.x < bulba.x + 14 && p.y > bulba.y - 4) { bulba.say = LINES.bulba[Math.floor(Math.random() * LINES.bulba.length)]; bulba.sayFor = 3.5; return; }
-        const w = [...walkers.values()].find(w => Math.abs(w.x - p.x) < 7 && p.y < w.y + 2 && p.y > w.y - 26);
-        if (w) { w.say = LINES[w.id][Math.floor(Math.random() * LINES[w.id].length)]; w.sayFor = 3.2; return; }
+        if (walkerAt(p)) return;  // patted already, when the pointer came up
         sel = cell(p);
         if (armed && sel && !tileAt(sel.x, sel.y) && st.basket[armed]) { putDown(armed, sel); return; }
         paintTile();
@@ -748,8 +845,67 @@
         if (id && st && st.basket[id]) putDown(id, cell(at(e)));
     });
 
+    // 🧑‍🌾 The gardener maker: their own gardener's name and clothes, with a live picture
+    const MAKER_PARTS = [['hat', '🎩 Hat'], ['hat_color', 'Hat colour'], ['hair', '💇 Hair'], ['hair_color', 'Hair colour'],
+        ['skin', 'Skin'], ['shirt', '👕 Shirt'], ['pants', '👖 Trousers']];
+    const WORD = { none: 'None', straw: 'Straw hat', cap: 'Cap', beanie: 'Beanie', flower: 'A flower', bow: 'A bow',
+        short: 'Short', long: 'Long', bun: 'Bun', spiky: 'Spiky', bald: 'None' };
+    function openMaker() {
+        let look = { ...st.me };
+        const box = document.createElement('div');
+        box.className = 'g-maker-wrap';
+        const paint = () => {
+            box.innerHTML = `<div class="g-maker" role="dialog" aria-label="Dress up your gardener">
+                <div class="g-maker-top"><canvas id="gMakerPic" width="10" height="20"></canvas>
+                    <label>Name <input type="text" id="gMakerName" maxlength="24" placeholder="Your little gardener" value="${esc(look.name || '')}"></label></div>
+                ${MAKER_PARTS.map(([k, label]) => `<div class="g-maker-row"><span>${label}</span><div>${st.me_options[k].map(v => PAL[v] && !WORD[v]
+                    ? `<button type="button" class="g-swatch${look[k] === v ? ' on' : ''}" data-part="${k}" data-val="${v}" style="background:${PAL[v]}" aria-label="${k} ${v}"></button>`
+                    : `<button type="button" class="g-chip${look[k] === v ? ' on' : ''}" data-part="${k}" data-val="${v}">${WORD[v] || v}</button>`).join('')}</div></div>`).join('')}
+                <p class="muted g-small">Tomatoes grow 15% faster while it's at work. It's yours from the start.</p>
+                <div class="g-maker-btns"><button type="button" class="na-btn" data-maker-close>Cancel</button>
+                    <button type="button" class="na-btn na-primary" data-maker-save>Save</button></div></div>`;
+            const pc = box.querySelector('#gMakerPic'), art = mineArt(look), legs = mineLegs(look)[0], rows = [...art, ...legs];
+            pc.width = Math.max(...rows.map(r => r.length)); pc.height = rows.length;
+            const cx = pc.getContext('2d');
+            rows.forEach((r, y) => [...r].forEach((ch, x) => { if (PAL[ch]) { cx.fillStyle = PAL[ch]; cx.fillRect(x, y, 1, 1); } }));
+        };
+        box.addEventListener('click', async (e) => {
+            const b = e.target.closest('[data-part]');
+            if (b) { look = { ...look, name: box.querySelector('#gMakerName').value, [b.dataset.part]: b.dataset.val }; paint(); return; }
+            if (e.target.closest('[data-maker-close]') || e.target === box) { box.remove(); return; }
+            if (e.target.closest('[data-maker-save]')) {
+                look.name = box.querySelector('#gMakerName').value;
+                try { take(await call({ action: 'me_look', look })); box.remove(); paintSide(); }
+                catch (err) { if (window.NADialog) NADialog.alert(err.message); }
+            }
+        });
+        paint();
+        document.body.append(box);
+    }
+    const makerStyle = document.createElement('style');
+    makerStyle.textContent = `
+        .g-maker-wrap { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: grid; place-items: center; z-index: 60; padding: 16px; }
+        .g-maker { background: #1b1f2e; border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 16px; width: min(420px, 100%);
+            max-height: 90vh; overflow: auto; color: #eef; }
+        .g-maker-top { display: flex; gap: 14px; align-items: center; margin-bottom: 8px; }
+        .g-maker-top canvas { width: 60px; height: auto; image-rendering: pixelated; background: #2b3a2a; border-radius: 10px; padding: 6px; }
+        .g-maker-top label { display: flex; flex-direction: column; gap: 4px; flex: 1; font-size: 13px; }
+        .g-maker-top input { background: #0d1019; color: inherit; border: 1px solid rgba(255,255,255,.15); border-radius: 8px; padding: 6px 8px; }
+        .g-maker-row { display: grid; grid-template-columns: 92px 1fr; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; }
+        .g-maker-row > div { display: flex; flex-wrap: wrap; gap: 5px; }
+        .g-swatch { width: 22px; height: 22px; border-radius: 99px; border: 2px solid rgba(255,255,255,.15); cursor: pointer; padding: 0; }
+        .g-swatch.on { border-color: #fff; box-shadow: 0 0 0 2px #8b5cf6; }
+        .g-chip { background: none; color: inherit; border: 1px solid rgba(255,255,255,.18); border-radius: 99px; padding: 3px 9px; cursor: pointer; font-size: 12px; }
+        .g-chip.on { background: rgba(139,92,246,.3); border-color: #8b5cf6; }
+        .g-maker-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }`;
+    document.head.append(makerStyle);
+
+    // a finger on a gardener picks it up instead of scrolling the page
+    cv.addEventListener('touchstart', (e) => { const t = e.touches[0]; if (t && st && walkerAt(at(t))) e.preventDefault(); }, { passive: false });
+
     // Gardeners: three at work, the others in the shed
     $('gGardeners').addEventListener('click', async (e) => {
+        if (e.target.closest('[data-maker]')) { openMaker(); return; }
         const b = e.target.closest('[data-crew]');
         if (!b) return;
         b.disabled = true;
@@ -824,7 +980,7 @@
         $('gBasket').insertAdjacentHTML('beforeend', `<p class="muted g-small">${items.length ? (armed ? `Now tap a free patch for the ${esc(prizeOf(armed).name.toLowerCase())}. ` : 'Drag a seed or a decoration onto a patch, or tap it and then a patch. ') : ''}Each tomato you throw at a chat or Bulba waters every plant: ${Math.round(st.water / 60)} minutes of growth.</p>`);
         const gard = (x, on) => `<div class="g-gard${on ? '' : ' resting'}"><span class="e">${prizeOf(x.id).emoji}</span><div><b>${esc(prizeOf(x.id).name)}</b><br>
             <span class="muted">${esc(x.about)}</span><br><button type="button" class="na-btn g-crew" data-crew="${x.id}" data-on="${on ? '' : '1'}">
-            ${on ? '🛖 Send to the shed' : '🌱 Bring to work'}</button>${!on && st.gardeners.length >= st.crew_max ? '<span class="muted g-crew-why">The crew is full: send one to the shed first.</span>' : ''}</div></div>`;
+            ${on ? '🛖 Send to the shed' : '🌱 Bring to work'}</button>${x.id === 'gardener_mine' ? ' <button type="button" class="na-btn g-crew" data-maker="1">✏️ Dress up</button>' : ''}${!on && st.gardeners.length >= st.crew_max ? '<span class="muted g-crew-why">The crew is full: send one to the shed first.</span>' : ''}</div></div>`;
         const shed = st.shed || [];
         $('gGardeners').innerHTML = st.gardeners.length || shed.length
             ? `<p class="muted g-small">${st.crew_max} at work at a time; the rest rest in the shed.</p>`

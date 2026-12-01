@@ -2632,6 +2632,22 @@ function handleRefusal(d) {
     });
 }
 
+// 👗 The character's outfit in this chat: its pictures change, so the page loads again
+(function () {
+    const row = document.getElementById('outfitChoice');
+    if (!row) return;
+    row.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-outfit]');
+        if (!b || b.classList.contains('on')) return;
+        const resp = await fetch(window.location.href, {
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+            body: JSON.stringify({ action: 'set_outfit', outfit: b.dataset.outfit }),
+        });
+        const d = await resp.json().catch(() => ({}));
+        if (d.success) location.reload(); else showChatNotice(d.error || 'Could not change the outfit.');
+    });
+})();
+
 // 🖼 Chat style: the character's, one of the four for this chat, or plain; the effects switch is per browser
 (function () {
     const choice = document.getElementById('skinChoice');
