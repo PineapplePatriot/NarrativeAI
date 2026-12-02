@@ -365,6 +365,17 @@ def aura(g, key, n_rows=None):
     for k, cap in AURA_CAP.items():
         out[k] = min(cap, out[k])
     out["grow"] += AREAS[area].get("grow", 0)  # 🪟 the greenhouse, on top
+    # 🤝 neighbours who are friends help too (mainapp/tomato_village.py PERKS), on top of the decorations
+    from mainapp import tomato_village as V
+    own = base((g["tiles"].get(key) or {}).get("seed") or "")
+    if own in FLOWERS and V.friend(g, "rosa"):
+        out["grow"] += .2
+    if own in ("seed_pumpkin", "seed_sunflower") and V.friend(g, "pepper"):
+        out["extra"] += .25
+    if own == "seed_tomato" and V.friend(g, "lyuba"):
+        out["extra"] += .25
+    if V.friend(g, "corvin"):
+        out["mutation"] *= 1.25
     return out
 
 
@@ -704,7 +715,7 @@ def act(user, body):
         if action == "cook":
             return _locked(user, lambda g, m: K.cook(g, m, body.get("needs") if isinstance(body.get("needs"), dict) else {}))
         if action == "collect":
-            return _locked(user, lambda g, m: K.collect(g, m))
+            return _locked(user, lambda g, m: K.collect(g, m, stir=body.get("stir")))
         return _locked(user, lambda g, m: K.eat(g, m, str(body.get("id") or "")))
     if action in ("fair_enter", "fair_read", "stall_sell"):  # 🎪 the village fair (mainapp/tomato_fair.py)
         from mainapp import tomato_fair as F
@@ -717,7 +728,7 @@ def act(user, body):
     if action == "arrange":  # 💐 a bouquet from the shelf (mainapp/tomato_crafts.py)
         from mainapp import tomato_crafts as C
         return _locked(user, lambda g, m: C.arrange(g, m, body.get("stems") if isinstance(body.get("stems"), dict) else {},
-                                                    str(body.get("wrap") or ""), str(body.get("name") or "")))
+                                                    str(body.get("wrap") or ""), str(body.get("name") or ""), tie=body.get("tie")))
     if action == "build":  # 🏡 pay the compost and let Il Dattore build the next stage of the cottage
         from mainapp import tomato_house as H
         return _locked(user, lambda g, m: H.build(g, m))

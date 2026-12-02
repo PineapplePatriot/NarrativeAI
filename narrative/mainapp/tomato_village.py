@@ -16,6 +16,20 @@ from mainapp import tomato_garden as G
 ENABLED = True  # (tests about other things switch the daily visitor off)
 HEARTS_MAX = 10
 LETTER_AT = (3, 6, 10)
+# 🤝 At FRIEND_AT hearts a neighbour helps the garden for good (read by tomato_garden.aura and tomato_kitchen.cook)
+FRIEND_AT = 6
+PERKS = {
+    "rosa": "Sings to your flowers: they grow 20% faster.",
+    "pepper": "Lends his bees: pumpkins and sunflowers give an extra crop a quarter of the time.",
+    "mirela": "Shares her baker's tricks: the pot cooks a quarter faster.",
+    "corvin": "Brings shiny luck: mutations are a quarter more likely everywhere.",
+    "lyuba": "Knows her tomatoes: tomatoes give an extra crop a quarter of the time.",
+}
+
+
+def friend(g, who):
+    """Whether this neighbour is close enough to help the garden."""
+    return (((g.get("village") or {}).get("hearts") or {}).get(who) or 0) >= FRIEND_AT
 
 NEIGHBOURS = {
     "rosa": {
@@ -281,7 +295,8 @@ def public(g):
                     "max": HEARTS_MAX, "gifted_today": v["gifted"].get(k) == _today(),
                     "likes": [name_of(t) for t in v["learned"].get(k, []) if t in n["likes"]],
                     "dislikes": [name_of(t) for t in v["learned"].get(k, []) if t in n["dislikes"]],
-                    "next_letter": next((a for a in LETTER_AT if a > v["hearts"].get(k, 0)), None)} for k, n in NEIGHBOURS.items()],
+                    "next_letter": next((a for a in LETTER_AT if a > v["hearts"].get(k, 0)), None),
+                    "perk": PERKS.get(k, ""), "helping": v["hearts"].get(k, 0) >= FRIEND_AT, "friend_at": FRIEND_AT} for k, n in NEIGHBOURS.items()],
         "visitor": ({"who": here["who"], "name": NEIGHBOURS[here["who"]]["name"], "emoji": NEIGHBOURS[here["who"]]["emoji"],
                      "hello": here.get("hello", ""), "done": here.get("done", False),
                      "wants": f"{here['n']} × {_label(here['kind'], here['id'])}" if here["n"] > 1 else _label(here["kind"], here["id"]),

@@ -65,8 +65,12 @@ def _vase(g):
     return g["bouquets"]
 
 
-def arrange(g, m, stems, wrap, name):
-    """A bouquet from the shelf into the vase. Raises ValueError for the person."""
+TIE_ROUNDS = 3  # 🎀 the ribbon mini-game: two of three ties in time, one more star; all three, two more
+
+
+def arrange(g, m, stems, wrap, name, tie=None):
+    """A bouquet from the shelf into the vase. Raises ValueError for the person. `tie`: how many of the TIE_ROUNDS
+    ribbon ties were in time (None: tied without the game)."""
     vase = _vase(g)
     if len(vase) >= vase_max(g):
         raise ValueError(f"The vase holds {vase_max(g)} bouquets: give one to a neighbour first.")
@@ -84,7 +88,7 @@ def arrange(g, m, stems, wrap, name):
     if not STEMS_MIN <= total <= STEMS_MAX:
         raise ValueError(f"A bouquet takes {STEMS_MIN} to {STEMS_MAX} stems.")
     if not any(STEMS[k] == "flower" for k in picked):
-        raise ValueError("A bouquet needs at least one flower: a sunflower or a monstrous flower.")
+        raise ValueError("A bouquet needs at least one flower.")
     short = {k: n for k, n in picked.items() if g["shelf"].get(k, 0) < n}
     if short:
         raise ValueError(f"Not enough on the shelf: {G.describe(short)}.")
@@ -93,7 +97,8 @@ def arrange(g, m, stems, wrap, name):
     for k, n in picked.items():
         g["shelf"][k] -= n
     g["shelf"] = {k: v for k, v in g["shelf"].items() if v > 0}
-    c = charm(picked, wrap)
+    tied = min(TIE_ROUNDS, int(tie)) if str(tie).isdigit() else 0
+    c = min(5, charm(picked, wrap) + (2 if tied >= TIE_ROUNDS else 1 if tied >= 2 else 0))
     vase.append({"stems": picked, "wrap": wrap, "name": name, "charm": c, "at": int(G._now())})
     G._log(g, f"💐 You arranged “{name}”: {G.describe(picked)}, in {WRAPS[wrap]}. {'★' * c}")
     return c

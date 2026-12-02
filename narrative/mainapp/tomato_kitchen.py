@@ -203,6 +203,9 @@ def cook(g, m, needs):
     g["fine"] = {k: v for k, v in g["fine"].items() if v > 0}
     from mainapp import tomato_house as H
     minutes = total * MINUTES_PER_CROP // (2 if H.has(g, "oven") else 1)  # 🔥 the oven: twice as fast
+    from mainapp import tomato_village as V
+    if V.friend(g, "mirela"):  # 🥖 Mirela's tricks: a quarter faster
+        minutes = max(1, minutes * 3 // 4)
     g["pot"] = {"needs": needs, "recipe": _match(needs), "ready": int(G._now() + minutes * 60), "fine": fine}
     G._log(g, f"🍲 Into the pot: {G.describe(needs)}" + (f" ({fine} fine)" if fine else "") + f". Ready in {minutes} minutes.")
 
@@ -239,8 +242,12 @@ def hint(g, who="", rng=None, log=True):
     return rid
 
 
-def collect(g, m):
-    """The dish out of the pot, into the pantry (or, a failure, into the compost). Returns its name."""
+STIR_ROUNDS = 3  # 🥄 the stirring mini-game: all three in time and the dish comes out fine
+
+
+def collect(g, m, stir=None):
+    """The dish out of the pot, into the pantry (or, a failure, into the compost). Returns its name. `stir` is how
+    many of the STIR_ROUNDS stirs were in time (None: collected without stirring)."""
     _tidy(g)
     pot = g.get("pot")
     if not pot:
@@ -259,13 +266,16 @@ def collect(g, m):
     g["book"][rid] = g["book"].get(rid, 0) + 1
     import random
     from mainapp import tomato_house as H
-    fine = bool(pot.get("fine")) or (H.has(g, "spice_rack") and random.SystemRandom().random() < 1 / 3)  # 🧂
+    stirred = int(stir) if str(stir).isdigit() else 0
+    fine = (bool(pot.get("fine")) or stirred >= STIR_ROUNDS
+            or (H.has(g, "spice_rack") and random.SystemRandom().random() < 1 / 3))  # 🧂
     if g["pantry"].get(rid, 0) < PANTRY_MAX:
         g["pantry"][rid] = g["pantry"].get(rid, 0) + 1
         if fine:
             g["fine_dishes"][rid] = g["fine_dishes"].get(rid, 0) + 1
     g["hints"] = [h for h in g.get("hints") or [] if h != rid]
     G._log(g, f"{r['emoji']} {'A fine ' + r['name'].lower() if fine else r['name']} is ready. {r['line']}"
+              + (" 🥄 Stirred just right." if stirred >= STIR_ROUNDS else "")
               + (" 📖 A new recipe for the book!" if new and r.get("secret") else ""))
     return r["name"]
 

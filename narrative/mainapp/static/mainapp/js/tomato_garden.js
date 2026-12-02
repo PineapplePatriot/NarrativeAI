@@ -1019,6 +1019,8 @@
 
     // --- The side panel ---
     const prizeOf = (id) => (st.prizes[id] || { name: id, emoji: '❔' });
+    // ❤️ Friendship, drawn the same everywhere (the neighbours, the fair's judges): one heart for each, out of ten
+    const heartsRow = (n, max = 10) => `<span class="g-hrow">${'<i class="on">♥</i>'.repeat(Math.max(0, Math.min(n, max)))}${'<i>♥</i>'.repeat(Math.max(0, max - n))}</span>`;
     const prizePic = (id, size = 22) => prizeOf(id).img ? `<img class="g-pi" src="${esc(prizeOf(id).img)}" width="${size}" height="${size}" alt="">` : prizeOf(id).emoji;
     let tileKey = '';
     function paintTile() {
@@ -1075,6 +1077,13 @@
     function burstAt(c) {
         for (let i = 0; i < 14; i++) bits.push({ x: GX + c.x * TT + TT / 2, y: GY + c.y * TT + 6, vx: (Math.random() - .5) * 30, vy: -15 - Math.random() * 20, life: 1, kind: 'spark' });
     }
+    let gardPick = '';
+    $('gGardeners')?.addEventListener('click', (e) => {
+        const c = e.target.closest('[data-gpick]');
+        if (!c) return;
+        gardPick = gardPick === c.dataset.gpick ? '' : c.dataset.gpick;
+        paintSide();
+    });
     function paintSide() {
         $('gCompost').textContent = `♻ ${st.compost} compost`;
         const items = Object.entries(st.basket);
@@ -1083,14 +1092,20 @@
                 <span class="e" title="${esc((st.decor_effect || {})[k] || '')}">${st.crops[k] ? `<img class="g-ci g-packet" src="/static/img/tomato/seeds/${esc(k)}.png" width="20" height="26" alt="">` : prizePic(k, 26)}</span><span>${esc(st.prizes[k] ? prizeOf(k).name : st.crops[k] ? st.crops[k].name + ' seeds' : k)}</span><b>×${n}</b></button>`).join('')}</div>`
             : '<p class="muted g-small">Empty. Seeds and decorations come from the Sauce-o-Matic.</p>';
         $('gBasket').insertAdjacentHTML('beforeend', `<p class="muted g-small">${items.length ? (armed ? `Now tap a free patch for the ${esc(prizeOf(armed).name.toLowerCase())}. ` : 'Drag a seed or a decoration onto a patch, or tap it and then a patch. ') : ''}Each tomato you throw at a chat or Bulba waters every plant: ${Math.round(st.water / 60)} minutes of growth.</p>`);
-        const gard = (x, on) => `<div class="g-gard${on ? '' : ' resting'}"><span class="e">${prizeOf(x.id).emoji}</span><div><b>${esc(prizeOf(x.id).name)}</b><br>
-            <span class="muted">${esc(x.about)}</span><br><button type="button" class="na-btn g-crew" data-crew="${x.id}" data-on="${on ? '' : '1'}">
-            ${on ? '🛖 Send to the shed' : '🌱 Bring to work'}</button>${x.id === 'gardener_mine' ? ' <button type="button" class="na-btn g-crew" data-maker="1">✏️ Dress up</button>' : ''}${!on && st.gardeners.length >= st.crew_max ? '<span class="muted g-crew-why">The crew is full: send one to the shed first.</span>' : ''}</div></div>`;
-        const shed = st.shed || [];
-        $('gGardeners').innerHTML = st.gardeners.length || shed.length
-            ? `<p class="muted g-small">${st.crew_max} at work at a time; the rest rest in the shed.</p>`
-              + st.gardeners.map(x => gard(x, true)).join('')
-              + (shed.length ? `<div class="g-small muted g-shed-head">🛖 In the shed</div>` + shed.map(x => gard(x, false)).join('') : '')
+        // 🛖 The shed: who's at work as a row of faces, who's resting inside the shed; tap one for what they do
+        const shed = st.shed || [], everyone = [...st.gardeners.map(x => ({ ...x, on: true })), ...shed.map(x => ({ ...x, on: false }))];
+        if (!everyone.some(x => x.id === gardPick)) gardPick = '';
+        const chip = (x) => `<button type="button" class="g-gchip${x.on ? '' : ' resting'}${gardPick === x.id ? ' on' : ''}" data-gpick="${x.id}"
+            title="${esc(prizeOf(x.id).name)}" aria-pressed="${gardPick === x.id}"><span class="e">${prizeOf(x.id).emoji}</span><small>${esc(prizeOf(x.id).name.replace(/^(your|the|a|mr\.|sir) /i, '').split(/[ ,]/)[0])}</small></button>`;
+        const pick = everyone.find(x => x.id === gardPick);
+        $('gGardeners').innerHTML = everyone.length
+            ? `<div class="g-crewrow"><small class="muted">At work · ${st.gardeners.length} of ${st.crew_max}</small><div>${st.gardeners.map(x => chip({ ...x, on: true })).join('') || '<span class="muted g-small">Nobody. The garden waits.</span>'}</div></div>
+               <div class="g-shedhouse" aria-label="The shed"><div class="g-shedroof"></div><div class="g-shedwall">${shed.length ? shed.map(x => chip({ ...x, on: false })).join('') : '<span class="g-shedempty">empty</span>'}</div></div>
+               ${pick ? `<div class="g-gpick"><b>${prizeOf(pick.id).emoji} ${esc(prizeOf(pick.id).name)}</b><span class="muted">${esc(pick.about)}</span>
+                 <div><button type="button" class="na-btn g-crew" data-crew="${pick.id}" data-on="${pick.on ? '' : '1'}" ${!pick.on && st.gardeners.length >= st.crew_max ? 'disabled' : ''}>${pick.on ? '🛖 Send to the shed' : '🌱 Bring to work'}</button>
+                 ${pick.id === 'gardener_mine' ? '<button type="button" class="na-btn g-crew" data-maker="1">✏️ Dress up</button>' : ''}</div>
+                 ${!pick.on && st.gardeners.length >= st.crew_max ? '<small class="muted">The crew is full: send one to the shed first.</small>' : ''}</div>`
+                : '<p class="muted g-small">Tap someone to see what they do.</p>'}`
             : '<p class="muted g-small">None yet. Gardeners are the Sauce-o-Matic\'s legendaries: each one moves in and helps.</p>';
         $('gLog').innerHTML = st.log.length ? st.log.map(l => `<li>${esc(l.text)} <span class="muted">${new Date(l.at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></li>`).join('')
             : '<li class="muted">Nothing yet.</li>';
@@ -1203,11 +1218,79 @@
         if (body.action === 'cook') body.needs = Object.fromEntries(Object.entries(potPick).filter(([, n]) => n > 0));
         if (body.action === 'eat') body.id = b.dataset.id;
         if (body.action === 'grind') body.n = 1;
+        if (body.action === 'collect' && (st.kitchen || {}).pot) {  // 🥄 stir it out
+            const hits = await timingGame({ title: 'Stir the pot', icon: '🥄', verb: 'Stir!', theme: 'cook',
+                hint: 'Stir while the spoon is in the gold. All three in time, and the dish comes out fine.' });
+            if (hits !== null) body.stir = hits;
+        }
         try {
             take(await call(body));
             if (body.action === 'cook') Object.keys(potPick).forEach(s => delete potPick[s]);
         } catch (err) { if (window.NADialog) NADialog.alert(err.message); b.disabled = false; }
     });
+
+    // 🎯 A little timing game (stirring the pot, tying a bouquet's ribbon): a marker sweeps a track, and a tap while it's
+    // in the golden zone counts. Three rounds, each a little faster with a smaller zone. Resolves to the hits, or null
+    // when skipped (then it's done the ordinary way).
+    function timingGame({ title, hint, icon, verb, rounds = 3, theme = '' }) {
+        return new Promise((resolve) => {
+            const back = document.createElement('div');
+            back.className = 'g-mini-back';
+            back.innerHTML = `<div class="g-mini ${theme}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+                <b>${esc(title)}</b><small class="muted">${esc(hint)}</small>
+                <div class="g-mini-dots">${Array.from({ length: rounds }, () => '<i></i>').join('')}</div>
+                <div class="g-mini-track"><span class="g-mini-zone"></span><span class="g-mini-mark">${icon}</span></div>
+                <div class="g-mini-say" aria-live="polite">&nbsp;</div>
+                <div class="g-mini-btns"><button type="button" class="na-btn" data-mini-skip>Skip</button>
+                    <button type="button" class="na-btn na-primary" data-mini-go>${esc(verb)}</button></div></div>`;
+            document.body.append(back);
+            const track = back.querySelector('.g-mini-track'), zone = back.querySelector('.g-mini-zone'), mark = back.querySelector('.g-mini-mark');
+            const dots = [...back.querySelectorAll('.g-mini-dots i')], say = back.querySelector('.g-mini-say');
+            let round = 0, hits = 0, pos = 0, dir = 1, z0 = 0, z1 = 0, speed = 0, last = performance.now(), raf = 0, waiting = false, over = false;
+            const setRound = () => {
+                const width = Math.max(.12, .26 - round * .06);
+                z0 = .1 + Math.random() * (.8 - width); z1 = z0 + width;
+                speed = .7 + round * .35;  // track widths a second
+                zone.style.left = (z0 * 100) + '%'; zone.style.width = (width * 100) + '%';
+            };
+            const frame = (t) => {
+                const dt = Math.min(.05, (t - last) / 1000); last = t;
+                if (!waiting) {
+                    pos += dir * speed * dt;
+                    if (pos > 1) { pos = 2 - pos; dir = -1; }
+                    if (pos < 0) { pos = -pos; dir = 1; }
+                    mark.style.left = (pos * 100) + '%';
+                }
+                if (!over) raf = requestAnimationFrame(frame);
+            };
+            const finish = (val) => { over = true; cancelAnimationFrame(raf); removeEventListener('keydown', key); back.remove(); resolve(val); };
+            const tap = () => {
+                if (waiting || over) return;
+                const hit = pos >= z0 && pos <= z1;
+                hits += hit ? 1 : 0;
+                dots[round].className = hit ? 'hit' : 'miss';
+                say.textContent = hit ? ['Perfect!', 'Lovely!', 'Just right!'][round % 3] : ['A bit early…', 'Whoops!', 'Nearly!'][round % 3];
+                track.classList.remove('hit', 'miss'); void track.offsetWidth; track.classList.add(hit ? 'hit' : 'miss');
+                round++;
+                waiting = true;
+                setTimeout(() => {
+                    if (round >= rounds) {
+                        say.textContent = hits === rounds ? '✨ Flawless!' : hits ? `${hits} of ${rounds}` : 'Never mind: it still counts.';
+                        setTimeout(() => finish(hits), 700);
+                        return;
+                    }
+                    waiting = false; setRound();
+                }, 550);
+            };
+            const key = (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); tap(); } else if (e.key === 'Escape') finish(null); };
+            addEventListener('keydown', key);
+            back.querySelector('[data-mini-go]').addEventListener('click', tap);
+            track.addEventListener('pointerdown', tap);
+            back.querySelector('[data-mini-skip]').addEventListener('click', () => finish(null));
+            setRound(); raf = requestAnimationFrame(frame);
+            back.querySelector('[data-mini-go]').focus();
+        });
+    }
 
     // 🏘️ The neighbours (mainapp/tomato_village.py): today's visitor, friendship, gifts, letters
     function giftOptions() {
@@ -1229,7 +1312,7 @@
         const box = $('gVillage'), v = st.village;
         if (!box || !v) return;
         $('gLetterCount').textContent = v.unread ? `💌 ${v.unread} new letter${v.unread > 1 ? 's' : ''}` : '';
-        const hearts = (p) => '❤️'.repeat(Math.ceil(p.hearts / 2)) + '🤍'.repeat(Math.max(0, Math.ceil(p.max / 2) - Math.ceil(p.hearts / 2)));
+        const hearts = (p) => heartsRow(p.hearts, p.max);
         const vis = v.visitor, gifts = giftOptions();
         let html = vis ? `<div class="g-visitor${vis.done ? ' done' : ''}"><span class="e">${vis.emoji}</span><div><b>${esc(vis.name)} is here.</b>
                 <small>${esc(vis.hello)}</small><small class="muted">${vis.done ? 'You helped today. ❤️' : `Asks for: ${esc(vis.wants)}.`}</small></div>
@@ -1243,7 +1326,8 @@
                     : gifts.length ? `<div class="g-giftrow"><select data-gift-for="${p.id}">${gifts.map(o => `<option value="${o.v}">${esc(o.t)}</option>`).join('')}</select>
                         <button type="button" class="na-btn" data-village="gift" data-to="${p.id}">🎁 Give</button></div>`
                     : '<small class="muted">Nothing to give yet: harvest, cook or arrange something.</small>'}
-                ${p.next_letter ? `<small class="muted">A letter at ${p.next_letter} hearts.</small>` : ''}</div></div>`).join('')}</div>`;
+                ${p.next_letter ? `<small class="muted">A letter at ${p.next_letter} hearts.</small>` : ''}
+                ${p.perk ? `<small class="g-perk${p.helping ? ' on' : ''}">${p.helping ? '🤝 Helping:' : `🤝 At ${p.friend_at} hearts:`} ${esc(p.perk)}</small>` : ''}</div></div>`).join('')}</div>`;
         if ((v.letters || []).length) html += `<details class="g-letters"${v.unread ? ' open' : ''} data-letters><summary>💌 Letters (${v.letters.length})</summary>
             ${v.letters.map(l => `<div class="g-letter"><b>${l.emoji} ${esc(l.title)}</b> <small class="muted">from ${esc(l.name)}</small><p>${esc(l.text)}</p></div>`).join('')}</details>`;
         box.innerHTML = html;
@@ -1351,7 +1435,7 @@
         const have = Object.keys(c.stems).filter(k => shelf[k]);
         let html = `<div class="g-craft-cols"><div class="g-arrange"><h3 class="g-sub">Arrange a bouquet</h3>`;
         html += have.length ? `<p class="muted g-small">${c.min_stems} to ${c.max_stems} stems from the shelf, at least one flower. Variety makes it charming.</p>
-            <div class="g-potpick">${have.map(k => `<div class="g-potrow"><span class="e">${cropImg(k, 22)}</span><span>${label[k]} <small class="muted">(${shelf[k]})</small></span>
+            <div class="g-potpick">${have.map(k => `<div class="g-potrow"><span class="e">${cropImg(k, 22)}</span><span>${esc(label[k] || prizeOf(k).name.replace(/ (seeds|bulbs|cloves|runners|bush|sapling)$/i, ''))} <small class="muted">(${shelf[k]})</small></span>
                 <button type="button" class="na-btn" data-stem="${k}" data-d="-1" ${bunch[k] ? '' : 'disabled'}>−</button><b>${bunch[k] || 0}</b>
                 <button type="button" class="na-btn" data-stem="${k}" data-d="1" ${(bunch[k] || 0) < shelf[k] && total < c.max_stems ? '' : 'disabled'}>+</button></div>`).join('')}</div>
             <div class="g-wraps">${Object.entries(c.wraps).map(([k, t]) => `<label><input type="radio" name="gWrap" value="${k}" ${wrapPick === k ? 'checked' : ''}> ${esc(t)}</label>`).join('')}</div>
@@ -1376,8 +1460,10 @@
         if (!b) return;
         if (b.dataset.craft === 'postcard') { openPostcard(); return; }
         b.disabled = true;
+        const tie = await timingGame({ title: 'Tie the ribbon', icon: '🎀', verb: 'Tie!', theme: 'tie',
+            hint: 'Pull the ribbon while the bow is in the gold. Two in time: one more star. All three: two.' });
         try {
-            take(await call({ action: 'arrange', stems: Object.fromEntries(Object.entries(bunch).filter(([, n]) => n > 0)), wrap: wrapPick, name: ($('gBqName') || {}).value || '' }));
+            take(await call({ action: 'arrange', stems: Object.fromEntries(Object.entries(bunch).filter(([, n]) => n > 0)), wrap: wrapPick, name: ($('gBqName') || {}).value || '', tie: tie === null ? undefined : tie }));
             Object.keys(bunch).forEach(k => delete bunch[k]);
             if ($('gBqName')) $('gBqName').value = '';
             paintCrafts();
@@ -1519,7 +1605,7 @@
         const when = f.open ? (f.days_left ? `Judging on Sunday, in ${f.days_left} day${f.days_left > 1 ? 's' : ''}.` : 'Judging today!') : 'This week is judged: the next fair opens on Monday.';
         let html = `<p class="muted g-small">${when}</p>`;
         if (f.theme) html += `<div class="g-theme"><b>${f.theme.emoji} This month: ${esc(f.theme.name)}</b><small class="muted">Entries that fit score +${f.theme.bonus}: ${f.theme.likes.map(esc).join(', ')}.</small></div>`;
-        html += `<div class="g-judges">${f.judges.map(j => `<div class="g-judge"><b>${j.emoji} ${esc(j.name)}</b> <small class="muted">${'♥'.repeat(Math.min(j.hearts, 10)) || '♡'}</small>
+        html += `<div class="g-judges">${f.judges.map(j => `<div class="g-judge"><b>${j.emoji} ${esc(j.name)}</b> <span class="g-hearts" title="${j.hearts} of 10 hearts">${heartsRow(j.hearts, 10)}</span>
             <small>${j.likes.length ? `Likes ${j.likes.map(esc).join(', ')}.` : '<span class="muted">Their taste is a mystery: give them things, or make friends.</span>'}${j.dislikes.length ? ` <span class="muted">Not ${j.dislikes.map(esc).join(', ')}.</span>` : ''}</small></div>`).join('')}</div>`;
         html += `<div class="g-contests">${f.contests.map(c => {
             const opts = fairOptions(c.id);
