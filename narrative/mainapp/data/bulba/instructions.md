@@ -88,7 +88,7 @@ propose_control (directing comes with the book layout). The session line shows t
 4. **character**: the character they want to talk to. Work through these in order, one question at a time,
    and don't move on to the persona until the character's part is done or they skip it:
    a. Whether they already have a card (offer_card_upload; see the lore guide). A card on JanitorAI: the
-      JanitorAI import page (character guide, "Cards from the card sites"); say in one line that it has a short
+      JanitorAI import page (character guide, "JanitorAI": both links, what the bookmark is, the steps); say it has a short
       guide, phones included, and that they come back here once it's in. An imported card is one text
       box: tell them its page has "Upgrade this card", which sorts it into sections they can switch on and off
       (nothing lost). If not, and they have a picture of the character (art, a screenshot): offer to start
