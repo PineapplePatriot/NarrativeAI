@@ -1,5 +1,6 @@
 """Bulba's conversation loop and tools. See mainapp/data/bulba/instructions.md for its instructions."""
 import json
+import logging
 import random
 import re
 import uuid
@@ -1164,13 +1165,77 @@ def _check_budget(session):
         raise BudgetReached(f"This session reached its ${session.budget:.2f} limit.")
 
 
-def _trimmed(messages):
-    """The recent conversation, starting at a user message so tool calls and results stay paired."""
-    if len(messages) <= HISTORY_LIMIT:
-        return messages
-    tail = messages[-HISTORY_LIMIT:]
+HISTORY_CHARS = 120_000   # and at most this much text of it (long Ukrainian sessions, card texts in tool results)
+TOOL_CLIP = 6000          # a tool result's text kept in the history (the newest round keeps it whole)
+
+
+def _clean_calls(calls):
+    """Tool calls as providers check them: an id, type "function", a name, and arguments that are a JSON object
+    (a model's broken or cut-off arguments, kept in the history, would get every later request refused)."""
+    out = []
+    for i, c in enumerate(calls or []):
+        if not isinstance(c, dict):
+            continue
+        fn = c.get("function") if isinstance(c.get("function"), dict) else {}
+        try:
+            args = json.loads(fn.get("arguments") or "{}")
+        except (ValueError, TypeError):
+            args = None
+        out.append({"id": str(c.get("id") or f"call_{i}"), "type": "function",
+                    "function": {"name": str(fn.get("name") or "unknown"),
+                                 "arguments": json.dumps(args if isinstance(args, dict) else {}, ensure_ascii=False)}})
+    return out
+
+
+def _tidy(messages):
+    """Bulba's history in a shape every provider takes: no two user messages in a row (a message sent again after
+    failed turns), no empty assistant turns, no tool result without the call it answers."""
+    out, open_calls = [], set()
+    for m in messages:
+        if not isinstance(m, dict):
+            continue
+        role = m.get("role")
+        if role == "assistant":
+            if not str(m.get("content") or "").strip() and not m.get("tool_calls"):
+                continue
+            if m.get("tool_calls"):
+                m = {**m, "tool_calls": _clean_calls(m["tool_calls"])}
+            open_calls = {c.get("id") for c in m.get("tool_calls") or []}
+            out.append(m)
+        elif role == "tool":
+            if m.get("tool_call_id") in open_calls:
+                out.append(m)
+        elif role == "user":
+            if out and out[-1].get("role") == "user" and isinstance(out[-1].get("content"), str) \
+                    and isinstance(m.get("content"), str):
+                out[-1] = {**out[-1], "content": out[-1]["content"] + "\n\n" + m["content"]}
+            else:
+                out.append(m)
+            open_calls = set()
+        else:
+            out.append(m)
+    return out
+
+
+def _trimmed(messages, limit=None, chars=None, clip=None):
+    """The recent conversation, starting at a user message so tool calls and results stay paired: at most `limit`
+    messages and about `chars` of text, older tool results clipped to `clip` characters."""
+    limit, chars = limit or HISTORY_LIMIT, chars or HISTORY_CHARS
+    tail = list(messages[-limit:])
+    if clip:
+        last_user = max((i for i, m in enumerate(tail) if m.get("role") == "user"), default=0)
+        tail = [{**m, "content": m["content"][:clip] + " …(cut)"}
+                if m.get("role") == "tool" and i < last_user and len(str(m.get("content") or "")) > clip else m
+                for i, m in enumerate(tail)]
+    while len(tail) > 2 and sum(len(str(m.get("content") or "")) for m in tail) > chars:
+        tail = tail[1:]
     first_user = next((i for i, m in enumerate(tail) if m.get("role") == "user"), 0)
-    return tail[first_user:]
+    return _tidy(tail[first_user:])
+
+
+# A provider that turns the request itself away ("Invalid request parameters", too long for its window): once
+# more with a short, plain history before the error reaches them
+REJECTED = re.compile(r"\(400\)|\(413\)|invalid request|context length|too long|maximum context|token limit", re.I)
 
 
 def opening(session):
@@ -1544,11 +1609,18 @@ def run_turn(session, user_text, action_note=None, model_note=None):
             if in_chat:  # Bulba in a chat (the doctor) or in a messenger chat (texting): their own prompt and tools
                 from mainapp.bulba import doctor, texting
                 helper = texting if session.mode == "texting" else doctor
-            request = ([{"role": "system", "content": helper.system_prompt(session) if in_chat else system_prompt(session)}]
-                       + _trimmed(session.messages))
-            message, cost = ai_client.complete_message(session.user, "bulba", request,
-                                                       tools=helper.tools() if in_chat else TOOLS,
-                                                       tool_choice="auto", max_tokens=16000)
+            system = {"role": "system", "content": helper.system_prompt(session) if in_chat else system_prompt(session)}
+            tools = helper.tools() if in_chat else TOOLS
+            try:
+                message, cost = ai_client.complete_message(session.user, "bulba", [system] + _trimmed(session.messages, clip=TOOL_CLIP),
+                                                           tools=tools, tool_choice="auto", max_tokens=16000)
+            except ai_client.AIError as e:
+                if not REJECTED.search(str(e)):
+                    raise
+                logging.getLogger(__name__).warning("Bulba's request was turned away (%s): again with a short history", e)
+                message, cost = ai_client.complete_message(session.user, "bulba",
+                                                           [system] + _trimmed(session.messages, limit=16, chars=30_000, clip=1500),
+                                                           tools=tools, tool_choice="auto", max_tokens=6000)
             session.spent += cost or 0
             calls = message.get("tool_calls") or []
             content = (message.get("content") or "").strip()
@@ -1558,7 +1630,7 @@ def run_turn(session, user_text, action_note=None, model_note=None):
                 break  # nothing more to say; an empty assistant turn would only confuse some providers
             entry = {"role": "assistant", "content": content}
             if calls:
-                entry["tool_calls"] = calls
+                entry["tool_calls"] = _clean_calls(calls)  # kept as providers will accept them on the next turn
             session.messages.append(entry)
             if content:
                 new_events.append({"type": "bulba", "text": content})
