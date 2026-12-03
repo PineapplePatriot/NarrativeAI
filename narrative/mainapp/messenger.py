@@ -1757,7 +1757,7 @@ def build_messenger_prompt(user, thread, extra_instruction=""):
         sys_content += "\n\n" + linked
     try:  # 🌐 the Subtext posts these characters have seen
         from mainapp import subtext
-        seen = subtext.seen_block(user, chars)
+        seen = subtext.seen_block(user, chars, thread=thread)
     except Exception:
         seen = ""
     if seen:
@@ -3013,7 +3013,8 @@ def post_own_status(user, character, thread=None):
                            for m in msgs if m.get("text"))
     rt = real_time_context(thread) if thread is not None else {"clock": timezone.localtime(timezone.now()).strftime("%A %H:%M")}
     before = [f"- {s.get('emoji', '')} {s.get('text', '')}" + (f" [picture: {s['photo_prompt'][:80]}]" if s.get("photo_prompt") else "")
-              for s in (prof.get("stories") or [])[:8]]
+              for s in (prof.get("stories") or [])[:12]
+              if not s.get("thread_id") or thread is None or s.get("thread_id") == thread.id][:8]  # 🌍 this chat's world only
     here = scene_line(thread_data(thread), character.name) if thread is not None else ""
     import random as _rnd
     with_picture = _rnd.random() < 0.5  # 🖼️ the app decides (left to the model, it almost never adds one)

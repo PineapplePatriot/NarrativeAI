@@ -38,6 +38,13 @@
     { name: "🫣 Anxious overthinker", text: "Writes, deletes and rewrites (visible as quick follow-ups: \"sorry\", \"wait that sounded weird\", \"ignore that\"). Lots of \"haha\" and \"lol\" to soften, many question marks, double-checks plans. Notices when they get a short reply and asks if everything's okay." }
   ];
 
+  // 🌍 a status that grew out of one chat belongs to that chat's world: say which, when there's more than one with them
+  function storyChatTag(s) {
+    if (!s || !s.thread_id) return "";
+    var t = (STATE.threads || []).filter(function (x) { return x.id === s.thread_id; })[0];
+    return t ? ' <small style="opacity:.7">· from “' + esc(t.title) + '”</small>' : "";
+  }
+
   function apiPost(payload) {
     return fetch(window.TG_CFG.api, {
       method: "POST",
@@ -3694,7 +3701,7 @@
           return (
             '<div style="background:rgba(255,255,255,0.05);padding:10px 12px;border-radius:10px;font-size:13.5px;">' +
               '<div style="display:flex;justify-content:space-between;color:var(--tg-muted);font-size:11px;margin-bottom:4px;">' +
-                "<span>Status Update</span><span>" + esc(s.at || "") + "</span>" +
+                "<span>Status Update" + storyChatTag(s) + "</span><span>" + esc(s.at || "") + "</span>" +
               "</div>" +
               "<div>" + esc(s.emoji || "✨") + " " + formatMessageHtml(s.text || "") + "</div>" +
             "</div>"

@@ -9,7 +9,7 @@ from mainapp import messenger, subtext
 from mainapp.models import Character
 
 
-class SubtextTests(TestCase):
+class SubtextBase(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(username="poster", persona_name="Rowan")
         self.mira = Character.objects.create(author=self.user, name="Mira", slug="st-mira", description="Archivist.")
@@ -25,6 +25,8 @@ class SubtextTests(TestCase):
             r = self.api(action="generate_wave", **body)
         return r, model
 
+
+class SubtextTests(SubtextBase):
     def test_a_burner_is_seen_only_by_its_followers_and_who_knows(self):
         self.api(action="set_followers", owner=self.mira.slug, followers=[self.ivo.slug, "nobody"])
         answer = {"posts": [{"author": self.mira.slug, "account": "burner", "text": "Mira: Some people never return keys.",
@@ -96,7 +98,7 @@ class SubtextTests(TestCase):
         self.assertEqual(data["statuses"][0]["text"], "Closed early.")
 
 
-class SubtextMoreTests(SubtextTests):
+class SubtextMoreTests(SubtextBase):
     """Follows, habits, quotes, mentions, deletions, notes, and who knows on its own."""
     def put(self, author, account, text="Hi.", **extra):
         state = subtext.load(self.user)
@@ -224,7 +226,7 @@ class SubtextMoreTests(SubtextTests):
         turn.assert_not_called()  # once per post per chat
 
 
-class SubtextCrowdTests(SubtextTests):
+class SubtextCrowdTests(SubtextBase):
     def test_posts_have_kinds_and_strangers_scale_with_how_known_they_are(self):
         self.api(action="set_profile", owner=self.mira.slug, reach="famous")
         self.api(action="set_profile", owner=self.ivo.slug, reach="tiny")
@@ -270,3 +272,43 @@ class SubtextCrowdTests(SubtextTests):
     def test_a_famous_card_is_guessed_known(self):
         star = Character.objects.create(author=self.user, name="Lux", slug="st-lux", description="A famous pop star.")
         self.assertEqual(subtext.guess_reach(star), "known")
+
+
+class SubtextWorldsTests(SubtextBase):
+    """🌍 Two chats with the same character are two worlds: a post that grew out of one doesn't leak into the other."""
+
+    def setUp(self):
+        super().setUp()
+        self.a = messenger.create_thread(self.user, [self.mira])
+        self.b = messenger.new_chat_like(self.user, self.a)
+        for t, said in ((self.a, "landed in Paris!"), (self.b, "home alone tonight")):
+            data = messenger.thread_data(t)
+            data["messages"] = [{"id": "m" + str(t.id), "role": "assistant", "text": said, "ts": 1}]
+            messenger.save_thread_data(t, data)
+
+    def test_a_wave_reads_one_chat_and_its_post_belongs_to_it(self):
+        self.api(action="set_profile", owner=self.mira.slug, home=self.a.id)
+        answer = {"posts": [{"author": self.mira.slug, "kind": "about the chats", "account": "main", "text": "Croissants."},
+                            {"author": self.mira.slug, "kind": "hot take", "account": "main", "text": "Tea > coffee."}]}
+        r, model = self.wave(answer, character_slugs=[self.mira.slug])
+        prompt = model.call_args.args[1]
+        self.assertIn("landed in Paris", prompt)
+        self.assertNotIn("home alone tonight", prompt)  # the other chat is another world
+        posts = {p["text"]: p for p in r.json()["subtext"]["posts"]}
+        self.assertEqual(posts["Croissants."]["chat"], self.a.id)
+        self.assertNotIn("chat", posts["Tea > coffee."])  # a hot take fits every world
+        self.assertEqual(r.json()["subtext"]["homes"][self.mira.slug], self.a.id)
+        in_b = subtext.seen_block(self.user, [self.mira], thread=self.b)
+        self.assertNotIn("Croissants", in_b)
+        self.assertIn("Tea > coffee", in_b)
+        self.assertIn("Croissants", subtext.seen_block(self.user, [self.mira], thread=self.a))
+
+    def test_a_status_from_one_chat_isnt_shown_to_the_other(self):
+        prof = messenger.char_profile(self.mira)
+        messenger.save_char_profile(self.mira, {"stories": [{"id": "s1", "text": "Eiffel tower at night", "ts": 1, "thread_id": self.a.id}, *prof.get("stories", [])]})
+        with patch.object(messenger, "ask_json", return_value={"text": "quiet night in", "emoji": "🌙"}) as model:
+            messenger.post_own_status(self.user, self.mira, thread=self.b)
+        self.assertNotIn("Eiffel", model.call_args.args[1])
+        r = self.client.get(reverse("subtext_api"))
+        chats = {s["text"]: s.get("chat") for s in r.json()["subtext"]["statuses"]}
+        self.assertEqual(chats["Eiffel tower at night"], self.a.id)

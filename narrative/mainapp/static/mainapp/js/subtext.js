@@ -20,7 +20,7 @@
   }
 
   const SX = {
-    data: null, view: "feed", filter: "all", open: null, busy: "", error: "", note: "",
+    data: null, view: "feed", filter: "all", world: (() => {try {return +localStorage.getItem("sx-world") || 0;} catch (_) {return 0;}})(), open: null, busy: "", error: "", note: "",
     wave: {who: [], mode: "any", topic: ""}, compose: {account: "main", text: "", title: "", replies: true},
 
     root() {return document.getElementById("subtextRoot");},
@@ -104,8 +104,29 @@
     },
     profile(key) {this.keep(); this.view = "profile"; this.who = key; this.open = null; this.render(); this.root()?.scrollTo?.(0, 0);},
 
+    // 🌍 several chats with the same character are separate worlds: show one chat's (plus what fits every chat), or all
+    inWorld(item) {return !this.world || !item.chat || item.chat === this.world;},
+    setWorld(id) {
+      this.keep(); this.world = +id || 0;
+      try {localStorage.setItem("sx-world", String(this.world));} catch (_) { /* only for this visit */ }
+      this.render();
+    },
+    worldPicker() {
+      const chats = this.data.chats || [];
+      if (chats.length < 2) return "";
+      if (this.world && !chats.some((c) => c.id === this.world)) this.world = 0;
+      return `<label class="sx-world">🌍 World
+        <select class="sx-select" onchange="SUBTEXT.setWorld(this.value)" aria-label="Which chat's world to show">
+          <option value="0">All chats (may contradict)</option>
+          ${chats.map((c) => `<option value="${c.id}" ${this.world === c.id ? "selected" : ""}>${esc(c.title)}</option>`).join("")}</select>
+        <span class="sx-muted">Each chat is its own story; posts that grew out of a chat belong to it.</span></label>`;
+    },
+    chatTag(p) {
+      return p.chat ? `<span class="sx-kind" title="This post grew out of this chat, and belongs to its world">💬 ${esc(p.chat_title || "a chat")}</span>` : "";
+    },
+
     statusStrip() {
-      const list = this.data.statuses || [];
+      const list = (this.data.statuses || []).filter((s) => this.inWorld(s));
       if (!list.length) return "";
       return `<section class="sx-status" aria-label="Status updates">${list.map((s) => {
         const who = this.person(s.key);
@@ -116,10 +137,10 @@
     },
 
     feedView() {
-      const posts = (this.data.posts || []).filter((p) => this.filter === "all" ? true : this.filter === "mine" ? p.you_see
+      const posts = (this.data.posts || []).filter((p) => this.inWorld(p)).filter((p) => this.filter === "all" ? true : this.filter === "mine" ? p.you_see
         : this.filter === "burner" ? p.account === "burner" : this.filter === "aita" ? p.account === "aita" : true);
       const tab = (id, label) => `<button type="button" class="${this.filter === id ? "is-on" : ""}" onclick="SUBTEXT.setFilter('${id}')">${label}</button>`;
-      return `${this.statusStrip()}
+      return `${this.worldPicker()}${this.statusStrip()}
         ${this.composer()}
         <div class="sx-tabs" role="tablist">${tab("all", "Everything")}${tab("mine", "What you can see")}${tab("burner", "Locked")}${tab("aita", "AITA")}</div>
         ${posts.length ? posts.map((p) => this.card(p)).join("") : `<p class="sx-empty">Nothing here yet. Ask for new posts, or post something yourself.</p>`}`;
@@ -224,7 +245,7 @@
       return `<article class="sx-post sx-${esc(p.account)} ${p.deleted ? "sx-was-deleted" : ""}">
         ${p.account === "aita" ? `<span class="sx-av sx-av-letter" aria-hidden="true">?</span>` : this.avatar(who)}
         <div class="sx-post-body">
-          <div class="sx-by">${this.byline(p)} <span class="sx-muted">· ${esc(p.when)}</span> ${this.kindTag(p)}</div>
+          <div class="sx-by">${this.byline(p)} <span class="sx-muted">· ${esc(p.when)}</span> ${this.kindTag(p)}${this.chatTag(p)}</div>
           ${p.title ? `<div class="sx-title">${esc(p.title)}</div>` : ""}
           ${p.deleted ? `<div class="sx-deleted-tag">🗑 Deleted in the story</div>` : ""}
           <button type="button" class="sx-text" onclick="SUBTEXT.openPost('${esc(p.id)}')">${rich(p.text)}</button>
@@ -281,6 +302,15 @@
               <button type="button" class="sx-btn" onclick="SUBTEXT.moreReplies('${esc(p.id)}')" ${this.busy ? "disabled" : ""}>Get replies</button></p>`}`;
     },
 
+    homePicker(key) {
+      const theirs = (this.data.chats || []).filter((c) => c.members.includes(key));
+      if (key === "user" || theirs.length < 2) return "";
+      const home = this.data.homes?.[key];
+      return `<label class="sx-field">Their posts follow the chat <span class="sx-muted">(the others are other worlds: what happens there stays there)</span>
+        <select class="sx-select" onchange="SUBTEXT.setProfile('${esc(key)}', {home: this.value})">
+          ${theirs.map((c) => `<option value="${c.id}" ${home === c.id ? "selected" : ""}>${esc(c.title)}</option>`).join("")}</select></label>`;
+    },
+
     peopleView() {
       const everyone = [this.person("user"), ...this.characters()];
       return `<section class="sx-panel sx-people-intro"><h3>People</h3>
@@ -302,7 +332,7 @@
       const locked = this.data.burners?.[key]?.followers || [];
       const chips = (list, fn, on) => `<div class="sx-chips">${list.map((o) => `<button type="button" class="sx-chip ${on(o.key) ? "is-on" : ""}"
         aria-pressed="${on(o.key)}" onclick="${fn}('${esc(key)}', '${esc(o.key)}')">${esc(o.key === "user" ? "You" : o.name)}</button>`).join("")}</div>`;
-      const posts = (this.data.posts || []).filter((x) => x.author === key && x.account !== "aita");
+      const posts = (this.data.posts || []).filter((x) => x.author === key && x.account !== "aita" && this.inWorld(x));
       const bio = key === "user" ? "" : this.data.bios?.[key] || "";
       return `<button type="button" class="sx-btn sx-back" onclick="SUBTEXT.go('people')">← People</button>
         <section class="sx-profile">
@@ -315,6 +345,7 @@
                 ${[["often", "Often"], ["sometimes", "Sometimes"], ["rarely", "Rarely: only when something gets to them"], ["never", "Never (they only read)"]]
                   .map(([v, l]) => `<option value="${v}" ${(pr.pace || "sometimes") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
             <label class="sx-check sx-check-top"><input type="checkbox" ${pr.burner === false ? "" : "checked"} onchange="SUBTEXT.setProfile('${esc(key)}', {burner: this.checked})"> Has a locked account</label></div>`}
+          ${this.homePicker(key)}
           <label class="sx-field">How well-known ${key === "user" ? "you are" : "they are"} <span class="sx-muted">(strangers who like and reply)</span>
             <select class="sx-select" onchange="SUBTEXT.setProfile('${esc(key)}', {reach: this.value})">
               ${[["tiny", "Tiny: friends and a few randoms"], ["small", "Small: a little following"], ["known", "Known: lots of followers"], ["famous", "Famous: replies by the hundreds"]]
