@@ -124,7 +124,18 @@ the user, half-smiles, the trimmed banned list). Vexa's own versions confirm the
 Each phase is tested on the same long scenes with and without it (see `preset-style-test-plan.md`), checking
 escalation speed, emotional resets, knowledge leaks, and cost per 100 replies.
 
-## Questions for the owner
+## Decisions (owner, 2026-12-03)
+
+- **All twelve axes**, no cutting: relationships matter for story memory and for card definitions.
+- **Run alongside**: nothing is deleted; the current Relationships tracker and story memory stay as they are.
+- **A visible matrix**, like Vexa's codes at the end, made by the app (not printed by the chat model).
+- **Scope is the user's choice**: only their own relationships, or character↔character too.
+- **Cards carry it**: each person's temperament gets starting matrix values and a baseline mood; Bulba sets them
+  every time (onboarding, the Bulba page, in-chat Bulba, the Screen), not only sometimes.
+- Event list: drafted in `relationship-events-draft.md` (67 events) for review.
+- Start: wherever is most comfortable (suggested: relationships first).
+
+## Earlier questions (kept for the record)
 
 1. The 12 Greek axes or fewer? Molfar uses five numbers plus words; Vexa twelve. Twelve is richer but harder to
    read and correct. Suggestion: keep the twelve inside, show 4–6 summary words in the panel.
