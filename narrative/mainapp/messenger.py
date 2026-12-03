@@ -900,6 +900,9 @@ def thread_data(thread):
         "events": [e for e in (raw.get("events") or []) if isinstance(e, dict)],
         "scenario_override": str(raw.get("scenario_override") or "").strip()[:3000],
         "share_memory": raw.get("share_memory", True) is not False,
+        # 🧠 which roleplay chat each character remembers (slug → chat id; none: their latest)
+        "memory_from": {str(k)[:80]: int(v) for k, v in (raw.get("memory_from") or {}).items()
+                        if str(v).isdigit()} if isinstance(raw.get("memory_from"), dict) else {},
         "last_auto_at": raw.get("last_auto_at"),
         "leave_on_read": bool(raw.get("leave_on_read", False)),
         # 🌐 Subtext, asked when the chat starts: they post on their own after it, they text about posts
@@ -1591,7 +1594,12 @@ def active_model_texting_rules(user):
     }
 
 
-def _character_block(character, user, u_name=None, share=None, card_limit=3500):
+def remembered_chat(character, chat_id=None):
+    """The roleplay chat a texting chat remembers: the one picked for it, else the latest."""
+    return (character.chats.filter(id=chat_id).first() if chat_id else None) or character.chats.first()
+
+
+def _character_block(character, user, u_name=None, share=None, card_limit=3500, memory_chat=None):
     from mainapp.cards import fill_names, user_name
     u_name = u_name or user_name(user)
     prof = char_profile(character)
@@ -1615,7 +1623,7 @@ def _character_block(character, user, u_name=None, share=None, card_limit=3500):
     if prof["scenario"]:
         lines.append(f"Scenario: {fill_names(prof['scenario'], character.name, u_name)}")
     if (prof["share_memory"] if share is None else share):  # the chat's own choice wins (asked when it starts)
-        latest_chat = character.chats.first()
+        latest_chat = remembered_chat(character, memory_chat)
         if latest_chat:
             try:
                 c_data = chats.read(latest_chat)
@@ -1656,7 +1664,8 @@ def build_messenger_prompt(user, thread, extra_instruction=""):
     )
     taste_block = "" if model_info.get("compact") else writing_quality.helper_taste(user, habits=True)
 
-    char_blocks = "\n\n".join(_character_block(c, user, u_name=u_name, share=data["share_memory"]) for c in chars)
+    char_blocks = "\n\n".join(_character_block(c, user, u_name=u_name, share=data["share_memory"],
+                                                memory_chat=data["memory_from"].get(c.slug)) for c in chars)
     user_persona = (chat_persona.get("description") or getattr(user, "persona_description", "") or "").strip()
     user_stories = u_prof.get("stories") or []
     latest_user_story = f" | Latest status post: \"{user_stories[0].get('text', '')}\"" if user_stories else ""
@@ -3914,6 +3923,9 @@ def serialize_thread_full(thread, user):
             "edit_url": reverse("character", args=[c.slug]),  # ✏️ their roleplay card, from the chat's people panel
             "card_people": card_people(c),  # ✂️ several people on one card: offered a split
             "has_lorebook": bool(c.worldbook_id),
+            # 🧠 their roleplay chats, to pick which one this chat remembers
+            "rp_chats": [{"id": ch.id, "title": ch.title, "when": ch.time_update.strftime("%d %b %Y")}
+                         for ch in c.chats.all()[:20]] if c.author_id == user.pk else [],
             **prof,
         })
         stickers.extend(character_stickers(c))
@@ -3945,6 +3957,7 @@ def serialize_thread_full(thread, user):
         "events": data["events"],
         "scenario_override": data["scenario_override"],
         "share_memory": data["share_memory"],
+        "memory_from": data["memory_from"],
         "started": data["started"],
         "persona": data["persona"],
         "usual_persona": (getattr(user, "persona_name", "") or "").strip(),

@@ -443,7 +443,8 @@ def _build_char_roster(chars, user=None, context=None, looks=None, worn=None):
         p = messenger.char_profile(c)
         context = context or {}
         persona = messenger._character_block(c, user or c.author, u_name=context.get("user_name"),
-                                             share=context.get("share_memory") if c.author_id == (user or c.author).pk else False)
+                                             share=context.get("share_memory") if c.author_id == (user or c.author).pk else False,
+                                             memory_chat=(context.get("memory_from") or {}).get(c.slug))
         app = p.get("appearance_notes") or (c.description or "")
         lines.append(
             f"- {p['display_name']} (slug: `{c.slug}`, mode: {p['mode']})\n"

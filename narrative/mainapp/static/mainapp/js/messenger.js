@@ -966,6 +966,7 @@
           '<label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;cursor:pointer;margin-top:8px;">' +
             '<input type="checkbox" id="drwThreadShare" ' + (t.share_memory !== false ? "checked" : "") + ' style="margin-top:3px">' +
             "<span>🧠 <b>Share story memory with the roleplay chats</b></span></label>" +
+          '<div id="drwThreadMemFrom">' + memoryPicker(t, t.memory_from || {}) + "</div>" +
         "</div>" +
         '<div class="tg-field-group"><label>🕰️ The chat\'s clock</label>' +
           '<div style="font-size:13px;margin-bottom:6px;">' + (t.clock_offset ? "Set: it's <b>" + esc((t.real_time || {}).clock || "") + "</b> in this chat (it runs on from there)."
@@ -1019,11 +1020,7 @@
           '<input type="text" class="tg-input" id="drwThreadPersonaName" placeholder="Name" value="' + esc((t.persona || {}).name || "") + '">' +
           '<textarea class="tg-textarea" id="drwThreadPersonaDesc" placeholder="Who you are here">' + esc((t.persona || {}).description || "") + "</textarea>" +
           '<div class="tg-setup-row"><button type="button" class="tg-setup-ghost" onclick="TG.pickKnownPersona(' + t.id + ', this)">🎭 Someone I\'ve played before</button></div>' +
-          '<div class="tg-persona-pic">' + ((t.persona || {}).photo ? '<img src="' + esc(t.persona.photo) + '" alt="" onclick="TG.viewImage(this.src)">' : '<span class="tg-persona-nopic">🎭</span>') +
-            '<div><b>Their picture in this chat</b><small>Used for photos of you here and in its episodes. Save the words first.</small>' +
-            '<div class="tg-setup-row"><button type="button" class="tg-setup-ghost" onclick="TG.personaPicture(\'chat\', this)">🥔 Draw it, in this chat\'s art style</button>' +
-            '<button type="button" class="tg-setup-ghost" onclick="TG.personaPicture(\'plain\', this)">🥔 Draw it from the words alone</button>' +
-            '<label class="tg-setup-ghost">📤 Upload<input type="file" accept="image/*" hidden onchange="TG.personaUpload(this.files[0])"></label></div></div></div>' +
+          '<small style="color:var(--tg-muted)">Their picture is in the 👤 My profile tab.</small>' +
         "</div>" +
         '<div class="tg-save-bar">' +
           '<button type="button" class="tg-send-btn" style="flex:1;justify-content:center;" onclick="TG.saving(this, TG.saveThreadSettings)">💾 Save Chat & Look</button>' +
@@ -1035,7 +1032,10 @@
 
     // Tab "me": User Profile & Notifications
     var u = STATE.user_profile || {};
+    var at = STATE.active_thread;
     body.innerHTML =
+      (at ? '<div class="tg-field-group"><label>🎭 You in “' + esc(at.title) + '”' + ((at.persona || {}).name ? " (" + esc(at.persona.name) + ")" : "") + "</label>" + personaPicBlock(at) + "</div>" +
+        "<hr style='border:none;border-top:1px solid var(--tg-border);width:100%;'>" : "") +
       '<div class="tg-field-group">' +
         "<label>Your Telegram Display Name</label>" +
         '<input type="text" class="tg-input" id="drwMeName" value="' + esc(u.display_name || "") + '">' +
@@ -1332,9 +1332,32 @@
     btn.classList.toggle("tg-thinking", !!on);
     btn.setAttribute("aria-busy", on ? "true" : "false");
   }
+  // 🧠 which roleplay chat each of them remembers (none picked: their latest one)
+  function memoryPicker(t, picked, onchange) {
+    return (t.members || []).filter(function (m) { return (m.rp_chats || []).length; }).map(function (m) {
+      return '<label class="tg-memfrom">' + (t.members.length > 1 ? "<b>" + esc(m.name) + "</b> remembers " : "Remembers ") +
+        '<select class="tg-select" data-memfrom="' + esc(m.slug) + '"' + (onchange ? ' onchange="' + onchange + '"' : "") + ">" +
+        '<option value="">their latest roleplay chat</option>' +
+        m.rp_chats.map(function (c) { return '<option value="' + c.id + '"' + (String(picked[m.slug] || "") === String(c.id) ? " selected" : "") + ">" + esc(c.title) + " · " + esc(c.when) + "</option>"; }).join("") +
+        "</select></label>";
+    }).join("");
+  }
+  function memoryPicked(root) {
+    var out = {};
+    (root || document).querySelectorAll("[data-memfrom]").forEach(function (el) { if (el.value) out[el.getAttribute("data-memfrom")] = Number(el.value); });
+    return out;
+  }
+  // 🎭 your picture in the open chat (for photos of you here and in its episodes): in the My profile tab
+  function personaPicBlock(t) {
+    return '<div class="tg-persona-pic">' + ((t.persona || {}).photo ? '<img src="' + esc(t.persona.photo) + '" alt="" onclick="TG.viewImage(this.src)">' : '<span class="tg-persona-nopic">🎭</span>') +
+            '<div><b>Your picture in this chat</b><small>Used for photos of you here and in its episodes. Drawn from who you are in this chat (⚙️ Chat settings), or your usual persona.</small>' +
+            '<div class="tg-setup-row"><button type="button" class="tg-setup-ghost" onclick="TG.personaPicture(\'chat\', this)">🥔 Draw it, in this chat\'s art style</button>' +
+            '<button type="button" class="tg-setup-ghost" onclick="TG.personaPicture(\'plain\', this)">🥔 Draw it from the words alone</button>' +
+            '<label class="tg-setup-ghost">📤 Upload<input type="file" accept="image/*" hidden onchange="TG.personaUpload(this.files[0])"></label></div></div></div>';
+  }
   var groupCardSlug = null;  // 👥 whose card the group panel shows
   function startCard(t) {
-    var st = startState[t.id] || (startState[t.id] = { share: t.share_memory !== false, lor: !!t.leave_on_read, mode: t.group_mode || "conversation",
+    var st = startState[t.id] || (startState[t.id] = { share: t.share_memory !== false, mf: Object.assign({}, t.memory_from || {}), lor: !!t.leave_on_read, mode: t.group_mode || "conversation",
       sl: !!t.subtext_live, stt: !!t.subtext_talk, scenario: t.scenario_override || "",
       own: !!(t.persona && (t.persona.name || t.persona.description)), name: (t.persona || {}).name || "", desc: (t.persona || {}).description || "" });
     var who = t.is_group ? "them" : esc((t.members && t.members[0] && t.members[0].name) || "them");
@@ -1358,8 +1381,9 @@
       '<textarea rows="2" placeholder="How you know each other here, what\'s going on when it starts…" oninput="TG.startSet(' + t.id + ', \'scenario\', this.value, true)">' + esc(st.scenario) + "</textarea>" +
       '<div class="tg-setup-row"><button type="button" class="tg-setup-ghost" onclick="TG.startIdeas(' + t.id + ', \'scenario\', this)">🥔 Ideas from Bulba</button></div>' +
       ideas(st.scenarioIdeas, "startUseScenario")) +
-      "<p><b>🧠 Memory.</b> Should " + who + " remember what happened in your roleplay chats?</p>" +
+      "<p><b>🧠 Memory.</b> Should " + (t.is_group ? "they" : who) + " remember what happened in your roleplay chats?</p>" +
       '<div class="tg-start-row">' + radio("share", "true", st.share, "Yes, share story memory") + radio("share", "false", !st.share, "No, texting stands apart") + "</div>" +
+      (st.share ? memoryPicker(t, st.mf, "TG.startMem(" + t.id + ", this)") : "") +
       (t.is_group ? "<p><b>👥 How should the group talk?</b></p>" +
         '<div class="tg-start-row">' + radio("mode", "'conversation'", st.mode !== "lively", "💬 Conversation: they answer me, and each other now and then") +
         radio("mode", "'lively'", st.mode === "lively", "🎉 Lively: they talk among themselves as they like") + "</div>" : "") +
@@ -1993,9 +2017,13 @@
       st.own = true; st.name = cut[0].trim().slice(0, 80); st.desc = (cut.slice(1).join(" — ") || x).trim();
       st.personaIdeas = null; renderActiveThread();
     },
+    startMem: function (id, el) {
+      var st = startState[id]; if (!st) return;
+      if (el.value) st.mf[el.getAttribute("data-memfrom")] = Number(el.value); else delete st.mf[el.getAttribute("data-memfrom")];
+    },
     startSave: function (id) {
       var st = startState[id]; if (!st) return;
-      apiPost({ action: "thread_settings", thread_id: id, started: true, share_memory: st.share, leave_on_read: st.lor,
+      apiPost({ action: "thread_settings", thread_id: id, started: true, share_memory: st.share, memory_from: st.mf || {}, leave_on_read: st.lor,
                 subtext_live: !!st.sl, subtext_talk: !!st.stt,
                 ...(st.scenario ? {scenario_override: st.scenario} : {}),  // (left empty: whatever the setup wrote stays)
                 group_mode: st.mode || "conversation",
@@ -3281,6 +3309,7 @@
         subtext_talk: !!(document.getElementById("drwThreadSubtextTalk") || {}).checked,
         group_mode: (document.getElementById("drwThreadGroupMode") || {}).value || undefined,
         share_memory: !!(document.getElementById("drwThreadShare") || {}).checked,
+        memory_from: memoryPicked(document.getElementById("drwThreadMemFrom")),
         memory: (document.getElementById("drwThreadMemory") || {}).value || "",
         context_size: parseInt((document.getElementById("drwThreadContext") || {}).value || "30", 10),
         theme: (document.getElementById("drwThreadTheme") || {}).value || "",

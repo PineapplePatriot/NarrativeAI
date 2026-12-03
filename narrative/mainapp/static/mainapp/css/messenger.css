@@ -1889,3 +1889,6 @@ body.tg-bulba-open .tg-header-actions .tg-hdr-btn > span, body.tg-bulba-open #hd
 .tg-known-personas span { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13.5px; }
 .tg-known-personas small { color: var(--tg-muted); font-size: 12px; }
 .tg-known-personas em { font-style: normal; color: var(--tg-accent); font-size: 11.5px; }
+/* 🧠 which roleplay chat they remember */
+.tg-memfrom { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; margin: 6px 0 2px; }
+.tg-memfrom .tg-select { width: auto; max-width: 100%; flex: 1; min-width: 180px; }

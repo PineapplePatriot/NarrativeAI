@@ -5850,6 +5850,10 @@ def messenger_api(request):
             td["scenario_override"] = str(body.get("scenario_override") or "").strip()[:3000]
         if "share_memory" in body:
             td["share_memory"] = bool(body["share_memory"])
+        if isinstance(body.get("memory_from"), dict):  # 🧠 which roleplay chat each one remembers (their own chats only)
+            own = {c.slug: c for c in thread.characters.all()}
+            td["memory_from"] = {slug: int(cid) for slug, cid in body["memory_from"].items()
+                                 if slug in own and str(cid).isdigit() and own[slug].chats.filter(id=int(cid)).exists()}
         if "leave_on_read" in body:  # 🙈 per chat: they may answer up to 5 minutes later, when it fits
             td["leave_on_read"] = bool(body["leave_on_read"])
         for field in ("subtext_live", "subtext_talk"):  # 🌐 they post on their own / text about posts
