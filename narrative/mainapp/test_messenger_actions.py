@@ -11,6 +11,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
+from mainapp import messenger
 from mainapp.models import Character, MessengerThread
 
 
@@ -930,6 +931,22 @@ class SuggestTests(MessengerActionTests):
         with mock.patch("mainapp.messenger.ask_json", return_value={"ideas": []}):
             self.assertEqual(self.post(action="suggest", thread_id=tid, what="my_picture").status_code, 400)
 
+    def test_write_for_me_uses_the_draft_the_time_and_how_they_text(self):
+        tid = self.thread()
+        self.post(action="send_user_message", thread_id=tid, text="the market was packed today")
+        self.post(action="thread_settings", thread_id=tid, persona={"name": "Wren", "description": "a florist", "style": "all lowercase, no full stops"})
+        with mock.patch("mainapp.messenger.ask_json", return_value={"ideas": ["sorry cant make it tonight", "raincheck? tonight got away from me", "3rd"]}) as ask:
+            out = self.post(action="suggest", thread_id=tid, what="write", hint="say no to tonight nicely").json()
+        self.assertEqual(len(out["ideas"]), 2)
+        prompt = ask.call_args.args[1]
+        self.assertIn("say no to tonight nicely", prompt)
+        self.assertIn("all lowercase, no full stops", prompt)
+        self.assertIn("NOW:", prompt)  # ⏰ it knows what time it is and how long ago things were said
+        with mock.patch("mainapp.messenger.ask_json", return_value={"ideas": ["hey", "you up?"]}) as ask:
+            self.assertEqual(self.post(action="suggest", thread_id=tid, what="write").status_code, 200)  # from scratch
+        thread = MessengerThread.objects.get(id=tid)
+        self.assertEqual(messenger.thread_data(thread)["persona"]["style"], "all lowercase, no full stops")
+
 
 class RemindersPlusOneStyleTests(MessengerActionTests):
     test_the_page_opens = test_uploads_answer_json = test_texting_and_message_actions = None
@@ -1292,7 +1309,7 @@ class CanonSetupTests(MessengerActionTests):
         with mock.patch("mainapp.messenger.ask_json", return_value={"ideas": ["Mika — her flatmate", "b", "c"]}) as ask:
             out = self.post(action="suggest", thread_id=tid, what="persona").json()
         self.assertEqual(out["ideas"][0], "Mika — her flatmate")
-        self.assertIn("Suggest 3 different people", ask.call_args.args[1])
+        self.assertIn("Suggest 3 people", ask.call_args.args[1])
         full = {k: "x" for k in ("handle", "status_emoji", "bio", "modern_persona", "texting_style", "appearance_notes",
                                  "art_style_notes", "voice_id", "scenario", "first_text")}
         with mock.patch("mainapp.messenger.ask_json", return_value=full) as ask:

@@ -25,6 +25,19 @@
     return d.innerHTML;
   }
 
+  // 🖋 Texting habits, ready to tap and then tweak
+  var TEXT_HABITS = [
+    { name: "🌙 lowercase drifter", text: "All lowercase, almost no punctuation; full stops only when upset. Sends thoughts in 2–4 short bubbles instead of one. Fond of lol and idk; a long hahaha only when really amused. Rarely uses emoji, but a lone 🙃 or 💀 now and then. Replies fast when interested, trails off with \"..\" when not." },
+    { name: "📜 Proper punctuation", text: "Full sentences, correct capitals and punctuation, even in a one-word reply (\"Yes.\"). One message at a time, rarely more than three sentences. No slang, no abbreviations; might use a semicolon. Emoji almost never; a :) at most. Comes across formal or dry, warmer only through word choice." },
+    { name: "✨ Emoji storm", text: "Bubbly and fast. Plenty of emoji, sometimes 2–3 in a row (😭😭✨). CAPS for excitement (\"NO WAY\"), stretched words (\"sooooo\", \"pleaseee\"), lots of exclamation marks. Sends many quick bubbles, reacts before reading everything, uses voice-note energy in text." },
+    { name: "🧊 Dry one-liner", text: "Short replies, often one word: \"k\", \"sure\", \"lol no\". Lowercase, no emoji except an occasional 👍 that may read as passive-aggressive. Deadpan humour, sarcasm without markers. Leaves gaps before answering; never double-texts. Only gets longer when something really matters to them." },
+    { name: "📚 Paragraph texter", text: "Writes long, thoughtful single messages with full stops and commas, sometimes with line breaks or a P.S. Answers every question in order, adds context nobody asked for. Uses \"haha\" to soften things. Few emoji, mostly 😊 or ❤️. Apologises for the length." },
+    { name: "⚡ Chaotic typo", text: "Types too fast: typos left in or fixed with *corrections in the next bubble. Abbreviations (u, rn, tbh, omg, wdym), random caps, keysmashes (asdfghj) when flustered. Double- and triple-texts, changes topic mid-thought, forgets to answer questions." },
+    { name: "🕰 Old-fashioned", text: "Texts like a letter or an email: greets (\"Hello,\"), signs off, or uses ellipses... between... thoughts. Proper spelling, occasional odd capitals. Unsure of emoji, uses the classic ones (:-) or 🙂) or one that's slightly wrong for the moment. Doesn't know current slang and asks what it means." },
+    { name: "😏 Flirty teaser", text: "Playful and confident. Teasing questions, winks (😉, 😏), trailing \"hm?\" and \"...\" to leave things hanging. Mostly lowercase, a few well-placed caps for emphasis. Takes their time replying on purpose; answers a question with a question." },
+    { name: "🫣 Anxious overthinker", text: "Writes, deletes and rewrites (visible as quick follow-ups: \"sorry\", \"wait that sounded weird\", \"ignore that\"). Lots of \"haha\" and \"lol\" to soften, many question marks, double-checks plans. Notices when they get a short reply and asks if everything's okay." }
+  ];
+
   function apiPost(payload) {
     return fetch(window.TG_CFG.api, {
       method: "POST",
@@ -872,6 +885,7 @@
         '<div class="tg-field-group">' +
           "<label>Texting Fingerprint & Habits (Frankenstein voice guard)</label>" +
           '<textarea class="tg-textarea" id="drwCharStyle" style="min-height:60px;" placeholder="How they punctuate, capitalize, emoji habits, reply length…">' + esc(cur.texting_style || "") + "</textarea>" +
+          TG.habitChips("drwCharStyle") +
         "</div>" +
         '<div class="tg-field-group">' +
           "<label>Texting Scenario</label>" +
@@ -1019,6 +1033,8 @@
           "<label>🎭 Who you are in this chat (empty: your usual persona" + (t.usual_persona ? ", " + esc(t.usual_persona) : "") + ")</label>" +
           '<input type="text" class="tg-input" id="drwThreadPersonaName" placeholder="Name" value="' + esc((t.persona || {}).name || "") + '">' +
           '<textarea class="tg-textarea" id="drwThreadPersonaDesc" placeholder="Who you are here">' + esc((t.persona || {}).description || "") + "</textarea>" +
+          '<textarea class="tg-textarea" id="drwThreadPersonaStyle" style="min-height:54px;" placeholder="How you text here (empty: your usual way from 👤 My profile)">' + esc((t.persona || {}).style || "") + "</textarea>" +
+          TG.habitChips("drwThreadPersonaStyle") +
           '<div class="tg-setup-row"><button type="button" class="tg-setup-ghost" onclick="TG.pickKnownPersona(' + t.id + ', this)">🎭 Someone I\'ve played before</button></div>' +
           '<small style="color:var(--tg-muted)">Their picture is in the 👤 My profile tab.</small>' +
         "</div>" +
@@ -1054,6 +1070,11 @@
         "<label>Your Bio / Status (characters see when you change this!)</label>" +
         '<input type="text" class="tg-input" id="drwMeBio" value="' + esc(u.bio || "") + '" placeholder="Coffee first, questions later.">' +
         (STATE.active_thread ? '<button type="button" class="tg-fmt-btn" style="align-self:flex-start;margin-top:4px" onclick="TG.suggestInto(\'bio\', this, function (x) { document.getElementById(\'drwMeBio\').value = x; })">🥔 Suggest a bio</button><div class="tg-suggest" data-suggest-for="bio"></div>' : "") +
+      "</div>" +
+      '<div class="tg-field-group">' +
+        "<label>✍️ How you text (Bulba writes your texts like this; a chat's own persona can override it)</label>" +
+        '<textarea class="tg-textarea" id="drwMeStyle" style="min-height:60px;" placeholder="lowercase, no full stops, lots of “lol”, double-texts when nervous…">' + esc(u.texting_style || "") + "</textarea>" +
+        TG.habitChips("drwMeStyle") +
       "</div>" +
       "<hr style='border:none;border-top:1px solid var(--tg-border);width:100%;'>" +
       '<div style="font-weight:700;font-size:13px;">🔔 Notifications & Rich Media</div>' +
@@ -2700,12 +2721,14 @@
     },
 
     // 🥔 Stuck? Bulba's ideas, as chips: tap one to use it (it can still be changed before sending)
-    suggestInto: function (what, btn, use) {
+    suggestInto: function (what, btn, use, hint) {
       var t = STATE.active_thread; if (!t) return;
       var box = (btn.parentNode && btn.parentNode.querySelector('.tg-suggest[data-suggest-for="' + what + '"]')) || document.querySelector('.tg-suggest[data-suggest-for="' + what + '"]');
       var label = btn.innerHTML;
       thinking(btn, true);
-      apiPost({ action: "suggest", thread_id: t.id, what: what }).then(function (res) {
+      var ask = { action: "suggest", thread_id: t.id, what: what };
+      if (hint) ask.hint = hint;
+      apiPost(ask).then(function (res) {
         thinking(btn, false); btn.innerHTML = label;
         if (!box) return;
         box.innerHTML = res.ideas.map(function (x) { return '<button type="button">' + esc(x) + "</button>"; }).join("");
@@ -2721,8 +2744,36 @@
         row.setAttribute("data-suggest-for", "reply");
         var comp = document.querySelector(".tg-composer-row"); comp.parentNode.insertBefore(row, comp);
       }
-      if (row.innerHTML) { row.innerHTML = ""; return; }  // tap 🥔 again to hide them
+      row.setAttribute("data-suggest-for", "reply");
+      if (row.innerHTML && row.getAttribute("data-was") !== "write") { row.innerHTML = ""; return; }  // tap 🥔 again to hide them
+      row.setAttribute("data-was", "reply");
       TG.suggestInto("reply", btn, function (x) { var inp = document.getElementById("tgMessageInput"); inp.value = x; inp.focus(); });
+    },
+    // ✍️ Write for me: Bulba turns what's typed (a rough draft, or just "say no nicely") into a proper text, or writes one from scratch
+    writeForMe: function (btn) {
+      var row = document.getElementById("tgSuggestReply");
+      if (!row) {
+        row = document.createElement("div"); row.id = "tgSuggestReply"; row.className = "tg-suggest tg-suggest-reply";
+        var comp = document.querySelector(".tg-composer-row"); comp.parentNode.insertBefore(row, comp);
+      }
+      row.setAttribute("data-suggest-for", "write");
+      if (row.innerHTML && row.getAttribute("data-was") === "write") { row.innerHTML = ""; return; }
+      row.setAttribute("data-was", "write");
+      var inp = document.getElementById("tgMessageInput");
+      TG.suggestInto("write", btn, function (x) { inp.value = x; inp.focus(); }, inp.value.trim());
+    },
+    // 🖋 Texting habit presets: tap to fill (and then tweak) a "how they text" box
+    habitChips: function (id) {
+      return '<div class="tg-habit-chips">' + TEXT_HABITS.map(function (h, i) {
+        return '<button type="button" title="' + esc(h.text) + '" onclick="TG.useHabit(\'' + id + '\',' + i + ')">' + esc(h.name) + "</button>";
+      }).join("") + "</div>";
+    },
+    useHabit: function (id, i) {
+      var box = document.getElementById(id); if (!box) return;
+      var h = TEXT_HABITS[i];
+      if (box.value.trim() && !confirm("Replace what's written with “" + h.name + "”?\n(Cancel adds it underneath.)")) box.value = box.value.trim() + "\n" + h.text;
+      else box.value = h.text;
+      box.focus();
     },
 
     replySoon: function () {
@@ -3363,7 +3414,8 @@
           var out = {}; rows.forEach(function (r) { out[r.getAttribute("data-place")] = r.value; }); return out;
         })(),
         persona: { name: (document.getElementById("drwThreadPersonaName") || {}).value || "",
-                   description: (document.getElementById("drwThreadPersonaDesc") || {}).value || "" },
+                   description: (document.getElementById("drwThreadPersonaDesc") || {}).value || "",
+                   style: (document.getElementById("drwThreadPersonaStyle") || {}).value || "" },
         events: t.events || [],
       }).then(function (res) {
         STATE.active_thread = res.thread;
@@ -3435,6 +3487,7 @@
         status_emoji: document.getElementById("drwMeEmoji").value,
         handle: document.getElementById("drwMeHandle").value,
         bio: document.getElementById("drwMeBio").value,
+        texting_style: (document.getElementById("drwMeStyle") || {}).value || "",
         in_app_toasts: document.getElementById("drwMeToast").checked,
         browser_notifications: document.getElementById("drwMeBrowserNotif").checked,
         spontaneous_texts: document.getElementById("drwMeSpontaneous").checked,

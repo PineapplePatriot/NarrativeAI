@@ -5865,7 +5865,10 @@ def messenger_api(request):
             td["group_mode"] = body["group_mode"]
         if isinstance(body.get("persona"), dict):  # 🎭 who they are in this chat ({} = their usual persona)
             photo = "" if body["persona"].get("photo") == "" else (td.get("persona") or {}).get("photo", "")
+            style = str(body["persona"].get("style") if "style" in body["persona"] else (td.get("persona") or {}).get("style") or "").strip()[:2000]
             td["persona"] = {k: str(body["persona"].get(k) or "").strip() for k in ("name", "description")}
+            if style:
+                td["persona"]["style"] = style  # ✍️ how they text in this chat (else their usual way)
             if photo and (td["persona"]["name"] or td["persona"]["description"]):
                 td["persona"]["photo"] = photo  # 🖼️ their picture stays with the persona while its words change
         if body.get("clock"):  # 🕰️ the chat's own clock (real, resume, or a date and time)
@@ -6030,7 +6033,7 @@ def messenger_api(request):
         thread = MessengerThread.objects.filter(user=request.user, id=body.get("thread_id")).prefetch_related("characters").first()
         if not thread:
             return JsonResponse({"error": "Chat not found."}, status=404)
-        what = body.get("what") if body.get("what") in ("reply", "my_picture", "their_picture", "reminders", "status", "bio", "persona", "scenario") else "reply"
+        what = body.get("what") if body.get("what") in ("reply", "write", "my_picture", "their_picture", "reminders", "status", "bio", "persona", "scenario") else "reply"
         try:
             ideas = messenger.suggest(request.user, thread, what, body.get("hint") or "")
         except ai_client.AIError as e:

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Screen Hub · Messenger — Narrative AI</title>
   <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=9">
-  <link rel="stylesheet" href="{% static 'mainapp/css/messenger.css' %}?v=49">
+  <link rel="stylesheet" href="{% static 'mainapp/css/messenger.css' %}?v=50">
   <link rel="stylesheet" href="{% static 'mainapp/css/subtext.css' %}?v=5">
   <link rel="stylesheet" href="{% static 'mainapp/css/vn_scenes.css' %}?v=28">
   <link rel="stylesheet" href="{% static 'mainapp/css/cutout.css' %}?v=2">
@@ -199,6 +199,7 @@
             <button type="button" class="tg-icon-btn" onclick="TG.toggleEmoji()" title="Emoji">😀</button>
             <button type="button" class="tg-icon-btn" onclick="TG.openMakePicture()" title="Make a picture to send (a photo of you, or anything)">🎨</button>
             <button type="button" class="tg-icon-btn" onclick="TG.suggestReply(this)" title="Stuck? Bulba suggests what you could text">🥔</button>
+            <button type="button" class="tg-icon-btn" onclick="TG.writeForMe(this)" title="Write for me: type a rough draft (or nothing) and Bulba writes a proper text">✍️</button>
             <textarea class="tg-composer-input" id="tgMessageInput" rows="1" placeholder="Write a message… (||spoiler||, **bold**, Enter to send)" onkeydown="TG.onInputKey(event)"></textarea>
             <button type="button" class="tg-icon-btn" id="tgMicBtn" onclick="TG.toggleRecording()" title="Record a voice message (tap again to send)">🎤</button>
             <button type="button" class="tg-send-btn" id="tgSendBtn" onclick="TG.sendUserMessage()">Send ➤</button>
@@ -430,7 +431,7 @@
     };
   </script>
   <script src="{% static 'users/js/persona_parts.js' %}?v=2"></script>
-  <script src="{% static 'mainapp/js/messenger.js' %}?v=55"></script>
+  <script src="{% static 'mainapp/js/messenger.js' %}?v=56"></script>
   <script src="{% static 'mainapp/js/screen_drafts.js' %}?v=1"></script>
   <script src="{% static 'mainapp/js/screen_lore.js' %}?v=3"></script>
   <script src="{% static 'mainapp/js/subtext.js' %}?v=5"></script>

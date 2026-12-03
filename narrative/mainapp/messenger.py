@@ -133,6 +133,7 @@ def user_profile(user):
         "stories": [s for s in (raw.get("stories") or []) if isinstance(s, dict)][:30],
         "custom_stickers": [s for s in (raw.get("custom_stickers") or []) if isinstance(s, dict) and s.get("url")][-200:],
         "tz": str(raw.get("tz") or "")[:64],  # 🌍 the browser's time zone
+        "texting_style": str(raw.get("texting_style") or "").strip()[:2000],  # ✍️ how the user texts (Bulba writes like it)
         "notes": [n for n in (raw.get("notes") or []) if isinstance(n, dict)][:100],
         "browser_notifications": bool(raw.get("browser_notifications", False)),
         "in_app_toasts": bool(raw.get("in_app_toasts", True)),
@@ -151,7 +152,8 @@ def save_user_profile(user, updates):
     current = user_profile(user)
     if not isinstance(updates, dict):
         return current
-    for str_key, limit in (("display_name", 80), ("handle", 32), ("bio", 240), ("status_emoji", 12), ("avatar_url", 500), ("tz", 64)):
+    for str_key, limit in (("display_name", 80), ("handle", 32), ("bio", 240), ("status_emoji", 12), ("avatar_url", 500), ("tz", 64),
+                            ("texting_style", 2000)):
         if str_key in updates and updates[str_key] is not None:
             val = str(updates[str_key]).strip()[:limit]
             if str_key == "handle" and val and not val.startswith("@"):
@@ -917,8 +919,8 @@ def thread_data(thread):
         "group_avatar_changed": float(raw.get("group_avatar_changed") or 0),  # 🙈 per chat: they may answer up to 5 minutes later
         # 🧭 the "Before you start" card was answered; 🎭 who the user is in this chat only (else their usual persona)
         "started": bool(raw.get("started", False)),
-        "persona": {k: str((raw.get("persona") or {}).get(k) or "").strip()[:{"name": 80, "description": 8000, "photo": 500}[k]]
-                    for k in ("name", "description", "photo") if (raw.get("persona") or {}).get(k)}
+        "persona": {k: str((raw.get("persona") or {}).get(k) or "").strip()[:{"name": 80, "description": 8000, "photo": 500, "style": 2000}[k]]
+                    for k in ("name", "description", "photo", "style") if (raw.get("persona") or {}).get(k)}
                    if isinstance(raw.get("persona"), dict) else {},
         # 🧠 the chat's memory: a running summary of what fell out of view, and how many recent messages are read
         "memory": str(raw.get("memory") or "")[:6000],
@@ -3186,10 +3188,16 @@ def _chat_brief(user, thread, last=20):
     me = persona.get("name") or (getattr(user, "persona_name", "") or "").strip() or user_name(user)
     who = (persona.get("description") or getattr(user, "persona_description", "") or "")[:800]
     lines = []
+    prev_day = None
     for m in delivered(data["messages"])[-last:]:
         if m.get("role") == "system":
             continue
         name = me if m.get("role") == "user" else (m.get("sender_name") or thread.title)
+        when = timezone.localtime(timezone.datetime.fromtimestamp(ts_of(m), tz=timezone.get_current_timezone())) if ts_of(m) else None
+        if when:  # 🕒 when each was sent, so ideas know how much time has passed
+            day = when.strftime("%A %d %B")
+            name = f"[{when.strftime('%H:%M') if day == prev_day else day + ', ' + when.strftime('%H:%M')}] {name}"
+            prev_day = day
         what = m.get("text") or (m.get("voice") or {}).get("transcript") or ""
         ph = m.get("photo") or {}
         if ph:
@@ -3197,7 +3205,17 @@ def _chat_brief(user, thread, last=20):
         if what.strip():
             lines.append(f"{name}: {what.strip()[:300]}")
     memory = data.get("memory") or ""
-    return me, who, ("Earlier (memory): " + memory[:1500] + "\n" if memory else "") + "\n".join(lines)
+    rt = real_time_context(thread)
+    now = (f"\nNOW: {rt.get('clock') or ''}" + (f" — the last message was {rt['elapsed_text']} ago" if rt.get("elapsed_text") and lines and "start" not in rt["elapsed_text"] else "")
+           + ". Time has passed accordingly: an idea for now fits now, not the moment of the last message.")
+    scen = (data.get("scenario_override") or "")[:600]
+    return me, who, (("Scenario: " + scen + "\n" if scen else "") + ("Earlier (memory): " + memory[:1500] + "\n" if memory else "")
+                     + "\n".join(lines) + now)
+
+
+def my_style(user, data):
+    """✍️ How the user texts: this chat's persona's own habits, else their profile's."""
+    return ((data.get("persona") or {}).get("style") or user_profile(user).get("texting_style") or "").strip()
 
 
 STYLE_PROMPT = ("Describe only the ART STYLE of this picture, for an image model that must draw new pictures in exactly "
@@ -3231,7 +3249,7 @@ def setup_ideas(user, character, mode="modern_au", hint=""):
               "sentences written as {me}'s directions: who " + character.name + " is there" + (" (a modern job that "
               "fits who they are)" if modern else "") + ", how they and " + me + " know each other and have each "
               "other's number, and what's going on as the chat starts. Keep their personality and what's central to "
-              "them; vary the relationship and the situation (one close to canon, one with tension, one surprising)."
+              "them; vary the relationship and the situation (one close to canon, one with tension, one less expected but still true to them)."
               + (f"\n{me} already said: {hint[:500]}" if hint else "")
               + '\n\nAnswer with JSON only: {"ideas": ["...", "...", "..."]}').replace("{me}", me)
     out = ask_json(user, prompt, need=("ideas",), max_tokens=900, task="summary", temperature=0.9)
@@ -3242,34 +3260,43 @@ def setup_ideas(user, character, mode="modern_au", hint=""):
 
 
 def suggest(user, thread, what, hint=""):
-    """🥔 Bulba's ideas when they're stuck: what = "reply" (3 texts they could send), "my_picture" (3 photos they
+    """🥔 Bulba's ideas when they're stuck: what = "reply" (3 texts they could send), "write" (their draft in `hint`
+    made into a proper text, or one from scratch: 2 versions), "my_picture" (3 photos they
     could send) or "their_picture" (a photo to ask a character for, read from the scene). Returns a list of strings."""
     me, who, chat = _chat_brief(user, thread)
     names = ", ".join(c.name for c in thread.characters.all()) or thread.title
-    hint = str(hint or "").strip()[:300]
+    hint = str(hint or "").strip()[:1500 if what == "write" else 300]
     if what == "reply":
-        task = (f"{me} is stuck on what to text back. Write 3 different texts {me} could send next, in {me}'s own "
-                "voice (short, like real texting; match how they've been writing, their language included), each "
-                "doing a different thing: one answers what was just said, plainly and honestly; one shares something "
-                f"concrete from {me}'s side (what they're doing, a feeling said simply, a small detail of their day); "
-                "one moves things somewhere (a real question, a plan, an invitation). Write them the way people "
-                "actually text, not like dialogue in a book: no clever comebacks or lines that top the other "
-                "person's, no aphorisms, no \"it's not X, it's Y\", no rules or principles announced. Keep "
+        task = (f"{me} is stuck on what to text back. Write 3 texts {me} could send next, in {me}'s own voice and "
+                "language. All three must fit THIS moment: what was just said, the time of day and how long it's been "
+                "(hours later or a new day: they pick it up from there, they don't answer as if it was a second ago; "
+                "nothing already answered is answered again). They can differ in tone, length or what they focus on, "
+                "but none is a random swerve or a forced twist: each is something a real person would plausibly send "
+                "right now. Write them the way people actually text, not like dialogue in a book: no clever comebacks, "
+                "no aphorisms, no \"it's not X, it's Y\", no rules announced. Keep "
                 f"{me}'s mood and boldness from their recent texts (if they've been flirting, keep flirting, "
                 "openly). Never write for the other characters.")
+    elif what == "write":  # ✍️ write for me: their draft made into a proper text, or one from scratch
+        task = ((f"{me} drafted this and wants it made into a proper text, keeping what they mean and how they feel "
+                 f"(not adding new ideas): «{hint}». " if hint else
+                 f"{me} wants Bulba to write their next text from scratch: the most natural thing for {me} to send "
+                 "right now, from the chat, the time and how long it's been. ")
+                + f"Write 2 versions in {me}'s own voice and language, as real texting (it may be split into 2-3 short "
+                "bubbles with line breaks, if that's how they text). Never write for the other characters.")
+        hint = ""
     elif what == "reminders":
         task = ("Find plans and promises in the chat that deserve a reminder (a meeting, a call, a deadline, "
                 "something one of them said they'd do at a time). For each, one line: the day and time first, then "
                 "what it is, e.g. \"Friday 20:00 — dinner at the pier\" or \"tomorrow 9am — call about the flat\". "
                 "Up to 3; only real plans from the chat, none invented.")
     elif what == "persona":
-        task = (f"Suggest 3 different people {me} could be in this chat, fitting what's set up (the scenario, how they "
-                f"know each other): each as \"Name — one or two sentences: who they are here and what they're to "
-                f"{names}\". Vary them (one close and familiar, one with some friction, one surprising).")
+        task = (f"Suggest 3 people {me} could be in this chat, each fitting what's set up (the scenario, how they "
+                f"know each other, the world {names} live in): each as \"Name — one or two sentences: who they are here "
+                f"and what they're to {names}\". They differ from each other, but every one belongs in this setup.")
     elif what == "scenario":  # 🥔 a new chat with someone already set up: what this chat is about
-        task = (f"Suggest 3 different scenarios for this new chat between {me} and {names}: each 1-2 sentences on how "
-                f"they know each other here and what's going on when the texting starts, true to who they are. Vary "
-                f"them (one easy and familiar, one with something unresolved, one that starts with a small event).")
+        task = (f"Suggest 3 scenarios for this new chat between {me} and {names}: each 1-2 sentences on how they know "
+                f"each other here and what's going on when the texting starts, true to who they are and their world "
+                f"(and to their roleplay history, if there is one). They differ from each other, but none is a stunt.")
     elif what == "status":
         task = (f"Suggest 3 statuses {me} could post on their messenger profile right now (one emoji, a space, then "
                 "a short line, like a real status), from what's going on in the chat and their day.")
@@ -3285,16 +3312,19 @@ def suggest(user, thread, what, hint=""):
         task = (f"{me} wants to ask {names} for a photo. Suggest 3 photos that fit this moment, from what was just "
                 "said and what they'd be doing now: each a concrete one-sentence description of what the photo shows, "
                 "including the camera angle. Vary them (a selfie, their surroundings, something from the chat).")
+    style = my_style(user, thread_data(thread))
     prompt = (f"You are Bulba, helping in a messenger chat between {me} and {names}.\n"
               + (f"Who {me} is here: {who}\n" if who else "")
+              + (f"How {me} texts (follow it): {style}\n" if style and what in ("reply", "write", "status", "bio") else "")
               + f"\nThe chat:\n{chat or '(nothing yet)'}\n\n{task}"
               + (f"\nTheir direction: {hint}" if hint else "")
-              + '\n\nAnswer with JSON only: {"ideas": ["...", "...", "..."]}')
-    out = ask_json(user, prompt, need=("ideas",), max_tokens=700, task="summary", temperature=0.9)
-    ideas = [str(x).strip()[:400] for x in (out.get("ideas") or []) if str(x).strip()]
+              + ('\n\nAnswer with JSON only: {"ideas": ["...", "..."]}' if what == "write"
+                 else '\n\nAnswer with JSON only: {"ideas": ["...", "...", "..."]}'))
+    out = ask_json(user, prompt, need=("ideas",), max_tokens=1600, task="summary", temperature=0.8)
+    ideas = [str(x).strip()[:1200 if what == "write" else 400] for x in (out.get("ideas") or []) if str(x).strip()]
     if not ideas:
         raise ai_client.AIError("Bulba came back with nothing. Try again.")
-    return ideas[:3]
+    return ideas[:2 if what == "write" else 3]
 
 
 PART_OF_THEM = re.compile(
