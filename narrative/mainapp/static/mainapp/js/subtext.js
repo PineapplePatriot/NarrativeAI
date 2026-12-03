@@ -24,6 +24,14 @@
     wave: {who: [], mode: "any", topic: ""}, compose: {account: "main", text: "", title: "", replies: true},
 
     root() {return document.getElementById("subtextRoot");},
+    // 📣 1234 -> "1.2k"
+    big(n) {n = +n || 0; return n >= 10000 ? Math.round(n / 1000) + "k" : n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, "") + "k" : String(n);},
+    kindTag(p) {
+      const icon = {"hot take": "🌶", vent: "😤", musing: "💭", observation: "👀", question: "❓", brag: "✨", recommendation: "📌",
+        shitpost: "🤪", memory: "🕰", "about the chats": "💬"}[p.kind];
+      return icon ? `<span class="sx-kind">${icon} ${esc(p.kind)}</span>` : "";
+    },
+    stranger(c) {return {name: (c.handle || "@someone").replace(/^@/, ""), handle: c.handle || "@someone", avatar: ""};},
     person(key) {return (this.data?.people || {})[key] || {name: "Someone", handle: "@someone", burner: "@someone_priv", avatar: ""};},
     characters() {return Object.values(this.data?.people || {}).filter((p) => p.key !== "user");},
     post(id) {return (this.data?.posts || []).find((p) => p.id === id);},
@@ -216,7 +224,7 @@
       return `<article class="sx-post sx-${esc(p.account)} ${p.deleted ? "sx-was-deleted" : ""}">
         ${p.account === "aita" ? `<span class="sx-av sx-av-letter" aria-hidden="true">?</span>` : this.avatar(who)}
         <div class="sx-post-body">
-          <div class="sx-by">${this.byline(p)} <span class="sx-muted">· ${esc(p.when)}</span></div>
+          <div class="sx-by">${this.byline(p)} <span class="sx-muted">· ${esc(p.when)}</span> ${this.kindTag(p)}</div>
           ${p.title ? `<div class="sx-title">${esc(p.title)}</div>` : ""}
           ${p.deleted ? `<div class="sx-deleted-tag">🗑 Deleted in the story</div>` : ""}
           <button type="button" class="sx-text" onclick="SUBTEXT.openPost('${esc(p.id)}')">${rich(p.text)}</button>
@@ -225,7 +233,8 @@
           ${p.account === "aita" ? this.votes(p) : ""}
           ${this.seenLine(p)}
           <div class="sx-actions">
-            <button type="button" class="sx-act" onclick="SUBTEXT.openPost('${esc(p.id)}')" aria-label="Replies">💬 ${(p.comments || []).length}</button>
+            <button type="button" class="sx-act" onclick="SUBTEXT.openPost('${esc(p.id)}')" aria-label="Replies">💬 ${this.big((p.comments || []).length + (p.crowd_more || 0))}</button>
+            ${p.likes ? `<span class="sx-act sx-likes" title="Likes from people who follow them">♥ ${this.big(p.likes)}</span>` : ""}
             ${reacts.map(([e, keys]) => `<button type="button" class="sx-act ${keys.includes("user") ? "is-on" : ""}" onclick="SUBTEXT.react('${esc(p.id)}', '${e}')"
               title="${esc(keys.map((k) => this.person(k).name).join(", "))}">${e} ${keys.length}</button>`).join("")}
             <button type="button" class="sx-act" onclick="SUBTEXT.reactMenu('${esc(p.id)}', this)" aria-label="React">＋</button>
@@ -252,15 +261,16 @@
     threadView(p) {
       if (!p) {this.open = null; return this.feedView();}
       const replies = (p.comments || []).map((c) => {
-        const who = this.person(c.author);
-        return `<div class="sx-reply">${this.avatar(who)}<div><div class="sx-by"><span class="sx-name">${esc(who.name)}</span>
-          <span class="sx-handle">${c.account === "burner" ? "🔒 " + esc(who.burner) : esc(who.handle)}</span>
+        const crowd = c.author === "crowd", who = crowd ? this.stranger(c) : this.person(c.author);
+        return `<div class="sx-reply ${crowd ? "sx-reply-crowd" : ""}">${this.avatar(who)}<div><div class="sx-by"><span class="sx-name">${esc(who.name)}</span>
+          <span class="sx-handle">${crowd ? "" : c.account === "burner" ? "🔒 " + esc(who.burner) : esc(who.handle)}</span>
           ${c.verdict ? `<span class="sx-tag">${esc(c.verdict)}</span>` : ""}</div><p>${rich(c.text)}</p></div></div>`;
       }).join("");
       const canReply = p.you_see;
       return `<button type="button" class="sx-btn sx-back" onclick="SUBTEXT.openPost(null)">← Feed</button>
         ${this.card(p)}
-        <section class="sx-thread">${replies || `<p class="sx-muted">No replies yet.</p>`}</section>
+        <section class="sx-thread">${replies || `<p class="sx-muted">No replies yet.</p>`}
+          ${p.crowd_more ? `<p class="sx-muted sx-more">…and ${this.big(p.crowd_more)} more ${p.crowd_more === 1 ? "reply" : "replies"} from people who follow them</p>` : ""}</section>
         ${canReply ? `<section class="sx-compose sx-compose-reply">${this.avatar(this.person("user"))}<div class="sx-compose-body">
           <textarea class="sx-input" id="sxReply" rows="2" placeholder="Reply…">${esc(this.replyDraft || "")}</textarea>
           <div class="sx-row">
@@ -304,7 +314,12 @@
               <select class="sx-select" onchange="SUBTEXT.setProfile('${esc(key)}', {pace: this.value})">
                 ${[["often", "Often"], ["sometimes", "Sometimes"], ["rarely", "Rarely: only when something gets to them"], ["never", "Never (they only read)"]]
                   .map(([v, l]) => `<option value="${v}" ${(pr.pace || "sometimes") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-            <label class="sx-check sx-check-top"><input type="checkbox" ${pr.burner === false ? "" : "checked"} onchange="SUBTEXT.setProfile('${esc(key)}', {burner: this.checked})"> Has a locked account</label></div>
+            <label class="sx-check sx-check-top"><input type="checkbox" ${pr.burner === false ? "" : "checked"} onchange="SUBTEXT.setProfile('${esc(key)}', {burner: this.checked})"> Has a locked account</label></div>`}
+          <label class="sx-field">How well-known ${key === "user" ? "you are" : "they are"} <span class="sx-muted">(strangers who like and reply)</span>
+            <select class="sx-select" onchange="SUBTEXT.setProfile('${esc(key)}', {reach: this.value})">
+              ${[["tiny", "Tiny: friends and a few randoms"], ["small", "Small: a little following"], ["known", "Known: lots of followers"], ["famous", "Famous: replies by the hundreds"]]
+                .map(([v, l]) => `<option value="${v}" ${(pr.reach || "small") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+          ${key === "user" ? "" : `
           <label class="sx-field">How they use Subtext <span class="sx-muted">(optional: what they post about, how they sound there)</span>
             <textarea class="sx-input" rows="2" onchange="SUBTEXT.setProfile('${esc(key)}', {how: this.value})" placeholder="Only photos of what she's reading; never replies to strangers">${esc(pr.how || "")}</textarea></label>`}
           <div class="sx-field">Who follows ${key === "user" ? "your" : esc(p.name) + "'s"} main account

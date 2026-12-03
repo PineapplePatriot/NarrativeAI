@@ -48,7 +48,7 @@ class SubtextTests(TestCase):
                              "text": "It was addressed to nobody.", "replies": [{"author": self.mira.slug, "verdict": "yta", "text": "Yes."}]}]}
         r, _ = self.wave(answer, character_slugs=[self.ivo.slug, self.mira.slug])
         post = r.json()["subtext"]["posts"][0]
-        self.assertEqual(post["votes"]["yta"], 1)
+        self.assertGreaterEqual(post["votes"]["yta"], 1)  # (strangers vote too)
         self.assertNotIn("only Mira know", subtext.seen_block(self.user, [self.mira, self.ivo]))
         self.api(action="set_knows", post_id=post["id"], key=self.mira.slug)
         self.assertIn("only Mira, Ivo know that", subtext.seen_block(self.user, [self.mira, self.ivo]))
@@ -222,3 +222,51 @@ class SubtextMoreTests(SubtextTests):
         with patch.object(messenger, "generate_turn") as turn:
             subtext.talk_tick(self.user, [thread])
         turn.assert_not_called()  # once per post per chat
+
+
+class SubtextCrowdTests(SubtextTests):
+    def test_posts_have_kinds_and_strangers_scale_with_how_known_they_are(self):
+        self.api(action="set_profile", owner=self.mira.slug, reach="famous")
+        self.api(action="set_profile", owner=self.ivo.slug, reach="tiny")
+        answer = {"posts": [
+            {"author": self.mira.slug, "kind": "hot take", "account": "main", "text": "Libraries should be open at night.",
+             "replies": [], "strangers": [{"handle": "@night_owl", "text": "finally someone said it"},
+                                          {"handle": "@x", "text": "no"}, {"handle": "@y", "text": "lol"},
+                                          {"handle": "@z", "text": "who asked"}, {"handle": "@w", "text": "fifth"}]},
+            {"author": self.ivo.slug, "kind": "vent", "account": "main", "text": "Three flights of stairs, no lift.",
+             "strangers": [{"handle": "@a", "text": "rough"}, {"handle": "@b", "text": "oof"}]}]}
+        r, model = self.wave(answer, character_slugs=[self.mira.slug, self.ivo.slug])
+        prompt = model.call_args.args[1]
+        self.assertIn("Kinds of post this time", prompt)
+        self.assertIn("strangers per post: 4", prompt)
+        posts = {p["author"]: p for p in r.json()["subtext"]["posts"]}
+        mira, ivo = posts[self.mira.slug], posts[self.ivo.slug]
+        self.assertEqual(mira["kind"], "hot take")
+        self.assertEqual(len(mira["comments"]), 4)  # famous: up to 4 written out
+        self.assertEqual(mira["comments"][0]["handle"], "@night_owl")
+        self.assertGreaterEqual(mira["crowd_more"], 250)
+        self.assertLessEqual(len(ivo["comments"]), 1)  # tiny: at most 1
+        self.assertLess(ivo["likes"], mira["likes"])
+        self.assertEqual(r.json()["subtext"]["profiles"][self.mira.slug]["reach"], "famous")
+        self.assertNotIn("night_owl", json.dumps(r.json()["subtext"]["notes"]))  # strangers don't ping you
+        self.assertIn("strangers:", subtext.seen_block(self.user, [self.mira]))
+
+    def test_no_strangers_on_a_locked_post(self):
+        answer = {"posts": [{"author": self.mira.slug, "account": "burner", "text": "Locked.",
+                             "strangers": [{"handle": "@a", "text": "hi"}]}]}
+        r, _ = self.wave(answer, character_slugs=[self.mira.slug])
+        post = r.json()["subtext"]["posts"][0]
+        self.assertEqual(post["comments"], [])
+        self.assertFalse(post.get("likes"))
+
+    def test_kinds_rotate(self):
+        state = subtext.load(self.user)
+        state["posts"] = [{"kind": "about the chats"}, {"kind": "hot take"}, {"kind": "vent"}]
+        for _ in range(20):
+            picked = subtext.pick_kinds(state)
+            self.assertEqual(len(set(picked)), 2)
+            self.assertFalse({"about the chats", "hot take", "vent"} & set(picked))
+
+    def test_a_famous_card_is_guessed_known(self):
+        star = Character.objects.create(author=self.user, name="Lux", slug="st-lux", description="A famous pop star.")
+        self.assertEqual(subtext.guess_reach(star), "known")
