@@ -572,7 +572,7 @@
 
       var stickerOnly = m.sticker && !m.text && !m.voice && !m.photo && !m.file;
       out.push(
-        '<div class="tg-msg-row ' + (isUser ? "user" : "assistant") + '" id="msg-' + esc(m.id) + '">' +
+        '<div class="tg-msg-row ' + (isUser ? "user" : "assistant") + (m.pending ? " tg-sending" : "") + '" id="msg-' + esc(m.id) + '">' +
           (isUser ? avatarHtml(avUrl, senderName, "tg-msg-avatar")
                   : '<span class="tg-card-tap" onclick="TG.openCard(\'' + esc(m.sender_slug || "") + '\')" title="Their card">' + avatarHtml(avUrl, senderName, "tg-msg-avatar") + "</span>") +
           '<div class="tg-bubble ' + (stickerOnly ? "sticker-only" : "") + '">' +
@@ -1355,6 +1355,22 @@
             '<button type="button" class="tg-setup-ghost" onclick="TG.personaPicture(\'plain\', this)">🥔 Draw it from the words alone</button>' +
             '<label class="tg-setup-ghost">📤 Upload<input type="file" accept="image/*" hidden onchange="TG.personaUpload(this.files[0])"></label></div></div></div>';
   }
+  // ✉️ A copy of the chat from the server, plus what's been sent here that it doesn't have yet (a message still on
+  // its way, or one sent while a reply was arriving): so nothing you wrote blinks out and back in
+  var outbox = [];  // [{thread, msg}] sent, not yet confirmed
+  function adopt(server) {
+    if (!server) return server;
+    var cur = STATE.active_thread, ids = {};
+    (server.messages || []).forEach(function (m) { ids[m.id] = 1; });
+    var extra = [];
+    if (cur && cur.id === server.id) {
+      (cur.messages || []).forEach(function (m) { if (m.role === "user" && !ids[m.id] && !m.local) extra.push(m); });
+    }
+    outbox.forEach(function (o) {
+      if (o.thread === server.id && !(server.messages || []).some(function (m) { return m.role === "user" && m.text === o.msg.text && (m.ts || 0) >= o.at - 5; })) extra.push(o.msg);
+    });
+    return extra.length ? Object.assign({}, server, { messages: (server.messages || []).concat(extra) }) : server;
+  }
   var groupCardSlug = null;  // 👥 whose card the group panel shows
   function startCard(t) {
     var st = startState[t.id] || (startState[t.id] = { share: t.share_memory !== false, mf: Object.assign({}, t.memory_from || {}), lor: !!t.leave_on_read, mode: t.group_mode || "conversation",
@@ -1594,7 +1610,7 @@
       if (!id) return Promise.resolve(false);
       return apiPost({action: "load_thread", thread_id: id}).then(function (res) {
         if (selection !== threadSelectionRequest || STATE.active_thread?.id !== id || !document.getElementById('app-messenger').classList.contains('active')) return false;
-        STATE.active_thread = res.thread;
+        STATE.active_thread = adopt(res.thread);
         STATE.threads = STATE.threads.map(function (t) { return t.id === id ? Object.assign({}, t, {unread: 0}) : t; });
         renderSidebar(); renderActiveThread(); return true;
       }).catch(function () { return false; });
@@ -1695,13 +1711,28 @@
       TG.toggleStickerTray(false);
 
       clearTimeout(TG._replyTimer);
+      var now = new Date(), local = { id: "local-" + now.getTime(), role: "user", local: true, pending: true, text: payload.text || "",
+        sticker: payload.sticker || null, time: ("0" + now.getHours()).slice(-2) + ":" + ("0" + now.getMinutes()).slice(-2) };
+      var box = { thread: t.id, msg: local, at: now.getTime() / 1000 };
+      if (!payload.file && !payload.photo && !payload.voice) {  // (a file shows once it's uploaded)
+        outbox.push(box);
+        t.messages = (t.messages || []).concat([local]);
+        renderActiveThread();
+      }
+      var drop = function () { outbox = outbox.filter(function (o) { return o !== box; }); };
       apiPost(payload)
         .then(function (res) {
-          STATE.active_thread = res.thread;
+          drop();
+          if (!STATE.active_thread || STATE.active_thread.id !== res.thread.id) return;
+          STATE.active_thread = adopt(res.thread);
           renderActiveThread();
           TG.replySoon();
         })
         .catch(function (err) {
+          drop();
+          if (STATE.active_thread) STATE.active_thread.messages = (STATE.active_thread.messages || []).filter(function (m) { return m !== local; });
+          renderActiveThread();
+          if (inp && !inp.value) inp.value = payload.text || "";  // (what didn't send goes back to the box)
           alert(err.message);
         });
     },
@@ -2570,7 +2601,7 @@
       if (res.thread && res.thread.memory_due) {  // 🧠 quietly bring the chat's memory up to date
         apiPost({ action: "update_memory", thread_id: res.thread.id }).catch(function () { /* next time */ });
       }
-      var full = res.thread, fresh = (full.messages || []).filter(function (m) { return m.role !== "user" && oldIds.indexOf(m.id) === -1; });
+      var full = adopt(res.thread), fresh = (full.messages || []).filter(function (m) { return m.role !== "user" && oldIds.indexOf(m.id) === -1; });
       if (res.threads) STATE.threads = res.threads;
       clearTimeout(TG._waitTimer);
       if (full.waiting) {  // 🙈 left on read: their reply arrives on its own (we look again when it's due)
@@ -2593,7 +2624,7 @@
       return new Promise(function (done) {
         (function next() {
           if (!STATE.active_thread || STATE.active_thread.id !== full.id) { TG.setTyping(""); return done(); }
-          if (i >= fresh.length) { TG.setTyping(""); if (typRow) typRow.classList.remove("visible"); STATE.active_thread = full; renderActiveThread(); return done(); }
+          if (i >= fresh.length) { TG.setTyping(""); if (typRow) typRow.classList.remove("visible"); STATE.active_thread = adopt(full); renderActiveThread(); return done(); }
           var m = fresh[i], len = ((m.voice && m.voice.transcript) || m.text || "").length;
           // ⌨️ how long typing this takes them: their own pace (from how they text), a little different each time;
           // the first one minus the time already spent waiting for the reply
@@ -2603,16 +2634,19 @@
           var typing = Math.min(7000, (500 + len * 45) * pace * (0.8 + Math.random() * 0.45));
           if (m.voice) typing = Math.min(8000, typing * 1.3);  // recording a voice note
           if (m.photo) typing = 1800;
-          if (i === 0) typing = Math.max(250, typing - (Date.now() - (TG._turnStart || Date.now())));
+          // (never instantly: reading what you sent and starting to type takes a moment, however slow the model was)
+          if (i === 0) typing = Math.max(1200 + Math.random() * 900, typing - (Date.now() - (TG._turnStart || Date.now())));
           if (typRow && typing > 300) { typTxt.textContent = (m.voice ? "🎤 recording a voice note…" : m.photo ? "📷 sending a photo…" : (m.sender_name ? m.sender_name + " is typing…" : TG.whoTyping(full) + "…")); typRow.classList.add("visible"); }
           TG.setTyping(m.voice ? "🎤 recording a voice note…" : m.photo ? "📷 sending a photo…" : "✍️ typing…");
           setTimeout(function () {
             if (typRow) typRow.classList.remove("visible");
             if (i === fresh.length - 1) TG.setTyping("");
-            STATE.active_thread.messages.push(m);
+            if (!(STATE.active_thread.messages || []).some(function (x) { return x.id === m.id; })) STATE.active_thread.messages.push(m);
             renderActiveThread();
             i += 1;
-            setTimeout(next, 350 + Math.random() * 500);  // a breath before the next one
+            var who = fresh[i] && fresh[i].sender_slug, prevWho = m.sender_slug;
+            // a breath before their next one; someone else answering takes longer (they read it first)
+            setTimeout(next, who && prevWho && who !== prevWho ? 1500 + Math.random() * 2500 : 350 + Math.random() * 500);
           }, typing);
         })();
       });

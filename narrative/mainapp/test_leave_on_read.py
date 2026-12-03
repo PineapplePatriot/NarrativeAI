@@ -39,7 +39,7 @@ class LeaveOnReadTests(TestCase):
         data["messages"][-1]["late_reason"] = "petty"
         self.assertTrue(messenger.waiting_seen(data))
 
-    def test_a_new_message_while_waiting_rewrites_the_reply_for_the_same_time(self):
+    def test_a_new_message_while_waiting_rewrites_the_reply_and_brings_it_closer(self):
         with patch("random.random", return_value=0.0), patch("random.choices", return_value=[3]):
             with patch.object(ai_client, "complete", return_value="[LATER: petty] maybe"):
                 messenger.generate_turn(self.user, self.thread)
@@ -53,8 +53,34 @@ class LeaveOnReadTests(TestCase):
         texts = [m["text"] for m in messenger.thread_data(self.thread)["messages"] if m.get("role") == "assistant"]
         self.assertEqual(texts[-1], "ok ok, yes, tonight works")
         self.assertNotIn("maybe", texts)  # the stale reply is gone
-        self.assertAlmostEqual(messenger.thread_data(self.thread)["messages"][-1]["deliver_at"], first_at, delta=3)
+        self.assertIn("texted again 1 time", str(model.call_args))  # 📳 they know they were double-texted
+        left_before = first_at - time.time()
+        new_at = messenger.thread_data(self.thread)["messages"][-1]["deliver_at"]
+        self.assertAlmostEqual(new_at - time.time(), max(messenger.NUDGE_MIN, left_before * messenger.NUDGE_CUT), delta=3)
         self.assertGreater(out["later"], 0)
+
+    def test_a_message_sent_while_they_write_is_answered_and_kept(self):
+        """✉️ Texted again while the reply was being written: the reply is written again with it, and saving keeps it."""
+        from mainapp.models import MessengerThread
+        calls = []
+
+        def model(*a, **k):
+            calls.append(a)
+            if len(calls) == 1:  # while the first reply is being written, another message lands
+                t = MessengerThread.objects.get(pk=self.thread.pk)
+                d = t.data
+                d["messages"].append({"id": "mid", "role": "user", "text": "also, bring cake", "ts": time.time()})
+                t.data = d
+                t.save()
+                return "sure"
+            return "sure, and cake"
+        with patch("random.random", return_value=0.99), patch.object(ai_client, "complete", side_effect=model):
+            messenger.generate_turn(self.user, self.thread)
+        self.assertEqual(len(calls), 2)
+        self.assertIn("bring cake", str(calls[1]))
+        msgs = messenger.thread_data(MessengerThread.objects.get(pk=self.thread.pk))["messages"]
+        self.assertIn("mid", [m.get("id") for m in msgs])
+        self.assertEqual([m["text"] for m in msgs if m.get("role") == "assistant"][-1], "sure, and cake")
 
     def test_nothing_new_means_no_second_reply(self):
         with patch("random.random", return_value=0.0):

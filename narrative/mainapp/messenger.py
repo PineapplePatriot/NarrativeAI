@@ -1103,6 +1103,14 @@ def save_thread_data(thread, data):
                 data[field] = current[field]
             else:
                 data.pop(field, None)
+    # ✉️ messages sent while this was being prepared (a reply being written, say) are kept, in time order
+    have = {m.get("id") for m in data.get("messages") or []} | {m.get("id") for m in baseline.get("messages") or []}
+    meanwhile = [m for m in current.get("messages") or [] if isinstance(m, dict) and m.get("id") not in have]
+    if meanwhile and isinstance(data.get("messages"), list):
+        old_ids = {m.get("id") for m in baseline.get("messages") or []}
+        head = [m for m in data["messages"] if m.get("id") in old_ids]
+        tail = sorted([m for m in data["messages"] if m.get("id") not in old_ids] + meanwhile, key=ts_of)
+        data["messages"] = head + tail
     shift = float(data.get("clock_offset") or 0)
     if shift:  # 🕰️ messages made just now carry the chat's time, not the real one
         real = time.time()
@@ -3527,6 +3535,15 @@ BUSY_REASON = re.compile(r"busy|work|meeting|class|sleep|asleep|shift|lab|drivin
                          r"зайнят|робот|сплю|зайня|за кермом", re.I)
 
 
+NUDGE_CUT, NUDGE_MIN = 0.5, 20  # 📳 a message sent while they're away halves the wait left (seconds, at least)
+
+
+def user_name_for(user, data):
+    """What the user is called in this chat (their chat-only persona, else their usual name)."""
+    from mainapp.cards import user_name
+    return ((data.get("persona") or {}).get("name") or user_name(user)).strip()
+
+
 def waiting_seen(data, now=None):
     """While a reply waits: did they read the message (left on read on purpose) or haven't they seen it yet (busy)?"""
     now = now or time.time()
@@ -3608,7 +3625,10 @@ def generate_turn(user, thread, extra_instruction="", auto_check_in=False, among
         if not newer or auto_check_in:  # nothing new: their reply comes when it comes, not a second one now
             return {"later": wait, "bubbles": [], "system_notices": [], "reactions": [], "events": data["events"],
                     "warnings": [], "active_model": active_model_texting_rules(user)}
-        resume = {"at": max(m["deliver_at"] for m in pending), "reason": pending[0].get("late_reason") or ""}
+        # 📳 writing again gets their attention: each nudge halves what's left of the wait (never under NUDGE_MIN)
+        at = max(m["deliver_at"] for m in pending)
+        at = now + max(NUDGE_MIN, (at - now) * NUDGE_CUT)
+        resume = {"at": at, "reason": pending[0].get("late_reason") or "", "nudges": len(newer)}
         data["messages"] = [m for m in data["messages"] if m not in pending]
 
     if auto_check_in:
@@ -3636,28 +3656,44 @@ def generate_turn(user, thread, extra_instruction="", auto_check_in=False, among
         hold = True
         extra_instruction = (extra_instruction + "\n" if extra_instruction else "") + (
             f"THIS REPLY COMES LATER ({resume['reason'] or 'they were away'}): they get back to the phone and see "
-            "everything sent meanwhile. Answer ALL of it, the newest message most of all, as one natural reply. "
-            "Start it with `[LATER: why]`.")
+            "everything sent meanwhile"
+            + (f" ({{user}} texted again {resume['nudges']} time{'s' if resume['nudges'] > 1 else ''} while they were away: "
+               "that's what made them look; react to being double-texted in character)" if resume.get("nudges") else "")
+            + ". Answer ALL of it, the newest message most of all, as one natural reply. "
+            "Start it with `[LATER: why]`.").replace("{user}", user_name_for(user, data))
     elif hold:
         extra_instruction = (extra_instruction + "\n" if extra_instruction else "") + (
             "THIS REPLY COMES LATER: they don't answer right away (busy, asleep, at work, or teasing, annoyed, petty, "
             "needing a minute: whatever fits them and the moment). Write the reply they send when they get back to the "
             "phone, and start it with `[LATER: why]` (why = a word or two).")
-    prompt_messages = build_messenger_prompt(user, thread, extra_instruction=extra_instruction)
     from mainapp import samplers, thinking
-    params = {"max_tokens": 1200, "temperature": 0.85}
     _, chat_model = ai_client.resolve(user, "chat")
-    plain_messages, plain_params = prompt_messages, params
-    if thinking.needs_leash(chat_model, samplers.thinking_now(user)):  # MiMo: think briefly, then text (as in the chat)
-        prompt_messages, params = thinking.leash(prompt_messages, params)
-    raw_reply = ai_client.complete(user, "chat", prompt_messages, **params)
-    _, raw_reply = thinking.split(raw_reply or "")  # thinking written inside the reply isn't a text message
-    if not raw_reply.strip():  # all thinking, no text: once more, with thinking off (or more room), before giving up
-        log.info("messenger: a reply was all thinking; trying once more without it")
-        raw_reply = ai_client.complete(user, "chat", plain_messages, **thinking.without_thinking(chat_model, plain_params))
-        _, raw_reply = thinking.split(raw_reply or "")
-    if not raw_reply.strip():
-        raise ai_client.AIError("The model used its whole answer thinking and sent no text. Press ↻ Try again.")
+    seen_ids = {m.get("id") for m in (thread.data or {}).get("messages") or []}
+
+    def write():
+        prompt_messages = build_messenger_prompt(user, thread, extra_instruction=extra_instruction)
+        params = {"max_tokens": 1200, "temperature": 0.85}
+        plain_messages, plain_params = prompt_messages, params
+        if thinking.needs_leash(chat_model, samplers.thinking_now(user)):  # MiMo: think briefly, then text (as in the chat)
+            prompt_messages, params = thinking.leash(prompt_messages, params)
+        out = ai_client.complete(user, "chat", prompt_messages, **params)
+        _, out = thinking.split(out or "")  # thinking written inside the reply isn't a text message
+        if not out.strip():  # all thinking, no text: once more, with thinking off (or more room), before giving up
+            log.info("messenger: a reply was all thinking; trying once more without it")
+            out = ai_client.complete(user, "chat", plain_messages, **thinking.without_thinking(chat_model, plain_params))
+            _, out = thinking.split(out or "")
+        if not out.strip():
+            raise ai_client.AIError("The model used its whole answer thinking and sent no text. Press ↻ Try again.")
+        return out
+
+    raw_reply = write()
+    # ✉️ texted again while they were writing: what they write answers that too (once; it isn't lost on saving either)
+    late = [m for m in (MessengerThread.objects.filter(pk=thread.pk).values_list("data", flat=True).first() or {}).get("messages") or []
+            if isinstance(m, dict) and m.get("role") == "user" and m.get("id") not in seen_ids]
+    if late and not among:
+        thread.data = {**(thread.data or {}), "messages": list((thread.data or {}).get("messages") or []) + late}
+        data["messages"].extend(late)
+        raw_reply = write()
     later, late_reason = 0, ""
     if data.get("leave_on_read"):  # 🙈 [LATER: N] at the start: the reply waits N real minutes (1-5)
         m_later = re.search(r"\[\s*LATER\b\s*:?\s*(\d+)?\s*(?:min\w*)?\s*,?\s*([^\]]*)\]", raw_reply, re.I)
