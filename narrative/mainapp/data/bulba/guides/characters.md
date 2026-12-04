@@ -217,7 +217,13 @@ from them, in this order, and they can switch any one off on the character's pag
   family: the way a relationship with {{user}} most naturally goes; enemies is a full route, not a flavour)
   and `start` (a few words: where their attitude to {{user}} starts). Story memory moves the relationship
   from there, so don't write a fixed feeling ("is in love with {{user}}") anywhere in the card: it would hold
-  forever. Write where it starts and what moves it.
+  forever. Write where it starts and what moves it. Temperament is required for every person on every card
+  (new cards, variants, edits in chat): the card can't be proposed without it. When the story already has a
+  history (old friends, exes, a sworn enemy), also give `matrix`, the starting feelings toward {{user}} on the
+  twelve axes, 3 (none) to 20 (the most): E desire, L playfulness and flirting, Ph friendship, Pr a practical
+  committed bond, Sg familiar fondness, Ag selfless love, M hatred, Er strife, Ec enmity, St stagnation,
+  Ad indifference, Pt envy and possessiveness. Only set the few that
+  matter; the rest start at 3. Strangers need no matrix.
 - **goals**, **voice** (with one sample line), **background** (only what drives the present),
   **relationships** ({{user}} first), **knowledge** (what they know that others don't; secrets).
 - Leave out a section rather than pad it. Their own extra sections go in `extra` with a title.
@@ -274,6 +280,15 @@ Skip the question only when they already described the start, or asked you to ju
 | `scenario` | Where and when the story starts, and the situation. Two to four sentences. |
 | `greeting` | The first message (see below). |
 | `example_dialogue` | Optional: two or three very short exchanges showing their voice. |
+| `direction` | Required: the story's direction, `main` plus an optional `second` (a side thread). |
+
+**Story direction.** Every card gets one: romance, adventure, mystery, horror, drama, slice of life, comedy,
+dark romance, found family, angst, fluff, hurt/comfort, thriller, or flexible (no direction). Usually it's clear
+from what they asked for ("a grumpy knight I fall for" is romance, with adventure as a second if there's a quest);
+if it isn't, ask, with flexible as a fine answer. The chat model reads one line about it and keeps scenes on it,
+so a romance doesn't wander into side plots and an adventure doesn't stall in small talk. The card is tagged with
+it on their Characters page. Don't also write the genre into the description: the line does that job. A chat can
+pick its own direction later (an adventure AU of a romance card).
 
 The description and scenario are sent with every reply; the greeting just becomes the first message
 of the chat, and examples can get pushed out in long chats. So **anything essential goes in the

@@ -79,6 +79,17 @@
         <button type="button" data-tab="preview">🔍 Preview</button>
       </nav>
 
+      <section class="card" data-panel="blocks" id="bulbaChanges" hidden>
+        <div class="section-head"><h2>🥔 Bulba's changes</h2><span class="help" id="bulbaCount"></span></div>
+        <p class="help">What Bulba added to this preset, oldest first. Fixes stacked on fixes can start disagreeing with
+          each other or with the preset: remove any you don't want. Your settings (the setup form's lines, reply
+          length, who writes your character) stay as they are either way.</p>
+        <ol class="bulba-changes" id="bulbaList"></ol>
+        <div class="add-row"><button type="button" class="secondary small" id="bulbaReset">↺ Back to the preset as it was before Bulba</button></div>
+        <p class="help" id="bulbaNoOriginal" hidden>These changes were made before the app kept originals, so they can't
+          be removed one by one here. To start clean, import your preset file again.</p>
+      </section>
+
       <section class="card" data-panel="blocks">
         <div class="section-head">
           <h2>Request map</h2>
@@ -168,7 +179,7 @@
     samplers: "{% url 'samplers' %}",
   };
 </script>
-<script src="{% static 'mainapp/js/presets.js' %}?v=3"></script>
+<script src="{% static 'mainapp/js/presets.js' %}?v=4"></script>
 <script>window.NA_PAGE_TOUR = {name: 'presets', auto: true};</script>
 </body>
 </html>

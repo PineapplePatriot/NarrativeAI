@@ -106,6 +106,9 @@ def apply(session, pid):
             from mainapp import card_sections
             card_sections.apply(character, data["sections"])
             character.save()
+        if data.get("direction"):  # 🧭 the story's direction (and its tags)
+            from mainapp import story_direction
+            story_direction.set_card(character, data["direction"])
         p["undo"] = {"created": character.id}
         p["result"] = {"slug": character.slug}
         copied = []

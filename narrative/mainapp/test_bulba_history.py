@@ -79,5 +79,24 @@ class RetryTests(base.BulbaTests):
         self.assertTrue(any(e.get("text") == "Here I am." for e in data["events"]))
 
 
+class EmptyAnswerTests(base.BulbaTests):
+    def test_an_empty_answer_is_asked_again_without_thinking(self):
+        self.script = [("", []), ("Here, properly.", [])]
+        data = self.api(action="say", text="hi").json()
+        self.assertEqual(len(self.bulba_calls), 2)
+        self.assertEqual(self.bulba_calls[1].get("reasoning"), {"enabled": False})
+        self.assertTrue(any(e.get("text") == "Here, properly." for e in data["events"]))
+
+    def test_empty_twice_shows_a_note_with_try_again(self):
+        self.script = [("", []), ("", [])]
+        data = self.api(action="say", text="hi").json()
+        self.assertTrue(any(e["type"] == "error" and "came back empty" in e["text"] for e in data["events"]))
+        from mainapp.models import BulbaSession
+        from mainapp.bulba import agent
+        session = BulbaSession.objects.get(user=self.user, mode="setup")
+        self.assertIsNotNone(agent.failed_tail(session))  # so the page offers Try again
+
+
 for _name in [n for n in vars(base.BulbaTests) if n.startswith("test_")]:
     setattr(RetryTests, _name, None)
+    setattr(EmptyAnswerTests, _name, None)

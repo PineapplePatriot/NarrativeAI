@@ -39,6 +39,12 @@ class VariantTests(base.BulbaTests):
         c.photo_neutral.save("m.png", ContentFile(png()), save=True)
         return c
 
+    def test_in_chat_bulba_can_read_other_cards(self):
+        from mainapp.bulba import agent, doctor
+        names = {t["function"]["name"] for t in doctor.tools()}
+        self.assertTrue({"read_card", "propose_outfit", "propose_character"} <= names)
+        self.assertIn("read_card", agent.HANDLERS)
+
     def test_read_card_does_not_switch(self):
         c = self.source()
         from django.urls import reverse
@@ -53,8 +59,9 @@ class VariantTests(base.BulbaTests):
     def test_a_variant_brings_what_was_picked_and_leaves_the_original(self):
         src = self.source()
         sections = {"kind": "character", "people": [{"name": "Marta", "sections": {
-            "identity": "A pawnbroker in a modern city." + LONG, "appearance": APPEAR}}]}
-        self.script = [("Here's modern Marta.", [self.call("propose_character", name="Marta (Modern AU)",
+            "identity": "A pawnbroker in a modern city." + LONG, "appearance": APPEAR},
+            "temperament": {"pace": "slow", "route": "mentor", "start": "wary", "matrix": {"Sg": 9, "M": 50, "zz": 4}}}]}
+        self.script = [("Here's modern Marta.", [self.call("propose_character", direction={"main": "flexible"}, name="Marta (Modern AU)",
                                                             greeting="*The shop bell is a phone ping now.*",
                                                             sections=sections, based_on="Marta",
                                                             bring=["pictures", "lorebook", "trackers"])])]
@@ -68,6 +75,12 @@ class VariantTests(base.BulbaTests):
         self.assertNotEqual(new.worldbook_id, src.worldbook_id)  # its own copy of the lorebook
         self.assertIn("Riverside", new.worldbook.title)
         self.assertEqual(new.tracker_config, src.tracker_config)
+        from mainapp import card_sections, relations
+        temper = card_sections.temperament_of(new, "Marta")
+        self.assertEqual(temper["matrix"], {"Sg": 9, "M": 20})  # clamped, unknown axes dropped
+        state = relations.empty()
+        relations.ensure_pair(state, "Marta", "Ana", relations.cast_of(new)["Marta"])
+        self.assertEqual(relations.values(state["pairs"][relations.key("Marta", "Ana")])["Sg"], 9)
         src.refresh_from_db()
         self.assertIn("A pawnbroker.", src.description)  # the original is untouched
         copy_wb = new.worldbook_id
@@ -76,8 +89,16 @@ class VariantTests(base.BulbaTests):
         self.assertFalse(Worldbook.objects.filter(id=copy_wb).exists())
         self.assertTrue(Worldbook.objects.filter(id=src.worldbook_id).exists())
 
+    def test_a_card_without_temperament_is_sent_back(self):
+        sections = {"kind": "character", "people": [{"name": "Rin", "sections": {
+            "identity": "A courier." + LONG, "appearance": APPEAR}}]}
+        self.script = [("x", [self.call("propose_character", direction={"main": "flexible"}, name="Rin", greeting="Hi.", sections=sections)]),
+                       ("Let me set that.", [])]
+        data = self.api(action="say", text="go").json()
+        self.assertEqual(data["state"]["proposals"], [])
+
     def test_an_unknown_original(self):
-        self.script = [("x", [self.call("propose_character", name="Y", description="Someone." + LONG + APPEAR,
+        self.script = [("x", [self.call("propose_character", direction={"main": "flexible"}, name="Y", description="Someone." + LONG + APPEAR,
                                         greeting="Hi.", based_on="Nobody")]), ("Sorry.", [])]
         data = self.api(action="say", text="go").json()
         self.assertEqual(data["state"]["proposals"], [])

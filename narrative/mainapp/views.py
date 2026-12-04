@@ -37,7 +37,7 @@ from . import story_memory
 from .bulba import vision as bulba_vision
 from . import echo, favourites, fresh_details, speaker_colors, texture
 from . import live as live_jobs  # work that outlives the page (not the local "live" lists below)
-from . import extras, game, html_objects, media_library, recall, story, thinking, ai_client, cards, chats, regex_rules, experiences, model_profiles, presets, samplers, starters, tomato_garden, tomato_machine, tomatoes, trackers, translation, voice
+from . import relations, extras, game, html_objects, media_library, recall, story, thinking, ai_client, cards, chats, regex_rules, experiences, model_profiles, presets, samplers, starters, tomato_garden, tomato_machine, tomatoes, trackers, translation, voice
 from .bulba import control, polish, watch
 from mainapp import mature, refusals
 
@@ -665,6 +665,9 @@ def _chat(request, slug):
         "story": {},            # story systems' values: meters, story time, events (see mainapp/story.py)
         "designs": {},          # the look of each kind of AI-designed object, kept the same (html_objects.py)
         "outfit": "",           # 👗 the character's outfit in this chat ("" = the usual pictures; mainapp/outfits.py)
+        "relations": {},        # 💞 the relationship matrix (mainapp/relations.py)
+        "relation_history": [],  # its snapshots by message count (a regenerate or delete rewinds it)
+        "direction": None,      # 🧭 this chat's own story direction, or None for the card's (story_direction.py)
     }
     game_mode = game.mode_for(request.user, character)
     extra_kinds = extras.kinds_for(request.user)        # letters, phone screens, milestones (Extras page)
@@ -725,6 +728,9 @@ def _chat(request, slug):
                 chat_state["story"] = data.get("story") if isinstance(data.get("story"), dict) else {}
                 chat_state["designs"] = data.get("designs") if isinstance(data.get("designs"), dict) else {}
                 chat_state["outfit"] = str(data.get("outfit") or "")[:20]
+                chat_state["relations"] = data.get("relations") if isinstance(data.get("relations"), dict) else {}
+                chat_state["relation_history"] = data.get("relation_history") if isinstance(data.get("relation_history"), list) else []
+                chat_state["direction"] = data.get("direction") if isinstance(data.get("direction"), dict) else None
                 from mainapp import outfits
                 outfits.activate(character, chat_state["outfit"])
                 messages_list = data.get("messages", [])
@@ -849,6 +855,9 @@ def _chat(request, slug):
             "story": chat_state["story"],
             "designs": chat_state["designs"],
             "outfit": chat_state["outfit"],
+            "relations": chat_state["relations"],
+            "relation_history": chat_state["relation_history"],
+            **({"direction": chat_state["direction"]} if chat_state["direction"] else {}),
         }
         chats.save_path(chat_file_path, full_data)
         chat_obj.save(update_fields=["time_update"])
@@ -1097,6 +1106,8 @@ def _chat(request, slug):
                     set_summary(chats.parts_within(chat_state["summary_parts"], len(messages)))
                     chat_state["trackers"], chat_state["tracker_history"] = chats.trackers_at(
                         chat_state["tracker_history"], chat_state["trackers"], len(messages))
+                    chat_state["relations"], chat_state["relation_history"] = relations.at(
+                        chat_state["relation_history"], chat_state["relations"], len(messages))
                     if systems:  # story systems go back to before the deleted messages
                         chat_state["story"] = story.rewind(story_state(), len(messages))
                     save_messages(messages)
@@ -1564,6 +1575,58 @@ def _chat(request, slug):
             return JsonResponse({"success": True, "state": state, "changed": changed if action == "update_trackers" else [],
                                  "story": story_payload()})
 
+        # --- 🧭 Story direction: this chat's own, or the card's (mainapp/story_direction.py) ---
+        elif action == "direction":
+            from mainapp import story_direction
+            if "set" in data:  # {"set": {"main", "second"}} for this chat, {"set": null} back to the card's
+                holder = {}
+                story_direction.set_chat(holder, data["set"] if isinstance(data["set"], dict) else None)
+                chat_state["direction"] = holder.get("direction")
+                save_messages(messages)
+            if isinstance(data.get("card"), dict):  # the card's own (every chat that doesn't pick one)
+                story_direction.set_card(character, data["card"])
+            now = story_direction.of_chat({"direction": chat_state["direction"]}, character)
+            return JsonResponse({"success": True, "direction": now, "card": story_direction.of_card(character),
+                                 "label": story_direction.label_of(now), "choices": story_direction.choices()})
+
+        # --- 💞 The relationship matrix (mainapp/relations.py) ---
+        elif action in ("relations", "update_relations", "relations_settings", "relations_hand"):
+            rel_settings = relations.settings_of(request.user)
+            if action == "relations_settings":
+                rel_settings = relations.save_settings(request.user, data.get("scope"), data.get("view"))
+            state = relations.normalize(chat_state["relations"])
+            names = prompt_names(request.user, character, chat_state["persona"])
+            user_name = names["user"]
+            if action == "relations_hand":
+                try:
+                    relations.set_hand(state, str(data.get("pair") or ""), str(data.get("axis") or ""), data.get("value"))
+                except ValueError as e:
+                    return JsonResponse({"success": False, "error": str(e)}, status=400)
+                chat_state["relations"] = state
+                save_messages(messages)
+            elif action == "update_relations" and rel_settings["scope"] != "off":
+                cast = relations.cast_of(character)
+                people = [*cast, user_name]
+                last_ai = next((i for i in range(len(messages) - 1, -1, -1) if messages[i][0] == "assistant"), None)
+                if last_ai is not None:
+                    start = next((i for i in range(last_ai - 1, -1, -1) if messages[i][0] == "user"), last_ai)
+                    exchange = "\n\n".join(f"{user_name if m[0] == 'user' else character.name}: {m[2]}"
+                                             for m in messages[start:last_ai + 1])[-12000:]
+                    try:
+                        raw = ai_client.complete(request.user, "trackers", relations.sensor_messages(people, exchange),
+                                                 temperature=0.2, response_format={"type": "json_object"})
+                    except ai_client.AIError as e:
+                        return JsonResponse({"success": False, "error": str(e)})
+                    found = relations.check_events(raw, people, exchange)
+                    if rel_settings["scope"] == "mine":  # only the user's own relationships
+                        found = [e for e in found if user_name in (e["feeler"], e["other"])]
+                    relations.apply_events(state, found, cast)
+                    chat_state["relations"] = state
+                    chat_state["relation_history"] = relations.snapshot(chat_state["relation_history"], state, len(messages))
+                    save_messages(messages)
+            return JsonResponse({"success": True, "settings": rel_settings,
+                                 **relations.public(state, rel_settings["view"], user_name)})
+
         # --- Summary: pieces that each cover a range of messages ---
         elif action in ("memory", "memory_mode", "memory_run", "memory_edit", "memory_redo", "memory_settings"):
             # Story memory (mainapp/story_memory.py): the Summary panel's Story memory tab
@@ -1763,6 +1826,8 @@ def _chat(request, slug):
                 # the trackers go back to before the reply being rewritten (the new one updates them again)
                 chat_state["trackers"], chat_state["tracker_history"] = chats.trackers_at(
                     chat_state["tracker_history"], chat_state["trackers"], len(messages))
+                chat_state["relations"], chat_state["relation_history"] = relations.at(
+                    chat_state["relation_history"], chat_state["relations"], len(messages))
                 watch.note_signal(request.user, chat_obj, "rewritten", regen_from[2])
                 rec = chats.polish_of(regen_from)
                 if rec:  # a polished reply thrown away: did the polish miss? (the card shows with the new reply)
@@ -2297,6 +2362,7 @@ def _chat(request, slug):
                         "summary_due": summary_due,
                         "memory_due": memory_due,
                         "trackers_due": trackers_due,
+                        "relations_due": relations.settings_of(request.user)["scope"] != "off",
                         "music_due": music_due(),  # the music follows the scene: the page asks for a pick
                         "watch_due": watch.due(request.user, chat_obj, messages),  # Bulba Watch reads, in the background
                         "polish_due": polish.due(request.user, chat_obj, messages),  # the page asks for the polish next
@@ -3091,6 +3157,14 @@ def preset_list(request):
         elif action == "duplicate":
             obj = Preset.objects.create(user=request.user, data=obj.data,
                                         name=presets.unique_name(request.user, f"{obj.name} copy"))
+        elif action in ("bulba_remove", "bulba_reset"):  # 🥔 Bulba's changes: one out, or back to the original
+            from mainapp.bulba import doctor
+            try:
+                drop = "all" if action == "bulba_reset" else {int(data.get("index"))}
+                obj.data, kept, skipped = doctor.rebuild(obj.data, drop)
+            except (ValueError, TypeError) as e:
+                return JsonResponse({"error": str(e) if isinstance(e, ValueError) else "Which change?"}, status=400)
+            obj.save(update_fields=["data", "time_update"])
         elif action == "delete":
             if Preset.objects.filter(user=request.user).count() <= 1:
                 return JsonResponse({"error": "You need at least one preset."}, status=400)
@@ -3142,12 +3216,15 @@ def preset_list(request):
         else:
             return JsonResponse({"error": "Unknown action."}, status=400)
 
+        from mainapp.bulba import doctor
         return JsonResponse({"status": "ok", "selected": obj.id,
                              "presets": [_preset_summary(p) for p in Preset.objects.filter(user=request.user)],
-                             "preset": {"id": obj.id, "name": obj.name, **presets.normalize(obj.data)}})
+                             "preset": {"id": obj.id, "name": obj.name, **presets.normalize(obj.data)},
+                             "bulba_changes": doctor.bulba_changes(obj.data)})
 
     selected = Preset.objects.filter(user=request.user, id=request.GET.get("id")).first() \
         or presets.get_active(request.user)
+    from mainapp.bulba import doctor as bulba_doctor
     return render(request, "mainapp/presets.html", {"preset_page": {
         "presets": [_preset_summary(p) for p in Preset.objects.filter(user=request.user)],
         "preset": {"id": selected.id, "name": selected.name, **presets.normalize(selected.data)},
@@ -3161,6 +3238,7 @@ def preset_list(request):
         "experience_control": control.mode_of(presets.normalize(selected.data)),
         "starter_of": (presets.normalize(selected.data)["extras"].get("starter") or {}).get("id"),
         "my_rules": regex_rules.user_rules(request.user),
+        "bulba_changes": bulba_doctor.bulba_changes(selected.data),
     }})
 
 
@@ -3607,7 +3685,10 @@ class AddCharacter(CharacterBaseView, CreateView):
         from mainapp.cards import character_slug
         a.slug = character_slug(self.request.user, a.name)
         a.save()
-        return super().form_valid(form)
+        form.save_m2m()
+        form.save_direction(a)
+        self.object = a
+        return redirect(self.get_success_url())
 
 
 class UpdateCharacter(CharacterBaseView, UpdateView):
@@ -3625,6 +3706,7 @@ class UpdateCharacter(CharacterBaseView, UpdateView):
     # --- Після успішного збереження редіректимо на чат ---
     def form_valid(self, form):
         character = form.save()
+        form.save_direction(character)
         return redirect(reverse('chat', kwargs={'slug': character.slug}))
 
     def get_context_data(self, **kwargs):

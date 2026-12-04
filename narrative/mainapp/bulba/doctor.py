@@ -8,6 +8,8 @@ Runs through agent.run_turn (same loop, money limits and proposals as setup); th
 instructions, the context and the tools for sessions with mode "chat".
 """
 import copy
+import re
+import json
 import uuid
 from pathlib import Path
 
@@ -29,6 +31,32 @@ THOUGHTS_CHARS = 2500
 def _clip(text, n):
     text = str(text or "")
     return text if len(text) <= n else text[:n] + " […]"
+
+
+def _settings_section(preset):
+    """Their settings as they stand (the form's lines, reply length, who writes their character): read before any
+    change, so a fix goes through the setting instead of a second rule that disagrees with it."""
+    from mainapp import basics
+    from mainapp.bulba import control
+    from mainapp.bulba.agent import BASICS
+    lines = []
+    for key, value in basics.read(preset).items():
+        label, options = BASICS.get(key, (key, None))
+        if isinstance(value, list):
+            shown = ", ".join(str((options or {}).get(v, v)) for v in value)
+        else:
+            shown = str((options or {}).get(value, value)) if options else str(value)
+        lines.append(f"- {label}: {shown}")
+    length = next((b["content"] for b in preset["blocks"] if b["name"] == "Reply length" and b["kind"] == "prompt"), "")
+    if length.strip():
+        lines.append(f"- Reply length: {_clip(length.strip().splitlines()[0], 160)}")
+    lines.append(f"- Who writes their character: {control.MODES.get(control.mode_of(preset), '?')}")
+    changes = (preset.get("extras") or {}).get(EDIT_LOG) or []
+    return ("### Their settings (read these first: change them with propose_basics, never with a new rule that "
+            "repeats or fights one)\n" + "\n".join(lines)
+            + f"\nYour changes already in this preset: {len(changes)}"
+            + (f" (blocks you added: {', '.join(_bulba_blocks(preset))})" if _bulba_blocks(preset) else "")
+            + ". They're listed on the Presets page (🥔 Bulba's changes), where they can remove any.")
 
 
 def _preset_outline(preset):
@@ -97,6 +125,7 @@ def context(session):
         "### The user in this chat\n" + _clip(
             (persona.get("description") if persona.get("name") else getattr(user, "persona_description", "")) or
             "(no description)", 800),
+        _settings_section(preset),
         f"### Active preset: {active.name}\n{_preset_outline(preset)}\n"
         "Utility prompts (edit with action utility; read_block with the key shows the text): " + "; ".join(
             f"{k} ({presets.UTILITY_LABELS[k][0]}{', empty' if not preset['utility'].get(k, '').strip() else ''})"
@@ -205,12 +234,67 @@ def _remind(preset, line):
 
 
 EDIT_LOG = "bulba_edits"  # preset extras: Bulba's applied changes, replayed when the preset is rebuilt
+ORIGINAL = "bulba_original"  # preset extras: the preset as it was before Bulba's first change (to go back to)
+
+
+def _without_logs(data):
+    data = copy.deepcopy(data or {})
+    data["extras"] = {k: v for k, v in (data.get("extras") or {}).items() if k not in (EDIT_LOG, ORIGINAL)}
+    return data
+
+
+def bulba_changes(data):
+    """For the Presets page: Bulba's changes still in this preset, and whether the original is kept."""
+    extras = (data or {}).get("extras") or {}
+    return {"original": bool(extras.get(ORIGINAL)),
+            "changes": [{"title": e.get("title") or "A change", "summary": e.get("summary") or []}
+                        for e in extras.get(EDIT_LOG) or [] if isinstance(e, dict)]}
+
+
+SETTING_BLOCKS = ("Basics", "Reply length")  # written by the app from their settings (the form, Quick setup)
+
+
+def rebuild(data, drop="all"):
+    """The preset from its original with Bulba's changes made again, except `drop` ("all", or a set of positions in
+    the log). Their settings (the Basics lines, reply length, who writes their character) stay as they are now.
+    Returns (data, kept, skipped). Raises ValueError when there's no original to go back to."""
+    from mainapp.bulba import control
+    current = presets.normalize(data)
+    extras = current.get("extras") or {}
+    if not extras.get(ORIGINAL):
+        raise ValueError("This preset has no saved original (Bulba changed it before originals were kept). "
+                         "Import your preset file again to start clean.")
+    new = presets.normalize(copy.deepcopy(extras[ORIGINAL]))
+    kept, skipped = [], []
+    for i, entry in enumerate(extras.get(EDIT_LOG) or []):
+        if not isinstance(entry, dict) or drop == "all" or i in drop:
+            continue
+        try:
+            new = apply_edits(new, entry.get("edits") or [])
+            kept.append(entry)
+        except (ValueError, KeyError, TypeError):
+            skipped.append(entry)
+    for name in SETTING_BLOCKS:  # their settings as they are now, not as they were
+        now = next((b for b in current["blocks"] if b["name"] == name and b["kind"] == "prompt"), None)
+        at = next((i for i, b in enumerate(new["blocks"]) if b["name"] == name and b["kind"] == "prompt"), None)
+        if now is not None and at is not None:
+            new["blocks"][at] = copy.deepcopy(now)
+        elif now is not None:
+            history = next((i for i, b in enumerate(new["blocks"]) if b.get("marker") == "chat_history"), len(new["blocks"]))
+            new["blocks"].insert(history, copy.deepcopy(now))
+    mode = control.mode_of(current)
+    if mode != control.mode_of(new):
+        new = control.apply_to_preset(new, mode)
+    new["extras"] = {**(new.get("extras") or {}), **{k: v for k, v in extras.items() if k not in (EDIT_LOG, ORIGINAL)},
+                     EDIT_LOG: kept, ORIGINAL: extras[ORIGINAL]}
+    return new, kept, skipped
 
 
 def replay_edits(old, new):
     """Bulba's changes to `old` made again on `new` (a rebuild for another model). Returns (new, kept, skipped):
     each logged change goes in whole or not at all (a block the new preset doesn't have, say)."""
     kept, skipped = [], []
+    base = _without_logs(new)  # the rebuilt preset before Bulba's changes: the original to go back to from now on
     for entry in (old.get("extras") or {}).get(EDIT_LOG) or []:
         if not isinstance(entry, dict) or not entry.get("edits"):
             continue
@@ -219,7 +303,7 @@ def replay_edits(old, new):
             kept.append(entry)
         except (ValueError, KeyError, TypeError):
             skipped.append(entry)
-    new["extras"] = {**(new.get("extras") or {}), EDIT_LOG: kept}
+    new["extras"] = {**(new.get("extras") or {}), EDIT_LOG: kept, **({ORIGINAL: base} if kept else {})}
     return new, kept, skipped
 
 
@@ -300,11 +384,77 @@ def tool_read_block(session, args):
             "content": block["content"][:8000] if block["kind"] == "prompt" else "(a slot filled by the app)"}, []
 
 
+# 🧭 Settings first: a rule that only restates (or fights) one of their settings goes through the setting instead
+SETTING_RULES = (
+    (re.compile(r"\b(paragraphs?|words? long|shorter|longer|reply length|length of (the )?repl)", re.I),
+     "reply length", "propose_basics with length"),
+    (re.compile(r"(\{\{user\}\}(['’]s)? (actions?|decisions?|choices?|dialogue|lines|thoughts|feelings)|"
+                r"\b(decides?|speaks?|acts?|writes?) for \{\{user\}\}|\bgod-?mod|\bpuppet)", re.I),
+     "who writes their character", "propose_basics with control"),
+    (re.compile(r"\b(first|second|third)[- ]person\b|\b(past|present) tense\b", re.I),
+     "point of view and tense", "propose_basics with pov / tense"),
+)
+CYRILLIC = re.compile(r"[\u0400-\u04ff]")
+
+
+def blocks_read(session):
+    """The block names Bulba read with read_block in this conversation (its recent part)."""
+    names = set()
+    for m in (session.messages or [])[-80:]:
+        for call in (m.get("tool_calls") or []) if isinstance(m, dict) else []:
+            fn = (call or {}).get("function") or {}
+            if fn.get("name") == "read_block":
+                try:
+                    names.add(str(json.loads(fn.get("arguments") or "{}").get("block") or "").strip())
+                except ValueError:
+                    pass
+    return names
+
+
+def _bulba_blocks(preset):
+    """Blocks Bulba added to this preset that are still in it."""
+    added = {b for e in (preset.get("extras") or {}).get(EDIT_LOG) or [] if isinstance(e, dict) for b in e.get("added") or []}
+    return [b["name"] for b in preset["blocks"] if b["name"] in added]
+
+
+def check_edit(session, preset, edits, settings_checked=""):
+    """What must be fixed before an edit is proposed (one plain sentence for Bulba), or "". Read before rewriting;
+    settings before rules; the preset's own language; one block of Bulba's at a time."""
+    read = blocks_read(session)
+    text = " ".join(b["content"] for b in preset["blocks"] if b["kind"] == "prompt")
+    english = len(CYRILLIC.findall(text)) < 0.05 * max(1, len(re.findall(r"[^\W\d_]", text)))
+    mine = _bulba_blocks(preset)
+    for e in edits:
+        action, name, content = e.get("action"), str(e.get("block") or "").strip(), str(e.get("content") or "")
+        exists = any(b["name"] == name for b in preset["blocks"])
+        if action in ("replace", "append") and name and exists and name not in read and not e.get("from_preset"):
+            return (f"Read “{name}” with read_block first: a change to a block you haven't read can repeat or fight "
+                    "what it already says.")
+        if content and english and CYRILLIC.search(content):
+            return ("The preset is written in English: write the change in English too (put their words into a clear "
+                    "instruction). Mixed languages in one preset confuse the model, and can pull its replies into the "
+                    "other language.")
+        if action == "add" and mine and not e.get("from_preset") and not e.get("from_library"):
+            return (f"This preset already has your block “{mine[0]}”: rewrite that (read_block, then replace) "
+                    "instead of adding another. Stacked fixes start contradicting each other.")
+        if action in ("add", "append", "remind") and content and not settings_checked:
+            for pattern, setting, how in SETTING_RULES:
+                if pattern.search(content):
+                    return (f"That reads like {setting}, which is one of their settings: change it with {how}, so "
+                            "the preset doesn't end up with two rules that disagree. If the setting really can't do "
+                            "it, send settings_checked with one line on why.")
+    return ""
+
+
 def tool_propose_preset_edit(session, args):
     from mainapp.bulba.agent import _proposal
     edits = [e for e in (args.get("edits") or []) if isinstance(e, dict)][:6]
     if not edits:
         return {"error": "No edits."}, []
+    problem = check_edit(session, presets.normalize(presets.get_active(session.user).data), edits,
+                         str(args.get("settings_checked") or "").strip())
+    if problem:
+        return {"error": problem}, []
     active = presets.normalize(presets.get_active(session.user).data)
     for e in edits:  # 📚 a block from another of their presets, word for word
         if e.get("from_preset"):
@@ -335,7 +485,11 @@ def tool_propose_preset_edit(session, args):
     p = _proposal(session, "preset_edit", f"Preset change: {active.name}",
                   [*(_edit_line(e) for e in edits), "Why:", str(args.get("why") or "")[:400]],
                   {"preset_id": active.id, "edits": edits, **({"from_taste": from_taste} if from_taste else {})})
-    return {"proposal": p["id"], "status": "waiting for Apply"}, [{"type": "proposal", "id": p["id"]}]
+    so_far = len((presets.normalize(active.data).get("extras") or {}).get(EDIT_LOG) or [])
+    note = ({"note": f"This preset already has {so_far} of your changes. Mention it in one line and offer to look "
+                     "at them together (Presets page → 🥔 Bulba's changes): fixes stacked on fixes start disagreeing."}
+            if so_far >= 3 else {})
+    return {"proposal": p["id"], "status": "waiting for Apply", **note}, [{"type": "proposal", "id": p["id"]}]
 
 
 BASICS_KEYS = ("pov", "tense", "format", "interior", "pacing", "initiative", "invention", "genres", "voice", "author",
@@ -453,8 +607,10 @@ def tool_propose_card_edit(session, args):
             from mainapp.bulba import polish
             fields["description"] = card_sections.compose(changed)
             fields["sections"] = changed
-    if not fields:
-        return {"error": "Change at least one field (description, personality, scenario, example_dialogue)."}, []
+    from mainapp import story_direction
+    direction = story_direction.normalize(args["direction"]) if isinstance(args.get("direction"), (dict, str)) else None
+    if not fields and direction is None:
+        return {"error": "Change at least one field (description, personality, scenario, example_dialogue, direction)."}, []
     first = (character.name or "").split()[0].lower() if (character.name or "").split() else ""
     new_text = " ".join(fields.get(f, "") for f in ("description", "personality", "initial_message")).lower()
     if first and len(fields.get("description", "")) > 200 and first not in new_text and not args.get("same_character"):
@@ -472,9 +628,13 @@ def tool_propose_card_edit(session, args):
         if f in ("sections",) or (f == "description" and fields.get("sections")):
             continue
         summary += [f"{f.replace('_', ' ').capitalize()}:", text]
+    if direction is not None:
+        summary += [f"Story direction: {story_direction.label_of(story_direction.of_card(character))} → "
+                    f"{story_direction.label_of(direction)} (the card's; a chat can still pick its own)"]
     summary += ["Why:", str(args.get("why") or "")[:400]]
     p = _proposal(session, "card_edit", f"Card change: {character.name}", summary,
-                  {"character_id": character.id, "fields": fields})
+                  {"character_id": character.id, "fields": fields,
+                   **({"direction": direction} if direction is not None else {})})
     return {"proposal": p["id"], "status": "waiting for Apply"}, [{"type": "proposal", "id": p["id"]}]
 
 
@@ -542,9 +702,16 @@ CARD_EDIT_TOOL = _fn("propose_card_edit", "Propose changes to the card of the ch
                  "identity|appearance|personality|temperament|goals|voice|background|relationships|knowledge, a "
                  "shared one (setting, between, world, places, factions, tone, start, new_people) or the title of "
                  "their own section, \"text\": the section's whole new text, \"on\": false to switch it off}. "
-                 "To add a person to an ensemble, give their name and their sections."),
+                 "To add a person to an ensemble, give their name and their sections, plus one item {\"person\": name, "
+                 "\"temperament\": {\"pace\": \"slow|steady|fast\", \"route\": \"basic|romance|enemies|"
+                 "enemies_to_lovers|mentor|rivals|family\", \"start\": \"a few words\", \"matrix\": {axis: 3-20} "
+                 "(optional starting feelings toward {{user}})}} (always for someone new; the same item changes "
+                 "anyone's starting point)."),
                  "items": {"type": "object"}},
              "initial_message": {"type": "string", "description": "The first message (only new chats start with it)"},
+             "direction": {"type": "object", "description": "The card's story direction: {\"main\": flexible|romance|"
+                           "adventure|mystery|horror|drama|slice_of_life|comedy|dark_romance|found_family|angst|fluff|"
+                           "hurt_comfort|thriller, \"second\": optional}. For this chat only, use set_chat_direction."},
              "same_character": {"type": "boolean", "description": "Only when they asked to turn this character into "
                                 "someone with another name: the edit is meant to replace who they are"},
              "why": STR}, ["why"])
@@ -573,6 +740,8 @@ PRESET_EDIT_TOOLS = [
             "required": ["action"]}},
          "from_taste": {"type": "array", "items": STR, "description": "When this puts what Bulba Watch learned "
                         "about their taste into the preset: the exact learned lines it covers"},
+         "settings_checked": {"type": "string", "description": "Only when the app sent this back saying a setting "
+                              "covers it: one line on why that setting can't do it"},
          "why": STR}, ["edits", "why"]),
 ]
 PRESET_EDIT_TOOLS += shelf.tool_defs(_fn)  # 📚 their other presets: list, read, switch (mixing: from_preset above)
@@ -583,7 +752,8 @@ def tools():
     keep = {"offer_choices", "record_preference", "get_starter", "find_practice", "read_practice", "look_up",
             "find_card", "bring_in_card",
             "propose_lorebook", "propose_extras", "read_lorebook", "propose_lore_edit", "propose_theme",
-            "offer_downloads", "propose_persona", "propose_character", "offer_card_upload", *tune.HANDLERS}
+            "offer_downloads", "propose_persona", "propose_character", "offer_card_upload", *tune.HANDLERS,
+            "read_card", "propose_outfit"}  # 🎭 their other characters: read one, make a variant or an outfit
     base = [t for t in agent.TOOLS if t["function"]["name"] in keep]
     return base + [
         *PRESET_EDIT_TOOLS,
@@ -597,13 +767,36 @@ def tools():
         *memory.tool_defs(_fn, STR),
         *rules.tool_defs(_fn, STR),
         *control.tool_defs(_fn, STR),
+        _fn("set_chat_direction", "Set this chat's own story direction (an AU, a detour), or go back to the card's "
+            "(reset). Takes effect at once; they can change it in ⚙ This chat. For the card itself, propose_card_edit "
+            "with direction.",
+            {"main": {"type": "string", "enum": ["flexible", *__import__("mainapp.story_direction",
+                                                                       fromlist=["x"]).DIRECTIONS]},
+             "second": STR, "reset": {"type": "boolean", "description": "Back to the card's direction"}}),
         _fn("retry_reply", "Rewrite the last AI reply of this chat with their chat model: with a proposal's change "
             "applied just for this try (from_proposal), or as things are now. Costs one reply.",
             {"from_proposal": {"type": "string", "description": "A preset or card proposal id; leave out to retry as is"}}),
     ]
 
 
-HANDLERS = {"read_block": tool_read_block, "propose_preset_edit": tool_propose_preset_edit, **shelf.HANDLERS,
+def tool_set_chat_direction(session, args):
+    from mainapp import chats, story_direction
+    chat = session.chat
+    if chat is None:
+        return {"error": "Only from a chat."}, []
+    data = chats.read(chat)
+    if args.get("reset"):
+        story_direction.set_chat(data, None)
+    else:
+        story_direction.set_chat(data, {"main": args.get("main"), "second": args.get("second")})
+    chats.write(chat, data)
+    now = story_direction.of_chat(data, chat.character)
+    return {"done": True, "direction": story_direction.label_of(now),
+            "whose": "this chat's own" if now["from_chat"] else "the card's",
+            "note": "Tell them in a line; they can change it in ⚙ This chat."}, []
+
+
+HANDLERS = {"read_block": tool_read_block, "set_chat_direction": tool_set_chat_direction, "propose_preset_edit": tool_propose_preset_edit, **shelf.HANDLERS,
             "propose_basics": tool_propose_basics, **lore.HANDLERS,
             **tune.HANDLERS,
             **control.HANDLERS, **polish.HANDLERS, **memory.HANDLERS, **rules.HANDLERS, **watch_mod.HANDLERS,
@@ -628,8 +821,10 @@ def apply(session, p):
             # 🔁 kept with the preset, so a rebuild for another model can make the same changes again
             log = list((new.get("extras") or {}).get(EDIT_LOG) or [])[-39:] + [
                 {"title": p.get("title") or "", "summary": [l for l in (p.get("summary") or []) if l != "Why:"][:4],
-                 "edits": data["edits"], "from_taste": data.get("from_taste") or []}]
-            new["extras"] = {**(new.get("extras") or {}), EDIT_LOG: log}
+                 "edits": data["edits"], "from_taste": data.get("from_taste") or [],
+                 "added": [e.get("block") for e in data["edits"] if e.get("action") == "add"]}]
+            original = (new.get("extras") or {}).get(ORIGINAL) or _without_logs(before)  # 🧷 to go back to
+            new["extras"] = {**(new.get("extras") or {}), EDIT_LOG: log, ORIGINAL: original}
             obj.data = new
             obj.save(update_fields=["data", "time_update"])
         p["undo"] = {"preset_id": obj.id, "data": before}
@@ -650,6 +845,10 @@ def apply(session, p):
         for f, text in data["fields"].items():
             setattr(character, f, text)
         character.save()
+        if data.get("direction") is not None:  # 🧭 after the save, so the fields above can't overwrite it
+            from mainapp import story_direction
+            p["undo"]["direction"] = story_direction.of_card(character)
+            story_direction.set_card(character, data["direction"])
         return f"{character.name}'s card changed. The next reply uses it."
     raise ValueError("Unknown proposal.")
 
@@ -668,3 +867,6 @@ def undo(session, p):
             for f, text in (before.get("fields") or {}).items():
                 setattr(character, f, text)
             character.save()
+            if before.get("direction") is not None:
+                from mainapp import story_direction
+                story_direction.set_card(character, before["direction"])

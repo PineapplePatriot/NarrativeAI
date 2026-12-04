@@ -39,6 +39,13 @@ class AddCharacterForm(forms.ModelForm):
         required=False, label="Alternate greetings",
         help_text=f"Other first messages to swipe between. Put a line with just {GREETING_SEPARATOR} between them.")
 
+    # 🧭 Story direction (mainapp/story_direction.py): kept in the card's data, not a column
+    direction_main = forms.ChoiceField(
+        required=False, label="Story direction",
+        help_text="What kind of story this is. The AI gets one line about it and keeps scenes on it. "
+                  "Flexible adds nothing. A chat can pick its own in ⚙ This chat.")
+    direction_second = forms.ChoiceField(required=False, label="Side thread (optional)")
+
     worldbook = forms.ModelChoiceField(
         queryset=Worldbook.objects.none(),
         empty_label="Worldbook is not chosen",
@@ -98,6 +105,14 @@ class AddCharacterForm(forms.ModelForm):
         # Отримуємо користувача, переданого з view
         user = kwargs.pop('user', None)
         super().__init__(*args, **kwargs)
+        from mainapp import story_direction
+        options = [(c["key"] if c["key"] != "flexible" else "", f'{c["emoji"]} {c["label"]}') for c in story_direction.choices()]
+        self.fields['direction_main'].choices = options
+        self.fields['direction_second'].choices = [("", "None")] + options[1:]
+        if self.instance and self.instance.pk:
+            now = story_direction.of_card(self.instance)
+            self.fields['direction_main'].initial, self.fields['direction_second'].initial = now["main"], now["second"]
+        self.order_fields(['is_mult', 'second_name', 'name', 'description', 'scenario', 'direction_main', 'direction_second'])
         if user is not None:
             self.fields['worldbook'].queryset = Worldbook.objects.filter(author=user)
 
@@ -112,6 +127,11 @@ class AddCharacterForm(forms.ModelForm):
             for fname in voice_fields:
                 self.fields[fname].required = False
             self.fields['voice_cast'].required = False
+
+    def save_direction(self, character):
+        from mainapp import story_direction
+        story_direction.set_card(character, {"main": self.cleaned_data.get("direction_main"),
+                                             "second": self.cleaned_data.get("direction_second")})
 
     def clean_voice_cast(self):
         cast = self.cleaned_data.get('voice_cast') or {}

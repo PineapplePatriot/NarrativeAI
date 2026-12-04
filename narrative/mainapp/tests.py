@@ -2552,7 +2552,7 @@ class BulbaTests(TestCase):
         self.script = [("", [
             self.call("propose_extras", summary="auto", summary_every=12, sprites=False, background="mimo-v2-6-pro", why="cheaper"),
             self.call("propose_persona", name="Anya", description="A tired courier."),
-            self.call("propose_character", name="Dottore", description="A scholar first.", scenario="A lab.",
+            self.call("propose_character", direction={"main": "flexible"}, name="Dottore", description="A scholar first.", scenario="A lab.",
                       greeting="Hello there.")]), ("Three things to look at.", [])]
         data = self.api(action="say", text="go").json()
         extras, persona, character = data["state"]["proposals"]
@@ -2979,7 +2979,7 @@ class BulbaOnboardingRunTests(BulbaTests):
         data = self.api(action="say", text="show me").json()
         samples = next(e for e in data["events"] if e["type"] == "samples")
         self.assertEqual(samples["scenario"], f"{self.user.username}'s spell fizzles.")
-        self.script = [("Here.", [self.call("propose_character", name="Corvin", description="{{char}} teaches {{user}}.",
+        self.script = [("Here.", [self.call("propose_character", direction={"main": "flexible"}, name="Corvin", description="{{char}} teaches {{user}}.",
                                             greeting="Hi.")])]
         data = self.api(action="say", text="make him").json()
         self.assertIn(f"Corvin teaches {self.user.username}.", data["state"]["proposals"][-1]["summary"])
@@ -3313,7 +3313,7 @@ class BulbaRunTwoTests(BulbaTests):
 
     def test_a_two_character_card(self):
         from mainapp.models import Character
-        self.script = [("Here they are.", [self.call("propose_character", name="Lumine", second_name="Aether",
+        self.script = [("Here they are.", [self.call("propose_character", direction={"main": "flexible"}, name="Lumine", second_name="Aether",
                                                      description="Twins.", greeting="Hi.")])]
         data = self.api(action="say", text="the twins").json()
         self.assertIn("Two characters in one card: Lumine and Aether", data["state"]["proposals"][0]["summary"][0])
@@ -3328,7 +3328,7 @@ class BulbaRunTwoTests(BulbaTests):
 
     def test_the_character_comes_before_the_persona(self):
         from mainapp.models import BulbaSession
-        self.script = [("Here.", [self.call("propose_character", name="Corvin", description="A wizard.", greeting="Hi.")])]
+        self.script = [("Here.", [self.call("propose_character", direction={"main": "flexible"}, name="Corvin", description="A wizard.", greeting="Hi.")])]
         data = self.api(action="say", text="make him").json()
         self.script = [("A worldbook?", [])]
         self.api(action="apply", id=data["state"]["proposals"][0]["id"])
@@ -3339,7 +3339,7 @@ class BulbaRunTwoTests(BulbaTests):
 
     def test_activity_and_chat_link(self):
         self.assertEqual(self.client.get(reverse("bulba_api")).json(), {"activity": "", "busy": False})
-        self.script = [("Here.", [self.call("propose_character", name="Corvin", description="A wizard.", greeting="Hi.")])]
+        self.script = [("Here.", [self.call("propose_character", direction={"main": "flexible"}, name="Corvin", description="A wizard.", greeting="Hi.")])]
         data = self.api(action="say", text="make him").json()
         self.assertIsNone(data["state"]["chat"])
         self.script = [("Pictures?", [])]
@@ -4285,17 +4285,17 @@ class BulbaInChatTests(ChatPromptTests):
         block = next(b for b in presets_mod.normalize(active.data)["blocks"] if b["kind"] == "prompt")
         self.script = [("", [self.call("read_block", block=block["name"])]),
                        ("Here's the fix.", [self.call("propose_preset_edit", why="too long", edits=[
-                           {"action": "add", "block": "Keep it short", "content": "Keep replies to two paragraphs."}])])]
+                           {"action": "add", "block": "Keep it short", "content": "End each reply on {{char}}'s move, not a summary."}])])]
         data = self.api(action="say", text="too long").json()
         self.assertIn(block["content"][:40], self.bulba_calls[1]["messages"][-1]["content"])
         proposal = data["state"]["proposals"][0]
         self.assertEqual(proposal["kind"], "preset_edit")
-        self.assertNotIn("Keep replies to two paragraphs.", json.dumps(presets_mod.get_active(self.user).data))
+        self.assertNotIn("End each reply on {{char}}'s move, not a summary.", json.dumps(presets_mod.get_active(self.user).data))
         # Rewrite the last reply with the change (not applied yet)
         self.script = [("See?", [self.call("retry_reply", from_proposal=proposal["id"])])]
         data = self.api(action="say", text="show me").json()
         sent = json.dumps(self.retry_calls[-1]["messages"])
-        self.assertIn("Keep replies to two paragraphs.", sent)
+        self.assertIn("End each reply on Rose's move, not a summary.", sent)
         self.assertIn("Where is the tower?", sent)
         self.assertNotIn("I should write six", sent)
         sample = next(e for e in data["events"] if e["type"] == "samples")
@@ -4303,15 +4303,15 @@ class BulbaInChatTests(ChatPromptTests):
         # Apply, then undo
         self.script = [("Done.", [])]
         self.api(action="apply", id=proposal["id"])
-        self.assertIn("Keep replies to two paragraphs.", json.dumps(presets_mod.get_active(self.user).data))
+        self.assertIn("End each reply on {{char}}'s move, not a summary.", json.dumps(presets_mod.get_active(self.user).data))
         # A rewrite after Apply uses the saved preset (no "already in the preset" error, the rule sent once)
         self.script = [("Again.", [self.call("retry_reply", from_proposal=proposal["id"])])]
         data = self.api(action="say", text="again").json()
         self.assertTrue(any(e["type"] == "samples" for e in data["events"]))
-        self.assertEqual(json.dumps(self.retry_calls[-1]["messages"]).count("Keep replies to two paragraphs."), 1)
+        self.assertEqual(json.dumps(self.retry_calls[-1]["messages"]).count("End each reply on Rose's move, not a summary."), 1)
         self.script = [("Undone.", [])]
         self.api(action="undo", id=proposal["id"])
-        self.assertNotIn("Keep replies to two paragraphs.", json.dumps(presets_mod.get_active(self.user).data))
+        self.assertNotIn("End each reply on {{char}}'s move, not a summary.", json.dumps(presets_mod.get_active(self.user).data))
 
     def test_remind_edit_lands_right_before_the_reply(self):
         self.make_chat()
@@ -4565,7 +4565,7 @@ class BulbaCardAndLoreTests(BulbaTests):
         self.assertFalse(any(p["kind"] == "card_edit" for p in session.proposals))  # refused: Viktor stays Viktor
         self.assertNotIn("Aslan", Character.objects.get(author=self.user, name="Viktor").description)
         # A character Bulba makes becomes the one it works on (not the card it looked at before)
-        self.script = [("Here.", [self.call("propose_character", name="Aslan", description=aslan, greeting="He waits.")])]
+        self.script = [("Here.", [self.call("propose_character", direction={"main": "flexible"}, name="Aslan", description=aslan, greeting="He waits.")])]
         pid = self.api(action="say", text="new character then").json()["state"]["proposals"][-1]["id"]
         self.script = [("Done.", [])]
         self.api(action="apply", id=pid)
@@ -5631,7 +5631,7 @@ class BulbaPicturesAndThemeTests(BulbaCardAndLoreTests):
     def test_long_cards_are_kept_whole(self):
         from mainapp.models import Character
         long_text = "Appearance:\nTall, grey at the temples.\n\nHabits:\n" + ("He checks the locks twice before sleeping. " * 600)  # ~25k characters
-        self.script = [("", [self.call("propose_character", name="Corvin", description=long_text,
+        self.script = [("", [self.call("propose_character", direction={"main": "flexible"}, name="Corvin", description=long_text,
                                        greeting="The door creaks.")])]
         pid = self.api(action="say", text="go all out").json()["state"]["proposals"][-1]["id"]
         self.script = [("Done.", [])]
@@ -9611,14 +9611,23 @@ class CardSectionsTests(BulbaTests):
         self.assertIn("Ada owes Bo money.", cs.compose(changed))
         with self.assertRaises(ValueError):
             cs.edit(cs.empty(), [{"section": "nonsense"}])
+        joined = cs.edit(data, [{"person": "Dee", "section": "appearance", "text": "Grey coat."},
+                                {"person": "Dee", "temperament": {"pace": "slow", "route": "rivals", "start": "old grudge",
+                                                                  "matrix": {"Er": 11, "nope": 5}}},
+                                {"person": "Ada", "temperament": {"start": "thawing"}}])
+        dee = cs.temperament_of(type("C", (), {"sections": joined})(), "Dee")
+        self.assertEqual((dee["route"], dee["pace"], dee["matrix"]), ("rivals", "slow", {"Er": 11}))
+        ada = cs.temperament_of(type("C", (), {"sections": joined})(), "Ada")
+        self.assertEqual((ada["route"], ada["start"]), ("enemies", "thawing"))  # only what was given changes
 
     def test_bulba_writes_a_card_as_sections_and_apply_keeps_them(self):
         from mainapp.models import Character
         sections = {"kind": "ensemble", "shared": {"setting": "A pawnshop by the river."},
                     "people": [{"name": "Marta", "sections": {"identity": "A pawnbroker." + self.LONG, "appearance": self.APPEAR},
                                 "temperament": {"pace": "slow", "route": "mentor", "start": "wary"}},
-                               {"name": "Ilko", "sections": {"identity": "Her nephew.", "appearance": "Gangly, freckled."}}]}
-        self.script = [("Here they are.", [self.call("propose_character", name="Marta", greeting="*The bell rings.*",
+                               {"name": "Ilko", "sections": {"identity": "Her nephew.", "appearance": "Gangly, freckled."},
+                                "temperament": {"pace": "fast", "route": "basic", "start": "curious"}}]}
+        self.script = [("Here they are.", [self.call("propose_character", direction={"main": "flexible"}, name="Marta", greeting="*The bell rings.*",
                                                      sections=sections)])]
         from mainapp.models import BulbaSession
         self.client.get(reverse("bulba"))
@@ -10650,7 +10659,7 @@ class BulbaStoryPersonaTests(BulbaTests):
         from mainapp.models import Character
         self.user.persona_name, self.user.persona_description = "Anya", "Herself."
         self.user.save()
-        self.script = [("Here.", [self.call("propose_character", name="Dottore", description="A scholar first. Tall, masked, pale hair.",
+        self.script = [("Here.", [self.call("propose_character", direction={"main": "flexible"}, name="Dottore", description="A scholar first. Tall, masked, pale hair.",
                                             scenario="A lab.", greeting="Hello there.")])]
         made = self.api(action="say", text="make Dottore").json()["state"]["proposals"][-1]
         self.script = [("Done.", [])]
@@ -11048,7 +11057,7 @@ for _name in [n for n in dir(BulbaTests) if n.startswith("test_")]:
 class AfterNewCardTests(BulbaTests):
     """🧭 After a new character, Bulba goes on to the persona, the world and the extras."""
     def test_bulba_is_told_to_go_on_after_a_new_character(self):
-        self.script = [("Here.", [self.call("propose_character", name="Rafe", description="A tired detective. Tall, grey coat.",
+        self.script = [("Here.", [self.call("propose_character", direction={"main": "flexible"}, name="Rafe", description="A tired detective. Tall, grey coat.",
                                             scenario="A rainy city.", greeting="You again.")])]
         made = self.api(action="say", text="make me a detective").json()["state"]["proposals"][-1]
         self.script = [("Who are you in this story?", [])]

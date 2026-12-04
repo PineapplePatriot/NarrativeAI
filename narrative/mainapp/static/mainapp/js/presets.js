@@ -787,3 +787,36 @@ let startTab = 'blocks';
 try { startTab = localStorage.getItem('presetTab') || 'blocks'; } catch (e) { /* optional */ }
 
 renderList(); renderHead(); renderBlocks(); renderUtility(); renderRules(); showTab(startTab);
+
+
+// 🥔 Bulba's changes to this preset: each one can come out (the preset is rebuilt from its original with the rest),
+// or all at once; their settings stay as they are (mainapp/bulba/doctor.py rebuild)
+(function () {
+    const box = $('bulbaChanges');
+    if (!box) return;
+    const info = DATA.bulba_changes || { changes: [], original: false };
+    if (!info.changes.length) return;
+    box.hidden = false;
+    $('bulbaCount').textContent = `${info.changes.length} change${info.changes.length === 1 ? '' : 's'}`;
+    $('bulbaList').innerHTML = info.changes.map((c, i) => `<li><b>${esc(c.title)}</b>
+        ${c.summary.length ? `<pre class="bulba-change-text">${esc(c.summary.join('\n'))}</pre>` : ''}
+        ${info.original ? `<button type="button" class="secondary small" data-bulba-remove="${i}">Remove this one</button>` : ''}</li>`).join('');
+    $('bulbaReset').hidden = !info.original;
+    $('bulbaNoOriginal').hidden = info.original;
+    const run = async (body, question) => {
+        if (!confirm(question)) return;
+        try { await act({ ...body, id: preset.id }); location.reload(); }
+        catch (err) { alert(err.message); }
+    };
+    $('bulbaList').addEventListener('click', e => {
+        const b = e.target.closest('[data-bulba-remove]');
+        if (b) run({ action: 'bulba_remove', index: Number(b.dataset.bulbaRemove) },
+                   'Remove this change? The preset is rebuilt without it; your other changes and settings stay.');
+    });
+    $('bulbaReset').addEventListener('click', () => run({ action: 'bulba_reset' },
+        'Remove all of Bulba\'s changes and go back to the preset as it was? Your settings stay.'));
+    const style = document.createElement('style');
+    style.textContent = `.bulba-changes { padding-left: 20px; display: flex; flex-direction: column; gap: 10px; }
+        .bulba-change-text { white-space: pre-wrap; font-size: 12px; opacity: .8; margin: 4px 0; max-height: 120px; overflow: auto; }`;
+    document.head.append(style);
+})();
