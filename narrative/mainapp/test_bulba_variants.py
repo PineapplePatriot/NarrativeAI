@@ -39,6 +39,12 @@ class VariantTests(base.BulbaTests):
         c.photo_neutral.save("m.png", ContentFile(png()), save=True)
         return c
 
+    def test_in_chat_bulba_can_read_other_cards(self):
+        from mainapp.bulba import agent, doctor
+        names = {t["function"]["name"] for t in doctor.tools()}
+        self.assertTrue({"read_card", "propose_outfit", "propose_character"} <= names)
+        self.assertIn("read_card", agent.HANDLERS)
+
     def test_read_card_does_not_switch(self):
         c = self.source()
         from django.urls import reverse
