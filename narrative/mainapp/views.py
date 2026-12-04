@@ -6359,7 +6359,7 @@ def subtext_api(request):
                 subtext.set_main_followers(state, owner, body.get("everyone", True), body.get("followers") or [], valid)
             else:  # how they use Subtext
                 subtext.set_profile(state, owner, pace=body.get("pace"), burner=body.get("burner"), how=body.get("how"),
-                                    reach=body.get("reach"), home=body.get("home"))
+                                    reach=body.get("reach"))
             subtext.save(request.user, state)
             return done(state)
         if action == "notes_seen":  # 🔔 opened: everything read

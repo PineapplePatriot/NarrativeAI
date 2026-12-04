@@ -302,15 +302,6 @@
               <button type="button" class="sx-btn" onclick="SUBTEXT.moreReplies('${esc(p.id)}')" ${this.busy ? "disabled" : ""}>Get replies</button></p>`}`;
     },
 
-    homePicker(key) {
-      const theirs = (this.data.chats || []).filter((c) => c.members.includes(key));
-      if (key === "user" || theirs.length < 2) return "";
-      const home = this.data.homes?.[key];
-      return `<label class="sx-field">Their posts follow the chat <span class="sx-muted">(the others are other worlds: what happens there stays there)</span>
-        <select class="sx-select" onchange="SUBTEXT.setProfile('${esc(key)}', {home: this.value})">
-          ${theirs.map((c) => `<option value="${c.id}" ${home === c.id ? "selected" : ""}>${esc(c.title)}</option>`).join("")}</select></label>`;
-    },
-
     peopleView() {
       const everyone = [this.person("user"), ...this.characters()];
       return `<section class="sx-panel sx-people-intro"><h3>People</h3>
@@ -345,7 +336,6 @@
                 ${[["often", "Often"], ["sometimes", "Sometimes"], ["rarely", "Rarely: only when something gets to them"], ["never", "Never (they only read)"]]
                   .map(([v, l]) => `<option value="${v}" ${(pr.pace || "sometimes") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
             <label class="sx-check sx-check-top"><input type="checkbox" ${pr.burner === false ? "" : "checked"} onchange="SUBTEXT.setProfile('${esc(key)}', {burner: this.checked})"> Has a locked account</label></div>`}
-          ${this.homePicker(key)}
           <label class="sx-field">How well-known ${key === "user" ? "you are" : "they are"} <span class="sx-muted">(strangers who like and reply)</span>
             <select class="sx-select" onchange="SUBTEXT.setProfile('${esc(key)}', {reach: this.value})">
               ${[["tiny", "Tiny: friends and a few randoms"], ["small", "Small: a little following"], ["known", "Known: lots of followers"], ["famous", "Famous: replies by the hundreds"]]

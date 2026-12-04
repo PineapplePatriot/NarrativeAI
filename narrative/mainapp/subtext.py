@@ -615,7 +615,7 @@ EVERGREEN = {k for k in KINDS if k != "about the chats"}  # 🌍 posts that fit 
 
 def home_chats(user, chars, state=None):
     """🌍 {slug: thread}: the chat each character's posts follow. Several chats with the same character are separate
-    worlds; their public posts follow one (picked on their profile, else the chat with them most recently active)."""
+    worlds; their public posts follow the one most recently active (older posts keep their own chat's tag)."""
     state = state or load(user)
     slugs = [c.slug for c in chars]
     threads = list(MessengerThread.objects.filter(user=user, characters__slug__in=slugs).distinct()
@@ -623,8 +623,7 @@ def home_chats(user, chars, state=None):
     out = {}
     for slug in slugs:
         theirs = [t for t in threads if slug in {c.slug for c in t.characters.all()}]
-        picked = (state.get("profiles") or {}).get(slug, {}).get("home")
-        out[slug] = next((t for t in theirs if t.id == picked), None) or (theirs[0] if theirs else None)
+        out[slug] = theirs[0] if theirs else None
     return out
 
 
@@ -956,10 +955,8 @@ def set_main_followers(state, owner, everyone, keys, valid):
                                               "followers": [k for k in dict.fromkeys(keys or []) if k in valid and k != owner]}
 
 
-def set_profile(state, key, pace=None, burner=None, how=None, reach=None, home=None):
+def set_profile(state, key, pace=None, burner=None, how=None, reach=None):
     row = dict((state.get("profiles") or {}).get(key) or {})
-    if home is not None:
-        row["home"] = int(home) if str(home).isdigit() else None
     if reach in REACHES:
         row["reach"] = reach
     if pace in PACES:

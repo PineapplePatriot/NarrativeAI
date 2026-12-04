@@ -287,7 +287,7 @@ class SubtextWorldsTests(SubtextBase):
             messenger.save_thread_data(t, data)
 
     def test_a_wave_reads_one_chat_and_its_post_belongs_to_it(self):
-        self.api(action="set_profile", owner=self.mira.slug, home=self.a.id)
+        self.a.save()  # 🌍 the chat most recently active is the one their posts follow
         answer = {"posts": [{"author": self.mira.slug, "kind": "about the chats", "account": "main", "text": "Croissants."},
                             {"author": self.mira.slug, "kind": "hot take", "account": "main", "text": "Tea > coffee."}]}
         r, model = self.wave(answer, character_slugs=[self.mira.slug])
@@ -302,6 +302,12 @@ class SubtextWorldsTests(SubtextBase):
         self.assertNotIn("Croissants", in_b)
         self.assertIn("Tea > coffee", in_b)
         self.assertIn("Croissants", subtext.seen_block(self.user, [self.mira], thread=self.a))
+        self.b.save()  # now the other chat is the latest: Subtext follows it
+        _, model = self.wave({"posts": [{"author": self.mira.slug, "kind": "about the chats", "text": "Quiet night."}]},
+                             character_slugs=[self.mira.slug])
+        self.assertIn("home alone tonight", model.call_args.args[1])
+        self.assertNotIn("landed in Paris", model.call_args.args[1])
+        self.assertNotIn("Croissants", model.call_args.args[1])  # the other world's post isn't among its recent ones
 
     def test_a_status_from_one_chat_isnt_shown_to_the_other(self):
         prof = messenger.char_profile(self.mira)
