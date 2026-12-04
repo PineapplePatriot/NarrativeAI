@@ -842,6 +842,7 @@ function handleReply(data) {
             if (window.NAMemory) NAMemory.afterReply(data);
             if (window.NAQuickCard) NAQuickCard.forget();
             if (window.Trackers) { Trackers.setStory(data.story); Trackers.afterReply(data); }
+            if (window.Relations) Relations.afterReply(data);
             if (window.Watch) Watch.afterReply(data);
             afterReplyText(lastAssistant(), data.polish_due);
             if (data.music_due) followSceneMusic();
@@ -1672,6 +1673,7 @@ function regenerateReply(guidance = '', model = '') {
             if (window.NAMemory) NAMemory.afterReply(d);
             if (window.NAQuickCard) NAQuickCard.forget();
             if (window.Trackers) { Trackers.setStory(d.story); Trackers.afterReply(d); }
+            if (window.Relations) Relations.afterReply(d);
             if (window.Watch) Watch.afterReply(d);
             afterReplyText(lastAssistant(), d.polish_due);
             if (d.music_due) followSceneMusic();
