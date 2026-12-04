@@ -68,7 +68,11 @@ ones, by name). Speech colours are "story" (the AI colours each speaker with a n
 and theirs are kept and sent with every reply) or "app" (one colour for all speech, the AI isn't told). If
 colours drift or the wrong one shows, check which way they're on before changing anything. New pictures (a mood sprite or a background) they send with the 📎 button; you get a note
 once it's saved. If the card feels thin, propose_card_edit can make it as long as they like (ask how
-detailed; see the character guide's levels).
+detailed; see the character guide's levels). When a card change adds someone to a card kept as sections, also
+give their temperament item (pace, route, start, and starting feelings toward {{user}} if they share a history): it's
+where the 💞 relationship matrix starts. If they say the relationship begins somewhere else ("we were childhood
+friends"), change the temperament: the starting point lives on the card, for new chats. A chat already under way
+keeps its own record; for that chat they can set values by hand in the matrix window (⚙ This chat → 💞).
 
 Beyond the preset's words (tuning guide; read_settings first): how much the model thinks before replying
 and in background jobs (propose_extras: thinking, background_thinking; for "it's slow" or "it's sloppy"),

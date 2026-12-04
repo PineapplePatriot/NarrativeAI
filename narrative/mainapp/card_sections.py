@@ -78,6 +78,19 @@ ROUTES = {
 }
 
 
+def matrix_start(raw):
+    """A card's starting feelings for the relationship matrix: {axis: 3..20}, only known axes."""
+    from mainapp import relations
+    out = {}
+    for axis, value in (raw.items() if isinstance(raw, dict) else []):
+        if axis in relations.AXES:
+            try:
+                out[axis] = max(3, min(20, int(value)))
+            except (TypeError, ValueError):
+                continue
+    return out
+
+
 def labels(kind="character"):
     """{key: (title, hint)} for a card of this kind, the person's and the shared ones."""
     out = {k: (t, h) for k, t, h in PERSON}
@@ -119,7 +132,9 @@ def clean(data):
             "sections": {k: sec(given.get(k)) for k, _, _ in PERSON},
             "temperament": {"pace": temper.get("pace") if temper.get("pace") in PACES else "steady",
                             "route": temper.get("route") if temper.get("route") in ROUTES else "basic",
-                            "start": str(temper.get("start") or "").strip()[:60]},
+                            "start": str(temper.get("start") or "").strip()[:60],
+                            # 💞 where the relationship matrix starts toward {{user}} (mainapp/relations.py axes)
+                            **({"matrix": matrix_start(temper.get("matrix"))} if matrix_start(temper.get("matrix")) else {})},
         })
     extra = [{"title": str(e.get("title") or "More").strip()[:80] or "More", "text": str(e.get("text") or "").strip()[:12000],
               "on": e.get("on", True) is not False}
@@ -321,10 +336,10 @@ sentence of the card goes, word for word, into exactly one section. Sections for
 {shared_line}Anything that fits nowhere goes in "more", word for word. Also judge the temperament for each person, \
 only from what the card says: "pace" (slow, steady or fast to warm up), "route" (the relationship route the card \
 leans to with {{{{user}}}}: {routes}) and "start" (a few words: where their attitude to {{{{user}}}} starts, e.g. \
-"cold and suspicious"). Several people described in one card are separate people, each with their own sections.
+"cold and suspicious"), plus "matrix" only when the card gives them a history with {{{{user}}}}: the starting feelings on the axes that matter, 3 (none) to 20 (the most), from E (desire), L (flirting), Ph (friendship), Pr (committed bond), Sg (familiar fondness), Ag (selfless love), M (hatred), Er (strife), Ec (enmity), St (stagnation), Ad (indifference), Pt (envy, possessiveness). Several people described in one card are separate people, each with their own sections.
 Answer with JSON only:
 {{"kind": "character" | "ensemble" | "simulation", "shared": {{key: text}}, "people": [{{"name": "...", \
-"sections": {{key: text}}, "temperament": {{"pace": "...", "route": "...", "start": "..."}}}}], "more": "..."}}"""
+"sections": {{key: text}}, "temperament": {{"pace": "...", "route": "...", "start": "...", "matrix": {{axis: number}}}}}}], "more": "..."}}"""
 
 
 def structure_prompt():
@@ -497,6 +512,20 @@ def edit(data, edits):
         text = str(e.get("text") or "").strip()[:8000]
         person = str(e.get("person") or "").strip()
         on = e.get("on", True) is not False
+        temper = e.get("temperament") if isinstance(e.get("temperament"), dict) else None
+        if temper is not None:  # the relationship starting point (pace, route, start, matrix) for one person
+            target = next((p for p in data["people"] if p["name"].strip().lower() == person.lower()), None) \
+                if person else (data["people"][0] if data["people"] else None)
+            if target is None and person and data["kind"] != "character":
+                target = clean({"kind": data["kind"], "people": [{"name": person}]})["people"][0]
+                data["people"].append(target)
+            if target is None:
+                raise ValueError(f"There's no {person or 'person'} on this card.")
+            merged = {**target.get("temperament", {}), **temper}
+            target["temperament"] = clean({"kind": data["kind"], "people": [
+                {"name": target["name"], "temperament": merged}]})["people"][0]["temperament"]
+            if not key:
+                continue
         if key in data["shared"] and not person:
             data["shared"][key] = {"text": text or data["shared"][key]["text"], "on": on}
             continue

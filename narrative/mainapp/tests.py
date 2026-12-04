@@ -9611,13 +9611,22 @@ class CardSectionsTests(BulbaTests):
         self.assertIn("Ada owes Bo money.", cs.compose(changed))
         with self.assertRaises(ValueError):
             cs.edit(cs.empty(), [{"section": "nonsense"}])
+        joined = cs.edit(data, [{"person": "Dee", "section": "appearance", "text": "Grey coat."},
+                                {"person": "Dee", "temperament": {"pace": "slow", "route": "rivals", "start": "old grudge",
+                                                                  "matrix": {"Er": 11, "nope": 5}}},
+                                {"person": "Ada", "temperament": {"start": "thawing"}}])
+        dee = cs.temperament_of(type("C", (), {"sections": joined})(), "Dee")
+        self.assertEqual((dee["route"], dee["pace"], dee["matrix"]), ("rivals", "slow", {"Er": 11}))
+        ada = cs.temperament_of(type("C", (), {"sections": joined})(), "Ada")
+        self.assertEqual((ada["route"], ada["start"]), ("enemies", "thawing"))  # only what was given changes
 
     def test_bulba_writes_a_card_as_sections_and_apply_keeps_them(self):
         from mainapp.models import Character
         sections = {"kind": "ensemble", "shared": {"setting": "A pawnshop by the river."},
                     "people": [{"name": "Marta", "sections": {"identity": "A pawnbroker." + self.LONG, "appearance": self.APPEAR},
                                 "temperament": {"pace": "slow", "route": "mentor", "start": "wary"}},
-                               {"name": "Ilko", "sections": {"identity": "Her nephew.", "appearance": "Gangly, freckled."}}]}
+                               {"name": "Ilko", "sections": {"identity": "Her nephew.", "appearance": "Gangly, freckled."},
+                                "temperament": {"pace": "fast", "route": "basic", "start": "curious"}}]}
         self.script = [("Here they are.", [self.call("propose_character", name="Marta", greeting="*The bell rings.*",
                                                      sections=sections)])]
         from mainapp.models import BulbaSession

@@ -217,7 +217,13 @@ from them, in this order, and they can switch any one off on the character's pag
   family: the way a relationship with {{user}} most naturally goes; enemies is a full route, not a flavour)
   and `start` (a few words: where their attitude to {{user}} starts). Story memory moves the relationship
   from there, so don't write a fixed feeling ("is in love with {{user}}") anywhere in the card: it would hold
-  forever. Write where it starts and what moves it.
+  forever. Write where it starts and what moves it. Temperament is required for every person on every card
+  (new cards, variants, edits in chat): the card can't be proposed without it. When the story already has a
+  history (old friends, exes, a sworn enemy), also give `matrix`, the starting feelings toward {{user}} on the
+  twelve axes, 3 (none) to 20 (the most): E desire, L playfulness and flirting, Ph friendship, Pr a practical
+  committed bond, Sg familiar fondness, Ag selfless love, M hatred, Er strife, Ec enmity, St stagnation,
+  Ad indifference, Pt envy and possessiveness. Only set the few that
+  matter; the rest start at 3. Strangers need no matrix.
 - **goals**, **voice** (with one sample line), **background** (only what drives the present),
   **relationships** ({{user}} first), **knowledge** (what they know that others don't; secrets).
 - Leave out a section rather than pad it. Their own extra sections go in `extra` with a title.

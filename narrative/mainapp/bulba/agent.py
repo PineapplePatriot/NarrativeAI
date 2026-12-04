@@ -299,7 +299,9 @@ TOOLS = [
              "The card as sections: {\"kind\": \"character\"|\"ensemble\"|\"simulation\", \"shared\": {key: text}, "
              "\"people\": [{\"name\": \"...\", \"sections\": {key: text}, \"temperament\": {\"pace\": "
              "\"slow|steady|fast\", \"route\": \"basic|romance|enemies|enemies_to_lovers|mentor|rivals|family\", "
-             "\"start\": \"where their attitude to {{user}} starts, a few words\"}}], \"extra\": [{\"title\", \"text\"}]}. "
+             "\"start\": \"where their attitude to {{user}} starts, a few words\", \"matrix\": {axis: 3-20} (optional: "
+             "starting feelings toward {{user}} when the story has a history, axes E L Ph Pr Sg Ag M Er Ec St Ad Pt; "
+             "3 = none, 20 = the most)}}], \"extra\": [{\"title\", \"text\"}]}. "
              "A person's keys: identity, appearance (never empty), personality, temperament, goals, voice, "
              "background, relationships, knowledge. Shared keys: ensemble: setting, between; simulation: world, "
              "places, factions, tone, start, new_people (how new people are made and introduced). Leave a "
@@ -1078,6 +1080,13 @@ def tool_propose_persona(session, args):
 def tool_propose_character(session, args):
     from mainapp import card_sections
     name = str(args.get("name", "")).strip()[:100]
+    raw_people = (args.get("sections") or {}).get("people") if isinstance(args.get("sections"), dict) else None
+    missing = [str(p.get("name") or "?") for p in raw_people or [] if isinstance(p, dict)
+               and not (isinstance(p.get("temperament"), dict) and p["temperament"].get("route") and p["temperament"].get("pace"))]
+    if missing and (args.get("sections") or {}).get("kind") != "simulation":
+        return {"error": "Set each person's temperament before proposing the card (pace, route, start, and the "
+                         "starting feelings toward {{user}} as matrix when the story has a history): it's where the "
+                         "relationship and story memory start. Missing for: " + ", ".join(missing[:6]) + "."}, []
     sections = card_sections.clean(args.get("sections")) if isinstance(args.get("sections"), dict) else None
     if sections and sections["people"] and not sections["people"][0]["name"] and sections["kind"] != "simulation":
         sections["people"][0]["name"] = name

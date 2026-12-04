@@ -53,7 +53,8 @@ class VariantTests(base.BulbaTests):
     def test_a_variant_brings_what_was_picked_and_leaves_the_original(self):
         src = self.source()
         sections = {"kind": "character", "people": [{"name": "Marta", "sections": {
-            "identity": "A pawnbroker in a modern city." + LONG, "appearance": APPEAR}}]}
+            "identity": "A pawnbroker in a modern city." + LONG, "appearance": APPEAR},
+            "temperament": {"pace": "slow", "route": "mentor", "start": "wary", "matrix": {"Sg": 9, "M": 50, "zz": 4}}}]}
         self.script = [("Here's modern Marta.", [self.call("propose_character", name="Marta (Modern AU)",
                                                             greeting="*The shop bell is a phone ping now.*",
                                                             sections=sections, based_on="Marta",
@@ -68,6 +69,12 @@ class VariantTests(base.BulbaTests):
         self.assertNotEqual(new.worldbook_id, src.worldbook_id)  # its own copy of the lorebook
         self.assertIn("Riverside", new.worldbook.title)
         self.assertEqual(new.tracker_config, src.tracker_config)
+        from mainapp import card_sections, relations
+        temper = card_sections.temperament_of(new, "Marta")
+        self.assertEqual(temper["matrix"], {"Sg": 9, "M": 20})  # clamped, unknown axes dropped
+        state = relations.empty()
+        relations.ensure_pair(state, "Marta", "Ana", relations.cast_of(new)["Marta"])
+        self.assertEqual(relations.values(state["pairs"][relations.key("Marta", "Ana")])["Sg"], 9)
         src.refresh_from_db()
         self.assertIn("A pawnbroker.", src.description)  # the original is untouched
         copy_wb = new.worldbook_id
@@ -75,6 +82,14 @@ class VariantTests(base.BulbaTests):
         self.assertFalse(Character.objects.filter(name="Marta (Modern AU)").exists())
         self.assertFalse(Worldbook.objects.filter(id=copy_wb).exists())
         self.assertTrue(Worldbook.objects.filter(id=src.worldbook_id).exists())
+
+    def test_a_card_without_temperament_is_sent_back(self):
+        sections = {"kind": "character", "people": [{"name": "Rin", "sections": {
+            "identity": "A courier." + LONG, "appearance": APPEAR}}]}
+        self.script = [("x", [self.call("propose_character", name="Rin", greeting="Hi.", sections=sections)]),
+                       ("Let me set that.", [])]
+        data = self.api(action="say", text="go").json()
+        self.assertEqual(data["state"]["proposals"], [])
 
     def test_an_unknown_original(self):
         self.script = [("x", [self.call("propose_character", name="Y", description="Someone." + LONG + APPEAR,

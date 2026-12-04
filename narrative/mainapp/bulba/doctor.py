@@ -696,7 +696,11 @@ CARD_EDIT_TOOL = _fn("propose_card_edit", "Propose changes to the card of the ch
                  "identity|appearance|personality|temperament|goals|voice|background|relationships|knowledge, a "
                  "shared one (setting, between, world, places, factions, tone, start, new_people) or the title of "
                  "their own section, \"text\": the section's whole new text, \"on\": false to switch it off}. "
-                 "To add a person to an ensemble, give their name and their sections."),
+                 "To add a person to an ensemble, give their name and their sections, plus one item {\"person\": name, "
+                 "\"temperament\": {\"pace\": \"slow|steady|fast\", \"route\": \"basic|romance|enemies|"
+                 "enemies_to_lovers|mentor|rivals|family\", \"start\": \"a few words\", \"matrix\": {axis: 3-20} "
+                 "(optional starting feelings toward {{user}})}} (always for someone new; the same item changes "
+                 "anyone's starting point)."),
                  "items": {"type": "object"}},
              "initial_message": {"type": "string", "description": "The first message (only new chats start with it)"},
              "same_character": {"type": "boolean", "description": "Only when they asked to turn this character into "
