@@ -3091,6 +3091,14 @@ def preset_list(request):
         elif action == "duplicate":
             obj = Preset.objects.create(user=request.user, data=obj.data,
                                         name=presets.unique_name(request.user, f"{obj.name} copy"))
+        elif action in ("bulba_remove", "bulba_reset"):  # 🥔 Bulba's changes: one out, or back to the original
+            from mainapp.bulba import doctor
+            try:
+                drop = "all" if action == "bulba_reset" else {int(data.get("index"))}
+                obj.data, kept, skipped = doctor.rebuild(obj.data, drop)
+            except (ValueError, TypeError) as e:
+                return JsonResponse({"error": str(e) if isinstance(e, ValueError) else "Which change?"}, status=400)
+            obj.save(update_fields=["data", "time_update"])
         elif action == "delete":
             if Preset.objects.filter(user=request.user).count() <= 1:
                 return JsonResponse({"error": "You need at least one preset."}, status=400)
@@ -3142,12 +3150,15 @@ def preset_list(request):
         else:
             return JsonResponse({"error": "Unknown action."}, status=400)
 
+        from mainapp.bulba import doctor
         return JsonResponse({"status": "ok", "selected": obj.id,
                              "presets": [_preset_summary(p) for p in Preset.objects.filter(user=request.user)],
-                             "preset": {"id": obj.id, "name": obj.name, **presets.normalize(obj.data)}})
+                             "preset": {"id": obj.id, "name": obj.name, **presets.normalize(obj.data)},
+                             "bulba_changes": doctor.bulba_changes(obj.data)})
 
     selected = Preset.objects.filter(user=request.user, id=request.GET.get("id")).first() \
         or presets.get_active(request.user)
+    from mainapp.bulba import doctor as bulba_doctor
     return render(request, "mainapp/presets.html", {"preset_page": {
         "presets": [_preset_summary(p) for p in Preset.objects.filter(user=request.user)],
         "preset": {"id": selected.id, "name": selected.name, **presets.normalize(selected.data)},
@@ -3161,6 +3172,7 @@ def preset_list(request):
         "experience_control": control.mode_of(presets.normalize(selected.data)),
         "starter_of": (presets.normalize(selected.data)["extras"].get("starter") or {}).get("id"),
         "my_rules": regex_rules.user_rules(request.user),
+        "bulba_changes": bulba_doctor.bulba_changes(selected.data),
     }})
 
 

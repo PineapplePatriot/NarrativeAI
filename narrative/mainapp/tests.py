@@ -4285,17 +4285,17 @@ class BulbaInChatTests(ChatPromptTests):
         block = next(b for b in presets_mod.normalize(active.data)["blocks"] if b["kind"] == "prompt")
         self.script = [("", [self.call("read_block", block=block["name"])]),
                        ("Here's the fix.", [self.call("propose_preset_edit", why="too long", edits=[
-                           {"action": "add", "block": "Keep it short", "content": "Keep replies to two paragraphs."}])])]
+                           {"action": "add", "block": "Keep it short", "content": "End each reply on {{char}}'s move, not a summary."}])])]
         data = self.api(action="say", text="too long").json()
         self.assertIn(block["content"][:40], self.bulba_calls[1]["messages"][-1]["content"])
         proposal = data["state"]["proposals"][0]
         self.assertEqual(proposal["kind"], "preset_edit")
-        self.assertNotIn("Keep replies to two paragraphs.", json.dumps(presets_mod.get_active(self.user).data))
+        self.assertNotIn("End each reply on {{char}}'s move, not a summary.", json.dumps(presets_mod.get_active(self.user).data))
         # Rewrite the last reply with the change (not applied yet)
         self.script = [("See?", [self.call("retry_reply", from_proposal=proposal["id"])])]
         data = self.api(action="say", text="show me").json()
         sent = json.dumps(self.retry_calls[-1]["messages"])
-        self.assertIn("Keep replies to two paragraphs.", sent)
+        self.assertIn("End each reply on Rose's move, not a summary.", sent)
         self.assertIn("Where is the tower?", sent)
         self.assertNotIn("I should write six", sent)
         sample = next(e for e in data["events"] if e["type"] == "samples")
@@ -4303,15 +4303,15 @@ class BulbaInChatTests(ChatPromptTests):
         # Apply, then undo
         self.script = [("Done.", [])]
         self.api(action="apply", id=proposal["id"])
-        self.assertIn("Keep replies to two paragraphs.", json.dumps(presets_mod.get_active(self.user).data))
+        self.assertIn("End each reply on {{char}}'s move, not a summary.", json.dumps(presets_mod.get_active(self.user).data))
         # A rewrite after Apply uses the saved preset (no "already in the preset" error, the rule sent once)
         self.script = [("Again.", [self.call("retry_reply", from_proposal=proposal["id"])])]
         data = self.api(action="say", text="again").json()
         self.assertTrue(any(e["type"] == "samples" for e in data["events"]))
-        self.assertEqual(json.dumps(self.retry_calls[-1]["messages"]).count("Keep replies to two paragraphs."), 1)
+        self.assertEqual(json.dumps(self.retry_calls[-1]["messages"]).count("End each reply on Rose's move, not a summary."), 1)
         self.script = [("Undone.", [])]
         self.api(action="undo", id=proposal["id"])
-        self.assertNotIn("Keep replies to two paragraphs.", json.dumps(presets_mod.get_active(self.user).data))
+        self.assertNotIn("End each reply on {{char}}'s move, not a summary.", json.dumps(presets_mod.get_active(self.user).data))
 
     def test_remind_edit_lands_right_before_the_reply(self):
         self.make_chat()
