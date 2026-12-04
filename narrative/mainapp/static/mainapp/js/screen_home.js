@@ -8,7 +8,7 @@
     ['pulse','Pulse','▦','#6b998d'], ['moments','Moments','✧','#9b778f'],
     ['gallery','Gallery','▧','#64869e'],
   ];
-  const roots = {files:'screenDriveRoot', mail:'screenMailRoot', pulse:'screenPulseRoot', wave:'screenWaveRoot'};
+  const roots = {files:'screenDriveRoot', pulse:'screenPulseRoot', wave:'screenWaveRoot'};  // ✉️ Mail is its own app (screen_mail.js)
   const kinds = {files:'document',mail:'mail',pulse:'event',wave:'track'};
   const descriptions = {
     files:'Documents, private scratchpads, and an archive of what was actually shared in this chat.',

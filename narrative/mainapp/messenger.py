@@ -912,6 +912,10 @@ def thread_data(thread):
         "subtext_talk": bool(raw.get("subtext_talk", False)),
         "subtext_mark": int(raw.get("subtext_mark") or 0),
         "subtext_after_episode": str(raw.get("subtext_after_episode") or "")[:600],
+        # ✉️ Mail: letters on their own from this chat (asked in Mail), counted from mail_mark
+        "mail_live": bool(raw.get("mail_live", False)),
+        "mail_mark": int(raw.get("mail_mark") or 0),
+        "mail_after_episode": str(raw.get("mail_after_episode") or "")[:600],
         # 👥 a group's way of talking: "conversation" (they answer you, and each other now and then) or "lively"
         "group_mode": raw.get("group_mode") if raw.get("group_mode") in GROUP_MODES else "conversation",
         # 🖼️ a group's own picture (they set it, or a member did); none: the members' pictures side by side
@@ -1536,7 +1540,8 @@ TEXTING_SAFEGUARDS = """MESSENGER MEDIUM & FRANKENSTEIN DIALOGUE SAFEGUARDS:
    - When {user} edited a message (marked "edited"), you may notice it if it matters (they softened something, took something back): real people do.
    - Very rarely (a new haircut, a big change in their life, a mood that lasts), change their profile picture: `[AVATAR: what the new picture shows]`. Most people do this every few months; only when it truly fits.
    - Update their own Telegram bio or post a status story when something changes: `[BIO: new bio text]` or `[STATUS: 🧪 | short status update]`, with a picture if it fits: `[STATUS: 🧪 | short text | PHOTO: what the picture shows]`.
-   - Schedule a real-time event/reminder: `[EVENT: Title at HH:MM | short note]`."""
+   - Schedule a real-time event/reminder: `[EVENT: Title at HH:MM | short note]`.
+   - Send {user} an email (only when something really belongs in an email: details, a list, a long apology, a document, or they said they'd email it): `[EMAIL: subject | what it's about]`. The email itself arrives in Mail a few minutes later; the text bubble can say so ("sending it now", "check your mail") or say nothing."""
 
 
 def active_model_texting_rules(user):
@@ -1762,6 +1767,13 @@ def build_messenger_prompt(user, thread, extra_instruction=""):
         seen = ""
     if seen:
         sys_content += "\n\n" + seen
+    try:  # ✉️ the emails in this chat's world
+        from mainapp import mail
+        letters_seen = mail.chat_block(thread)
+    except Exception:
+        letters_seen = ""
+    if letters_seen:
+        sys_content += "\n\n" + letters_seen.replace("{user}", u_name)
     lore = lore_block(chars, delivered(data["messages"]))
     if lore:  # 📚 this setup's worldbook, the entries that apply now
         sys_content += "\n\n" + lore
@@ -1875,6 +1887,7 @@ RE_AVATAR = re.compile(r"\[\s*AVATAR\s*:\s*(.+?)\s*\]", re.I)
 RE_GROUP_AVATAR = re.compile(r"\[\s*GROUP[_ ]AVATAR\s*:\s*(.+?)\s*\]", re.I)
 AVATAR_EVERY = 5 * 86400  # 🖼️ a character changes their own profile picture at most once in 5 days
 RE_STATUS = re.compile(r"\[\s*STATUS\s*:\s*(?:([^|\]]+?)\s*\|\s*)?(.+?)\s*\]", re.I)
+RE_EMAIL = re.compile(r"\[\s*E-?MAIL\s*:\s*([^|\]]+?)(?:\s*\|\s*(.+?))?\s*\]", re.I)
 RE_EVENT = re.compile(r"\[\s*EVENT\s*:\s*([^|\]]+?)(?:\s*\|\s*(.+?))?\s*\]", re.I)
 
 
@@ -2191,6 +2204,11 @@ def parse_ai_reply(raw_text, chars, is_group=False):
                 profile_updates.append({"char": current_char, "kind": "status", "emoji": st_emo, "text": st_txt[:280],
                                         "photo_prompt": st_photo})
         chunk = RE_STATUS.sub("", chunk)
+        for m in RE_EMAIL.finditer(chunk):  # ✉️ "I'll email you": the email comes in Mail
+            if m.group(1).strip():
+                profile_updates.append({"char": current_char, "kind": "email", "text": m.group(1).strip()[:200],
+                                        "gist": (m.group(2) or "").strip()[:400]})
+        chunk = RE_EMAIL.sub("", chunk)
 
         # Extract scheduled events
         for m in RE_EVENT.finditer(chunk):
@@ -3754,6 +3772,13 @@ def generate_turn(user, thread, extra_instruction="", auto_check_in=False, among
     for upd in parsed["profile_updates"]:
         c_obj = upd["char"]
         c_prof = char_profile(c_obj)
+        if upd["kind"] == "email":
+            try:
+                from mainapp import mail
+                mail.promise(user, thread, c_obj, upd["text"], upd.get("gist") or "")
+            except Exception as e:  # noqa: BLE001 - the chat goes on without it
+                log.info("messenger: no email promised: %s", e)
+            continue
         if upd["kind"] == "group_avatar":
             if time.time() - float(data.get("group_avatar_changed") or 0) < AVATAR_EVERY:
                 continue  # the group's picture changed lately

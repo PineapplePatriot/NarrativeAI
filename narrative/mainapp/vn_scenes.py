@@ -1286,6 +1286,8 @@ def finish_scene_with_cg(user, cg_hint="", capture_image=True):
                     })
                 if td.get("subtext_live"):  # 🌐 the episode may turn into a post or two
                     td["subtext_after_episode"] = f"{scene.get('title')}: {chat_summary}"[:600]
+                if td.get("mail_live"):  # ✉️ ...or a letter afterwards
+                    td["mail_after_episode"] = f"{scene.get('title')}: {chat_summary}"[:600]
                 td["memory"] = (td.get("memory") or "") + (
                     f"\nCompleted in-person episode: {scene.get('title')} at {scene.get('location')}. "
                     f"{chat_summary}\nThe next phone exchange follows this meeting; do not replay it as a future plan."

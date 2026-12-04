@@ -5317,6 +5317,13 @@ def messenger_api(request):
                 subtext_state = subtext.load(request.user)
             except Exception as e:  # noqa: BLE001 - the poll must answer
                 log.info("subtext: background step skipped: %s", e)
+            mail_unread = 0
+            try:  # ✉️ replies that are due, and letters on their own where a chat said yes
+                from . import mail
+                mail.tick(request.user, threads)
+                mail_unread = mail.unread_count(request.user)
+            except Exception as e:  # noqa: BLE001 - the poll must answer
+                log.info("mail: background step skipped: %s", e)
 
             total_unread = 0
             latest_unread = spawned
@@ -5336,6 +5343,7 @@ def messenger_api(request):
                 "total_unread": total_unread,
                 "latest_unread": latest_unread,
                 "subtext_unread": subtext.unread(subtext_state) if subtext_state else 0,
+                "mail_unread": mail_unread,
                 "subtext_latest": next((n for n in (subtext_state or {}).get("notes") or [] if not n.get("seen")), None),
                 "in_app_toasts": u_prof.get("in_app_toasts", True),
                 "browser_notifications": u_prof.get("browser_notifications", False),
