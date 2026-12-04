@@ -45,10 +45,43 @@ TONES = {
 MODES = ("story", "app")
 MAX_CAST = 24
 DEFAULT_APP = "#e594f2"
-# Models write the tags loosely now and then: <plum:"drawl">, < plum : drawl >, <Plum>, <plum=whisper>; all count
-TAG = re.compile(r"<\s*(/?)\s*([a-zA-Z]+)(?:\s*[:=]\s*[\"']?([a-zA-Z]+)[\"']?)?\s*>")
+# Models write the tags loosely now and then: <plum:"drawl">, < plum : drawl >, <Plum>, <plum=whisper>; all count.
+# A model writing in another language may translate them (<сливовий>, <plum:шепіт>): letters of any alphabet count,
+# and known translations map back (ALIASES, TONE_ALIASES)
+TAG = re.compile(r"<\s*(/?)\s*([^\W\d_]+)(?:\s*[:=]\s*[\"']?([^\W\d_]+)[\"']?)?\s*>")
 # …or lose the brackets altogether right before the speech: plum:"drawl""Now." (the marker is dropped)
-BARE = re.compile(r"\b([a-z]+)\s*:\s*\"([a-z]+)\"(?=\s*[\"“])")
+BARE = re.compile(r"\b([^\W\d_]+)\s*:\s*\"([^\W\d_]+)\"(?=\s*[\"“«])")
+# Ukrainian (and Russian) names a model gave the palette's colours and tones when writing in that language
+ALIASES = {
+    "сливовий": "plum", "слива": "plum", "сливовый": "plum", "жар": "ember", "вуглина": "ember", "шафран": "saffron",
+    "шафрановий": "saffron", "мох": "moss", "лагуна": "lagoon", "іній": "frost", "мороз": "frost", "иней": "frost",
+    "бузок": "lilac", "бузковий": "lilac", "сирень": "lilac", "палісандр": "rosewood", "мед": "honey", "медовий": "honey",
+    "мёд": "honey", "папороть": "fern", "папоротник": "fern", "кобальт": "cobalt", "гранат": "garnet", "півонія": "peony",
+    "пион": "peony", "нефрит": "jade", "сутінки": "dusk", "сумерки": "dusk", "перлина": "pearl", "перли": "pearl",
+    "жемчуг": "pearl",
+}
+TONE_ALIASES = {
+    "шепіт": "whisper", "пошепки": "whisper", "шепот": "whisper", "шёпот": "whisper", "крик": "shout",
+    "кричить": "shout", "протяжно": "drawl", "тягуче": "drawl", "тремтіння": "tremble", "тремтливо": "tremble",
+    "дрожь": "tremble", "різко": "sharp", "резко": "sharp",
+}
+
+
+def colour_of(name):
+    """A tag's name as a palette colour ("" when it isn't one, in any language we know)."""
+    name = str(name or "").lower()
+    return name if name in PALETTE else ALIASES.get(name, "")
+
+
+def tone_of(tone):
+    tone = str(tone or "").lower()
+    return tone if tone in TONES else TONE_ALIASES.get(tone, "")
+
+
+def stray(name):
+    """A tag in a non-Latin alphabet that isn't a known colour: a model's own invented colour tag, never real
+    markup (HTML tags are Latin), so it's dropped rather than shown as code."""
+    return bool(name) and not str(name).isascii() and not colour_of(name)
 
 
 def name_of(value):
@@ -171,7 +204,7 @@ def for_writing_user(s, user_name="{{user}}"):
 
 def tag_greeting(text, color):
     """A greeting written before colours were chosen: its untagged spoken lines take the character's colour."""
-    if not text or not color or TAG.search(text) and any(m.group(2).lower() in PALETTE for m in TAG.finditer(text)):
+    if not text or not color or TAG.search(text) and any(colour_of(m.group(2)) for m in TAG.finditer(text)):
         return text
     parts = re.split(r"(<[^>]*>|`+[^`]*`+)", text)
     for i in range(0, len(parts), 2):
@@ -184,8 +217,8 @@ def tag_greeting(text, color):
 
 def strip_tags(text):
     """The text without colour tags (for reading aloud, copying and background jobs that quote it)."""
-    text = TAG.sub(lambda m: "" if m.group(2).lower() in PALETTE else m.group(0), text or "")
-    return BARE.sub(lambda m: "" if m.group(1) in PALETTE else m.group(0), text)
+    text = TAG.sub(lambda m: "" if colour_of(m.group(2)) or stray(m.group(2)) else m.group(0), text or "")
+    return BARE.sub(lambda m: "" if colour_of(m.group(1)) else m.group(0), text)
 
 
 def css():
@@ -197,4 +230,5 @@ def css():
 
 
 def page_data():
-    return {"palette": {n: list(s) for n, s in PALETTE.items()}, "tones": list(TONES)}
+    return {"palette": {n: list(s) for n, s in PALETTE.items()}, "tones": list(TONES), "aliases": ALIASES,
+            "tone_aliases": TONE_ALIASES}

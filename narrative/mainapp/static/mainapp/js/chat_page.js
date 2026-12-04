@@ -226,18 +226,24 @@ function messagePlace(where) {
 // spans, the shade picked by the chat style; while a reply streams in, a half-written tag at the end stays hidden
 function speechTags(text) {
     const sp = window.SPEECH || {};
-    const palette = sp.palette || {}, tones = sp.tones || [];
+    const palette = sp.palette || {}, tones = sp.tones || [], aliases = sp.aliases || {}, toneAliases = sp.tone_aliases || {};
+    const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+    // a tag's name as a palette colour, in any language we know (a model writing Ukrainian may write <сливовий>)
+    const colour = (n) => { n = (n || '').toLowerCase(); return has(palette, n) ? n : (has(aliases, n) ? aliases[n] : ''); };
+    const tone = (t) => { t = (t || '').toLowerCase(); return tones.includes(t) ? t : (has(toneAliases, t) ? toneAliases[t] : ''); };
+    // a non-Latin tag that isn't a known colour is the model's own invented colour tag, never real markup: dropped
+    const stray = (n) => /[^\x00-\x7f]/.test(n || '') && !colour(n);
     // (models write them loosely now and then: <plum:"drawl">, < plum : drawl >, <Plum>; a bare plum:"drawl" right
     // before the speech, its brackets lost, is dropped)
-    let out = text.replace(/\b([a-z]+)\s*:\s*"([a-z]+)"(?=\s*["“])/g, (m, name) =>
-        Object.prototype.hasOwnProperty.call(palette, name) ? '' : m);
-    out = out.replace(/<\s*(\/?)\s*([a-zA-Z]+)(?:\s*[:=]\s*["']?([a-zA-Z]+)["']?)?\s*>/g, (m, close, name, tone) => {
-        name = name.toLowerCase(); tone = tone && tone.toLowerCase();
-        if (!Object.prototype.hasOwnProperty.call(palette, name)) return m;
+    let out = text.replace(/(^|[^\p{L}])(\p{L}+)\s*:\s*"(\p{L}+)"(?=\s*["“«])/gu, (m, pre, name) => colour(name) ? pre : m);
+    out = out.replace(/<\s*(\/?)\s*(\p{L}+)(?:\s*[:=]\s*["']?(\p{L}+)["']?)?\s*>/gu, (m, close, name, t) => {
+        const c = colour(name);
+        if (!c) return stray(name) ? '' : m;
         if (close) return '</span>';
-        return `<span class="sc sc-${name}${tone && tones.includes(tone) ? ' t-' + tone : ''}">`;
+        const tn = tone(t);
+        return `<span class="sc sc-${c}${tn ? ' t-' + tn : ''}">`;
     });
-    if (isGenerating) out = out.replace(/<\/?[a-z]*(?::[a-z]*)?$/, '');
+    if (isGenerating) out = out.replace(/<\/?\p{L}*(?::\p{L}*)?$/u, '');
     return out;
 }
 
