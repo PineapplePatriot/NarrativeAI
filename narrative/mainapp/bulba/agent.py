@@ -1600,7 +1600,7 @@ def run_turn(session, user_text, action_note=None, model_note=None):
         session.messages.append({"role": "user", "content": user_text})
         new_events.append({"type": "user", "text": user_text})
 
-    pending_choices, nudged = None, False
+    pending_choices, nudged, emptied = None, False, False
     try:
         for _ in range(MAX_TOOL_ROUNDS):
             _check_budget(session)
@@ -1627,7 +1627,26 @@ def run_turn(session, user_text, action_note=None, model_note=None):
             if not calls and MODERATION.search(content) and len(content) < 400:  # the provider's filter, not Bulba
                 content = refused(session)
             if not content and not calls:
-                break  # nothing more to say; an empty assistant turn would only confuse some providers
+                said = any(e.get("type") not in ("user", "action") for e in new_events)
+                if not said and not emptied:
+                    # Nothing at all on the first try: usually a thinking model that spent its whole answer on
+                    # thinking. Once more with thinking off, before anything reaches them
+                    emptied = True
+                    logging.getLogger(__name__).warning(
+                        "Bulba's model answered with nothing (keys %s, thinking %s characters): again without thinking",
+                        sorted(message), len(str(message.get("reasoning") or "")))
+                    message, cost = ai_client.complete_message(session.user, "bulba", [system] + _trimmed(session.messages, clip=TOOL_CLIP),
+                                                               tools=tools, tool_choice="auto", max_tokens=16000,
+                                                               reasoning={"enabled": False})
+                    session.spent += cost or 0
+                    calls = message.get("tool_calls") or []
+                    content = (message.get("content") or "").strip()
+                if not content and not calls:
+                    if not said:  # never silence: a note with Try again, like any failed turn
+                        new_events.append({"type": "error", "text": "Bulba came back empty (the model wrote nothing). "
+                                                                    "Press Try again; if it keeps happening, "
+                                                                    "say it in fewer words or press Start over."})
+                    break  # nothing more to say; an empty assistant turn would only confuse some providers
             entry = {"role": "assistant", "content": content}
             if calls:
                 entry["tool_calls"] = _clean_calls(calls)  # kept as providers will accept them on the next turn
