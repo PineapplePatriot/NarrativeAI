@@ -97,6 +97,17 @@ def build_ai_request(user, character: Character, chat=None, worldbook_slug=None,
         story_text = story.format_for_prompt(systems, st)
         if story_text:
             story_state = (story_state + "\n\n" if story_state else "") + story_text
+    # 💞 The relationship matrix: how the card's people feel about whoever is here, in words (never the user's own)
+    from mainapp import relations
+    rel = relations.settings_of(user)
+    if rel["scope"] != "off" and chat_file_data.get("relations"):
+        cast = list(relations.cast_of(character))
+        persona = chat_file_data.get("persona") if isinstance(chat_file_data.get("persona"), dict) else {}
+        you = persona.get("name") or getattr(user, "persona_name", None) or user.name or user.username or "Stranger"
+        present = [you] + (cast if rel["scope"] == "all" else [])
+        feelings = relations.for_prompt(relations.normalize(chat_file_data["relations"]), cast, present)
+        if feelings:
+            story_state = (story_state + "\n\n" if story_state else "") + feelings
     from mainapp import html_objects, speaker_colors
     colours = speaker_colors.for_prompt(speaker_colors.settings(character))
     if colours:
