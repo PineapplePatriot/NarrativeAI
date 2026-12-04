@@ -1628,7 +1628,8 @@ def _chat(request, slug):
                                  **relations.public(state, rel_settings["view"], user_name)})
 
         # --- Summary: pieces that each cover a range of messages ---
-        elif action in ("memory", "memory_mode", "memory_run", "memory_edit", "memory_redo", "memory_settings"):
+        elif action in ("memory", "memory_mode", "memory_run", "memory_edit", "memory_redo", "memory_settings",
+                        "memory_fix", "memory_fix_apply"):
             # Story memory (mainapp/story_memory.py): the Summary panel's Story memory tab
             names = prompt_names(request.user, character, chat_state["persona"])
             try:
@@ -1657,6 +1658,25 @@ def _chat(request, slug):
                     chat_state["memory"] = memory
                 elif action == "memory_edit":
                     chat_state["memory"] = story_memory.edit(chat_state["memory"], data)
+                elif action == "memory_fix":  # 🔐 a correction in plain words: a preview, nothing saved yet
+                    from mainapp import knowledge
+                    said = str(data.get("text") or "").strip()
+                    if not said:
+                        raise ValueError("Say what's wrong, e.g. “She doesn't know who sent the letter.”")
+                    try:
+                        change = knowledge.correction(request.user, story_memory.clean(chat_state["memory"]), said)
+                    except ai_client.AIError as e:
+                        raise ValueError(str(e))
+                    if not change["lines"]:
+                        raise ValueError("I couldn't match that to anything in memory. Try naming the person and the fact.")
+                    return JsonResponse({"success": True, "fix": change})
+                elif action == "memory_fix_apply":
+                    from mainapp import knowledge
+                    memory = story_memory.clean(chat_state["memory"])
+                    change = knowledge.preview(memory["facts"], data.get("fix") or {})  # checked again
+                    if not knowledge.apply_correction(memory, change):
+                        raise ValueError("Nothing to change any more.")
+                    chat_state["memory"] = memory
                 elif action == "memory_redo":
                     try:
                         chat_state["memory"] = story_memory.redo_milestone(request.user, chat_state["memory"], messages,

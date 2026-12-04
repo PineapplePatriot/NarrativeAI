@@ -23,7 +23,7 @@ import json
 import re
 import uuid
 
-from mainapp import ai_client, card_sections, html_objects, samplers
+from mainapp import ai_client, card_sections, html_objects, knowledge, samplers
 
 DEFAULT_EVERY = 4
 MAX_SCENE = 24          # messages: an open milestone longer than this is closed whatever the model says
@@ -48,6 +48,11 @@ def clean(data):
     for key in ("milestones", "arcs", "facts", "people", "relationships"):
         if isinstance(data.get(key), list):
             out[key] = [x for x in data[key] if isinstance(x, dict)]
+    out["facts"] = knowledge.clean_all(out["facts"])  # 🔐 who knows what, per person (mainapp/knowledge.py)
+    if isinstance(data.get("presence"), dict):
+        out["presence"] = data["presence"]
+    if data.get("user_name"):
+        out["user_name"] = str(data["user_name"])[:80]
     return out
 
 
@@ -110,7 +115,7 @@ def trim_to(memory, message_count):
     for m in memory["milestones"]:
         if m.get("to", 0) > message_count:
             m["to"], m["stale"] = message_count, True
-    memory["facts"] = [f for f in memory["facts"] if f.get("source") not in gone]
+    memory["facts"] = knowledge.rewind([f for f in memory["facts"] if f.get("source") not in gone], gone)
     # an arc that told any of the gone scenes would still tell them: it goes, its other scenes show on their own
     broken = {a["id"] for a in memory["arcs"] if gone & set(a.get("milestones") or [])}
     memory["arcs"] = [a for a in memory["arcs"] if a["id"] not in broken]
@@ -176,6 +181,9 @@ misunderstood what.
 4. Plain past tense. No interpretation, no mood words ("tension rises", "a moment of connection"), nothing \
 invented, nothing about the writing. Short where little happened.
 5. {user} is the person the user plays. {char_line}
+6. Secrets stay out of the summary. Write what the people there openly saw and heard ("Vex said the ledger was \
+lost"); anything done or known in secret (a hidden act, the truth behind a lie, a private thought, what only some \
+of them know) goes in "facts" only, with who holds it.
 
 Scenes: if the new messages carry on the scene of the open milestone (same place and time, same situation), \
 set "continues": true and rewrite that milestone to cover all of it. If the scene changed (a new place, time \
@@ -184,9 +192,16 @@ New messages may also hold both: then "continues": false and write the new scene
 finished the old scene in "close_with" (one or two sentences added to the old milestone).
 
 Also:
-- "facts": new facts that matter later (secrets, revelations, decisions, lies, what was promised). For each: \
-who knows it (was there, was told), who believes something else (and what), who it's kept from. Only people \
-in the people list or new ones you add.
+- "facts": new facts that matter later (secrets, revelations, decisions, lies, what was promised). For each, the \
+people who hold it ("holders"), each with "state": knows, suspects (not sure), believes (they were lied to or got \
+it wrong: "belief" says what they think instead) or hiding (knows and keeps it from "hiding_from"); "how" they \
+came by it: saw, overheard, told, evidence, message, rumour, worked_out; "sure": certain, partial, unsure. Only \
+people who were there can have seen or overheard it. "hidden_from": who it's kept from. "reveal": only for a \
+secret waiting for a moment, the condition ("when Mara opens the drawer"). "common": true for things everyone \
+in the story knows. A lie is a fact (the truth) the liar is hiding and the listener believes something else about.
+- "fact_updates": changes to facts memory already has (their [id]): someone learned it, came to suspect it, was \
+lied to about it, or found out the truth ("state": knows | suspects | believes | hiding | unaware), with "how"; \
+"revealed": true when a secret came out. Only what happened in these messages.
 - "people": every person, place or important thing that appeared and isn't in the list yet, or whose role \
 changed: name, kind (person, place, thing, group) and one line on who or what it is now.
 - "relationships": changes in how one person sees another, from what actually happened in these messages (not \
@@ -198,7 +213,9 @@ Answer:
 {{"continues": true|false, "close_with": "", "title": "a few words", "where": "", "when": "", \
 "who": ["names present"], "summary": "the milestone", "turning_points": [{{"who": "", "said_or_did": "close to \
 word for word", "reactions": "how each person present took it"}}], "keywords": [""], "facts": [{{"fact": "", \
-"known_by": [""], "believed_by": [{{"who": "", "belief": ""}}], "hidden_from": [""]}}], "people": [{{"name": "", \
+"holders": [{{"who": "", "state": "knows", "how": "saw", "sure": "certain", "belief": "", "hiding_from": [""]}}], \
+"hidden_from": [""], "reveal": "", "common": false}}], "fact_updates": [{{"id": "", "who": "", "state": "", \
+"how": "", "sure": "", "belief": "", "revealed": false}}], "people": [{{"name": "", \
 "kind": "person", "identity": ""}}], "relationships": [{{"from": "", "to": "", "step": 0, "trust": 0, \
 "warmth": 0, "tension": 0, "why": "", "route": ""}}]}}"""
 
@@ -217,6 +234,8 @@ def known_text(memory, open_only=False):
                                                                 for p in memory["people"][-60:]))
     if memory["relationships"]:
         parts.append("Relationships:\n" + "\n".join(_rel_line(r) for r in memory["relationships"][-30:]))
+    if memory["facts"]:
+        parts.append("Facts (with [id], for fact_updates):\n" + knowledge.for_memory_model(memory["facts"]))
     closed = [m for m in memory["milestones"] if not m.get("open")][-2:]
     if closed:
         parts.append("The milestones just before:\n" + "\n\n".join(f"{m.get('title', '')}: {m.get('summary', '')}" for m in closed))
@@ -345,6 +364,7 @@ def update(user, character, memory, messages, names, upto=None, chunk=None):
         {"role": "user", "content": f"What memory holds now:\n\n{known}\n\nThe new messages (numbers {start + 1} to {stop}):\n\n{text}"}],
         temperature=0.2, max_tokens=6000, response_format={"type": "json_object"})
     data = _parse(answer)
+    memory["user_name"] = names.get("user") or memory.get("user_name", "")
     return fold(memory, data, start, stop, character)
 
 
@@ -394,16 +414,17 @@ def fold(memory, data, start, stop, character=None):
             memory["people"].append(entry)
             people[name.lower()] = entry
 
+    # 🔐 who knows what (mainapp/knowledge.py): changes to known facts first, then the new ones
+    scene = fields["who"]
+    for u in data.get("fact_updates") or []:
+        knowledge.apply_update(memory["facts"], u, mid, scene)
+    seen = {f["text"].strip().lower() for f in memory["facts"]}
     for f in data.get("facts") or []:
-        if not isinstance(f, dict) or not str(f.get("fact") or "").strip():
-            continue
-        names_of = lambda key: [str(x).strip()[:80] for x in (f.get(key) or []) if str(x).strip()][:12]
-        memory["facts"].append({
-            "id": uuid.uuid4().hex[:10], "text": str(f["fact"]).strip()[:500], "known_by": names_of("known_by"),
-            "believed_by": [{"who": str(b.get("who") or "").strip()[:80], "belief": str(b.get("belief") or "").strip()[:300]}
-                            for b in (f.get("believed_by") or []) if isinstance(b, dict) and b.get("who")][:8],
-            "hidden_from": names_of("hidden_from"), "source": mid})
-    memory["facts"] = memory["facts"][-120:]
+        fact = knowledge.from_answer(f, mid, scene)
+        if fact and fact["text"].strip().lower() not in seen:
+            memory["facts"].append(fact)
+            seen.add(fact["text"].strip().lower())
+    memory["facts"] = memory["facts"][-knowledge.MAX_FACTS:]
 
     for change in data.get("relationships") or []:
         if isinstance(change, dict):
@@ -415,7 +436,8 @@ def fold(memory, data, start, stop, character=None):
 
 ARC_PROMPT = """Write one paragraph (4 to 8 sentences) that tells what happened in these milestones of a story, \
 for a reader who never saw them: introduce everyone with who they are, keep the details that still matter \
-(promises, secrets, objects, wounds, who knows what), say who did what. Plain past tense, nothing invented. \
+(promises, objects, wounds, what was said openly), say who did what. Leave secrets out: memory keeps them \
+apart, with who holds them. Plain past tense, nothing invented. \
 Answer with the paragraph only."""
 
 
@@ -444,9 +466,7 @@ def roll_arcs(user, memory):
 
 def present(memory):
     """Who is in the current scene (the open milestone's people), else everyone in the last one."""
-    memory = clean(memory)
-    last = next((m for m in reversed(memory["milestones"]) if m.get("who")), None)
-    return [w for w in (last or {}).get("who", [])]
+    return knowledge.here(clean(memory))[0]
 
 
 def prompt_text(memory, budget=BUDGET):
@@ -480,18 +500,12 @@ def prompt_text(memory, budget=BUDGET):
                          f"trust {r.get('trust')}/10, warmth {r.get('warmth')}/10, tension {r.get('tension')}/10)"
                          + (f"; last: {r['history'][-1]['why']}" if r.get("history") and r["history"][-1].get("why") else ""))
         sections.append(["Where things stand (play it from here: change comes from what happens in scenes, a step at a time):", lines])
-    facts = []
-    for f in memory["facts"]:
-        bits = [f["text"]]
-        if f.get("known_by"):
-            bits.append("known to " + ", ".join(f["known_by"]))
-        if f.get("hidden_from"):
-            bits.append("NOT known to " + ", ".join(f["hidden_from"]))
-        for b in f.get("believed_by") or []:
-            bits.append(f"{b['who']} believes instead: {b['belief']}")
-        facts.append("; ".join(bits))
+    # 🔐 only what the people here hold, as their own knowledge; nothing the user's character alone knows
+    common, facts = knowledge.for_prompt(memory["facts"], present(memory), memory.get("user_name", ""))
+    if common:
+        sections.append(["Known to everyone:", common])
     if facts:
-        sections.append(["Who knows what (characters act only on what they know; the narrator knows it all):", facts])
+        sections.append([knowledge.PROMPT_HEAD, facts])
 
     def render(secs):
         return "\n\n".join(head + "\n" + "\n".join(f"- {x}" for x in items) for head, items in secs if items)
@@ -515,7 +529,9 @@ def prompt_text(memory, budget=BUDGET):
 def page_payload(memory, user=None, mode="memory"):
     """What the Summary panel's Story memory tab shows."""
     memory = clean(memory)
+    here, how = knowledge.here(memory)
     out = {"mode": mode, "memory": memory, "tokens": samplers.approx_tokens(prompt_text(memory)),
+           "here": here, "here_by": how, "user_name": memory.get("user_name", ""),
            "routes": {k: {"title": v[0], "stages": v[1]} for k, v in card_sections.ROUTES.items()}}
     if user is not None:
         out.update({"every": every(user), "automatic": automatic(user)})
@@ -551,10 +567,14 @@ def edit(memory, data):
         if data.get("delete"):
             memory["facts"].remove(f)
         else:
-            f["text"] = str(data.get("text", f["text"])).strip()[:500]
-            for key in ("known_by", "hidden_from"):
-                if isinstance(data.get(key), str):
-                    f[key] = [x.strip()[:80] for x in data[key].split(",") if x.strip()][:12]
+            if isinstance(data.get("known_by"), str):  # (the older panel's box: everyone in it knows)
+                data = {**data, "holders": [h for h in f["holders"] if h["state"] != "knows"]
+                        + [{"who": n, "state": "knows"} for n in data["known_by"].split(",") if n.strip()]}
+            knowledge.edit_fact(f, data)
+    elif kind == "presence":  # who is here, by hand until the next scene ([]: nobody but the user; None: automatic)
+        here = data.get("here")
+        knowledge.set_here(memory, None if here is None else
+                           (here.split(",") if isinstance(here, str) else here if isinstance(here, list) else []))
     elif kind == "relationship":
         i = int(item_id)
         if not 0 <= i < len(memory["relationships"]):
@@ -621,5 +641,4 @@ def redo_milestone(user, memory, messages, names, milestone_id):
 def knowledge_for_watch(memory):
     """For Bulba Watch: the secrets and who mustn't know them, so a reply where someone acts on what they can't
     know is caught ("" when there are none)."""
-    lines = [f"- {f['text']} (NOT known to {', '.join(f['hidden_from'])})" for f in clean(memory)["facts"] if f.get("hidden_from")]
-    return "\n".join(lines[-20:])
+    return knowledge.for_watch(clean(memory)["facts"])

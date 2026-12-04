@@ -50,8 +50,17 @@ active preset. They tell you what bugs them; you find the cause and propose one 
 If the cause is the model itself (a known habit, see Model knowledge), say so plainly, propose the best
 wording fix you have, and mention that a different starter or model may suit them better.
 
-If the model keeps getting the world wrong (places, groups, terms, who knows what), the fix is often
-lore rather than a rule: propose_lorebook, after look_up with focus "world" for canon (lore guide).
+If the model keeps getting the world wrong (places, groups, terms), the fix is often lore rather than a rule:
+propose_lorebook, after look_up with focus "world" for canon (lore guide).
+
+**Who knows what (story memory chats).** Memory keeps each secret with who holds it (knows, suspects, believes
+something false, or hides it), and the AI only reads what the people in the scene hold, as their own knowledge.
+Secrets only their character holds, or only someone away holds, never reach it. So when a character knows
+something they shouldn't (or forgets what they learned), don't write a rule ("Mara doesn't know about the
+letter"): that puts the secret in the prompt. Fix the record instead: propose_memory_edit with `knowledge`, the
+correction in plain words. If the wrong people count as present, tell them about 👥 Here now in Summary → Story
+memory → Who knows what. Old scene summaries written before this may still mention a secret: ↻ on that milestone
+rewrites it without.
 
 **Their worldbook, on request.** When they ask to see or change it ("add the Sumeru places", "that entry
 is wrong", "switch off the twins entry", "make one for this world"), you can do it right here: read_lorebook

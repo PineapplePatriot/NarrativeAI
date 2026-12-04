@@ -62,6 +62,81 @@ window.NAMemory = (() => {
     const routeName = k => (data.routes?.[k]?.title) || k;
     const range = (m) => m.to - m.from <= 1 ? `message ${m.from + 1}` : `messages ${m.from + 1}–${m.to}`;
 
+    // --- 🔐 Who knows what (mainapp/knowledge.py) ---
+    const STATES = { knows: 'knows', suspects: 'suspects', believes: 'believes instead', hiding: 'is hiding it' };
+    const HOW = { saw: 'saw it', overheard: 'overheard', told: 'was told', evidence: 'from evidence', message: 'from a message',
+        rumour: 'rumour', worked_out: 'worked it out', common: 'common knowledge' };
+    let fix = null;  // a correction waiting for Apply
+    function holderRow(h) {
+        return `<div class="mem-holder" data-holder>
+            <input class="mem-name" data-h="who" value="${esc(h.who)}" placeholder="Who">
+            <select data-h="state">${Object.entries(STATES).map(([k, v]) => `<option value="${k}" ${k === h.state ? 'selected' : ''}>${v}</option>`).join('')}</select>
+            <button type="button" class="icon-btn small" data-mem="drop-holder" title="They don't know it">✕</button>
+            <label class="mem-sub" ${h.state === 'believes' ? '' : 'hidden'}><small>thinks:</small><input class="mem-line" data-h="belief" value="${esc(h.belief)}" placeholder="What they believe instead"></label>
+            <label class="mem-sub" ${h.state === 'hiding' ? '' : 'hidden'}><small>from:</small><input class="mem-line" data-h="hiding_from" value="${esc((h.hiding_from || []).join(', '))}" placeholder="names"></label>
+            <input type="hidden" data-h="how" value="${esc(h.how)}"><input type="hidden" data-h="sure" value="${esc(h.sure)}">
+            ${h.how ? `<small class="mem-how">${esc(HOW[h.how] || h.how)}</small>` : ''}</div>`;
+    }
+    function sceneOf(f, mem) {
+        const m = (mem.milestones || []).find(x => x.id === f.source);
+        return m ? m : null;
+    }
+    function knowledgeHtml(mem) {
+        const here = data.here || [], me = (data.user_name || '').toLowerCase();
+        const seen = new Map();  // everyone it could be: the people list, the scenes, whoever holds a fact
+        [...(mem.people || []).filter(p => (p.kind || 'person') === 'person').map(p => p.name), ...here,
+         ...(mem.milestones || []).slice(-3).flatMap(m => m.who || []), ...(mem.facts || []).flatMap(f => (f.holders || []).map(h => h.who))]
+            .forEach(n => { if (n && n.toLowerCase() !== me && !seen.has(n.toLowerCase())) seen.set(n.toLowerCase(), n); });
+        const people = [...seen.values()];
+        const presence = `<div class="t-card mem-here"><header><span>👥 Here now</span>
+              <small>${data.here_by === 'hand' ? 'set by you, until the next scene' : 'from the current scene'}</small></header>
+            <div class="mem-chips">${people.map(n => `<button type="button" class="mem-chip${here.some(h => h.toLowerCase() === n.toLowerCase()) ? ' on' : ''}" data-mem="here" data-name="${esc(n)}">${esc(n)}</button>`).join('') || '<small>Nobody named yet.</small>'}</div>
+            <p class="sum-meta">Only what the people here know reaches the AI, as their own knowledge. Secrets only your character holds, or only someone away holds, stay out.</p>
+            ${data.here_by === 'hand' ? '<button type="button" class="icon-btn small" data-mem="here-auto">Back to automatic</button>' : ''}</div>`;
+        const box = `<div class="t-card mem-fix"><header><span>✏️ Correct it in your own words</span></header>
+            <textarea class="sum-text" rows="2" id="memFixText" placeholder="She doesn't know who sent the letter. She only suspects him.">${esc(fix?.said || '')}</textarea>
+            ${fix ? `<ul class="mem-fix-list">${fix.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>
+                <span class="sum-actions"><button type="button" class="icon-btn" data-mem="fix-apply">Apply</button>
+                <button type="button" class="icon-btn" data-mem="fix-cancel">Cancel</button></span>`
+              : '<span class="sum-actions"><button type="button" class="icon-btn" data-mem="fix-check">Check</button></span>'}</div>`;
+        const isHere = n => here.some(h => h.toLowerCase() === n.toLowerCase());
+        const reach = f => {  // does it reach the AI right now? (the same rule as mainapp/knowledge.py for_prompt)
+            if (f.common) return ['on', '👁 sent: everyone knows'];
+            const hs = f.holders || [];
+            const others = hs.filter(h => h.who.toLowerCase() !== me);
+            if (!others.length) return ['off', hs.length ? '🔒 not sent: only you know' : '🔒 not sent: nobody holds it yet'];
+            const inScene = here.length ? others.filter(h => isHere(h.who)) : others;
+            return inScene.length ? ['on', `👁 sent as ${inScene.map(h => h.who).join(', ')}’s`]
+                : ['off', '🔒 not sent now: nobody here holds it'];
+        };
+        const list = (mem.facts || []).slice().reverse().map(f => {
+            const sc = sceneOf(f, mem);
+            const [rc, rt] = reach(f);
+            return `<div class="t-card mem-fact" data-fact="${f.id}"><div class="mem-reach ${rc}">${esc(rt)}</div>
+              <textarea class="sum-text" rows="2" data-kind="fact" data-id="${f.id}" data-f="text">${esc(f.text)}</textarea>
+              <div class="mem-holders">${(f.holders || []).map(holderRow).join('')}
+                <button type="button" class="icon-btn small" data-mem="add-holder">+ someone who knows</button></div>
+              <div class="mem-row"><small>Kept from:</small><input class="mem-line" data-kind="fact" data-id="${f.id}" data-f="hidden_from" value="${esc((f.hidden_from || []).join(', '))}" placeholder="names"></div>
+              <div class="mem-row"><small>Comes out when:</small><input class="mem-line" data-kind="fact" data-id="${f.id}" data-f="reveal" value="${esc(f.reveal)}" placeholder="(optional) e.g. when Mara opens the drawer">
+                ${f.reveal ? `<label class="mem-check"><input type="checkbox" data-kind="fact" data-id="${f.id}" data-f="revealed" ${f.revealed ? 'checked' : ''}> it's out</label>` : ''}</div>
+              <div class="mem-row mem-fact-foot"><label class="mem-check"><input type="checkbox" data-kind="fact" data-id="${f.id}" data-f="common" ${f.common ? 'checked' : ''}> everyone knows</label>
+                ${sc ? `<button type="button" class="icon-btn small" data-mem="scene" data-from="${sc.from}" title="${esc(sc.title)}">📍 ${esc(range(sc))}</button>` : f.source === 'hand' ? '<small>added by you</small>' : ''}
+                <button type="button" class="icon-btn small" data-mem="del" data-kind="fact" data-id="${f.id}" title="Remove">🗑</button></div>
+              ${(f.history || []).slice(-2).map(h => `<div class="sum-meta">↳ ${esc(h.change)}</div>`).join('')}</div>`;
+        }).join('');
+        return presence + box + (list || '<p class="t-empty">No secrets or facts yet: they come in as the story goes.</p>');
+    }
+    function holdersOf(card) {
+        return [...card.querySelectorAll('[data-holder]')].map(r => {
+            const v = k => r.querySelector(`[data-h="${k}"]`).value.trim();
+            return { who: v('who'), state: v('state'), belief: v('belief'), how: v('how'), sure: v('sure'),
+                hiding_from: v('hiding_from').split(',').map(x => x.trim()).filter(Boolean) };
+        }).filter(h => h.who);
+    }
+    async function saveHolders(card) {
+        await post({ action: 'memory_edit', kind: 'fact', id: card.dataset.fact, holders: holdersOf(card) });
+    }
+
     function paint(label) {
         paintTabs();
         if (tab !== 'memory') return;
@@ -99,12 +174,7 @@ window.NAMemory = (() => {
               <div class="mem-dims">${['trust', 'warmth', 'tension'].map(d => `<label>${d} <input type="range" min="0" max="10" value="${r[d] ?? 5}" data-kind="relationship" data-id="${i}" data-f="${d}"><b>${r[d] ?? 5}</b></label>`).join('')}</div>
               ${(r.history || []).slice(-3).map(h => `<div class="sum-meta">${h.moved ? `⇢ ${esc(h.moved)}: ` : ''}${esc(h.why)}</div>`).join('')}</div>`;
         }).join('');
-        const facts = (mem.facts || []).slice().reverse().map(f => `<div class="t-card mem-fact">
-              <textarea class="sum-text" rows="2" data-kind="fact" data-id="${f.id}" data-f="text">${esc(f.text)}</textarea>
-              <div class="mem-row"><small>Knows:</small><input class="mem-line" data-kind="fact" data-id="${f.id}" data-f="known_by" value="${esc((f.known_by || []).join(', '))}"></div>
-              <div class="mem-row"><small>Hidden from:</small><input class="mem-line" data-kind="fact" data-id="${f.id}" data-f="hidden_from" value="${esc((f.hidden_from || []).join(', '))}">
-                <button type="button" class="icon-btn small" data-mem="del" data-kind="fact" data-id="${f.id}" title="Remove">✕</button></div>
-              ${(f.believed_by || []).map(b => `<div class="sum-meta">${esc(b.who)} believes: ${esc(b.belief)}</div>`).join('')}</div>`).join('');
+        const facts = knowledgeHtml(mem);
         const nothing = !milestones.length && !(mem.arcs || []).length;
         box.innerHTML = status + (label ? `<p class="sum-busy">${esc(label)}</p>` : '') +
             (nothing ? `<p class="t-empty">${data.total > 1 ? 'Nothing in memory yet.' : 'Memory starts once the story does.'}</p>
@@ -112,7 +182,7 @@ window.NAMemory = (() => {
             (arcs || ms ? `<h4 class="mem-h">Milestones</h4>${arcs}${ms}` : '') +
             (people ? `<h4 class="mem-h">Who and what is who</h4><div class="t-card">${people}</div>` : '') +
             (rels ? `<h4 class="mem-h">Relationships</h4>${rels}` : '') +
-            (facts ? `<h4 class="mem-h">Who knows what</h4>${facts}` : '');
+            (!nothing ? `<h4 class="mem-h">🔐 Who knows what</h4>${facts}` : '');
         fit();
         box.querySelectorAll('button, select, input, textarea').forEach(b => { b.disabled = busy; });
         foot.innerHTML = `<span>~${data.tokens || 0} tokens in the prompt</span>
@@ -153,7 +223,40 @@ window.NAMemory = (() => {
             } else if (act === 'build') build();
             else if (act === 'run') await post({ action: 'memory_run' }, 'Updating…');
             else if (act === 'redo') await post({ action: 'memory_redo', id: b.dataset.id }, 'Writing it again…');
-            else if (act === 'del') {
+            else if (act === 'here' || act === 'here-auto') {
+                let here = (data.here || []).slice();
+                if (act === 'here-auto') here = null;
+                else if (here.some(h => h.toLowerCase() === b.dataset.name.toLowerCase())) here = here.filter(h => h.toLowerCase() !== b.dataset.name.toLowerCase());
+                else here.push(b.dataset.name);
+                await post({ action: 'memory_edit', kind: 'presence', here });
+            } else if (act === 'fix-check') {
+                const said = document.getElementById('memFixText').value.trim();
+                if (!said) return;
+                busy = true; paint('Reading your correction…');
+                try {
+                    const resp = await fetch(window.location.href, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+                        body: JSON.stringify({ action: 'memory_fix', text: said }) });
+                    const d = await resp.json().catch(() => ({}));
+                    if (!d.success) throw new Error(d.error || 'Something went wrong.');
+                    fix = { ...d.fix, said };
+                } finally { busy = false; paint(); }
+            } else if (act === 'fix-apply') {
+                const f = fix; fix = null;
+                await post({ action: 'memory_fix_apply', fix: f });
+            } else if (act === 'fix-cancel') { fix = null; paint(); }
+            else if (act === 'scene') {
+                const el = document.querySelector(`.message[data-index="${b.dataset.from}"]`);
+                if (!el) { NADialog.alert('That scene is further back than the messages on the page: scroll up to load it.'); return; }
+                el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                el.classList.add('mem-flash'); setTimeout(() => el.classList.remove('mem-flash'), 2200);
+            } else if (act === 'add-holder') {
+                b.insertAdjacentHTML('beforebegin', holderRow({ who: '', state: 'knows' }));
+                b.previousElementSibling.querySelector('input').focus();
+            } else if (act === 'drop-holder') {
+                const card = b.closest('[data-fact]');
+                b.closest('[data-holder]').remove();
+                await saveHolders(card);
+            } else if (act === 'del') {
                 if (b.dataset.kind !== 'arc' && !await NADialog.confirm('Remove it from memory?', { ok: 'Remove' })) return;
                 await post({ action: 'memory_edit', kind: b.dataset.kind, id: b.dataset.id, delete: true });
             }
@@ -166,8 +269,19 @@ window.NAMemory = (() => {
             try { await post({ action: 'memory_settings', every: Number(el.value) || 4 }); } catch (err) { NADialog.alert(err.message); }
             return;
         }
+        if (el.dataset.h && !busy) {  // a holder row changed
+            const row = el.closest('[data-holder]');
+            if (el.dataset.h === 'state') {
+                row.querySelector('[data-h="belief"]').closest('.mem-sub').hidden = el.value !== 'believes';
+                row.querySelector('[data-h="hiding_from"]').closest('.mem-sub').hidden = el.value !== 'hiding';
+                if (el.value === 'believes' && !row.querySelector('[data-h="belief"]').value) { row.querySelector('[data-h="belief"]').focus(); return; }
+            }
+            try { await saveHolders(el.closest('[data-fact]')); } catch (err) { NADialog.alert(err.message); }
+            return;
+        }
         if (!el.dataset.kind || !el.dataset.f || busy) return;
-        const body = { action: 'memory_edit', kind: el.dataset.kind, id: el.dataset.id, [el.dataset.f]: el.type === 'range' ? Number(el.value) : el.value };
+        const body = { action: 'memory_edit', kind: el.dataset.kind, id: el.dataset.id,
+            [el.dataset.f]: el.type === 'range' ? Number(el.value) : el.type === 'checkbox' ? el.checked : el.value };
         if (el.dataset.kind === 'milestone') {  // title and text go together
             const card = el.closest('.mem-ms');
             body.title = card.querySelector('.mem-title').value;

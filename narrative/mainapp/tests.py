@@ -9735,7 +9735,8 @@ class StoryMemoryTests(ChatPromptTests):
         system = "\n".join(x["content"] for x in self.sent[-1]["messages"] if x["role"] == "system")
         self.assertIn("[Story memory]", system)
         self.assertIn("Rose met Ivan, Dottore's new guard", system)
-        self.assertIn("NOT known to Ivan", system)
+        self.assertIn("Rose knows: Rose carries a forged pass", system)  # 🔐 as the holder's own knowledge
+        self.assertNotIn("NOT known to", system)  # never a list of who doesn't know (that's what leaks it)
         # The panel switches this chat to the manual summary: memory isn't sent any more
         self.post({"action": "memory_mode", "mode": "manual"})
         self.post({"action": "chat", "message": "Later."})
