@@ -8,6 +8,7 @@ from pathlib import Path
 
 from mainapp import ai_client, basics, cards, model_profiles, presets, starters, thinking, writing_quality, experiences
 from mainapp.trackers import TRACKERS as TRACKER_LIST
+from mainapp import story_direction
 from mainapp.bulba import analyst, cardsearch, control, doctor, flow, library, lore, rules, tune, variants
 
 INSTRUCTIONS = Path(__file__).resolve().parent.parent / "data" / "bulba" / "instructions.md"
@@ -295,6 +296,11 @@ TOOLS = [
                       "original stays as it is"},
          "bring": {"type": "array", "items": {"type": "string", "enum": list(variants.BRING)},
                    "description": "With based_on: what to copy from the original on Apply (ask them which)"},
+         "direction": {"type": "object", "description": (
+             "The story's direction (ask them, or take it from what they said): {\"main\": one of "
+             + ", ".join(["flexible"] + list(story_direction.DIRECTIONS)) + ", \"second\": optional, another "
+             "one as a side thread}. flexible = no direction. The chat model reads one line about it, so the "
+             "story stays on what matters to it; the card is tagged with it.")},
          "sections": {"type": "object", "description": (
              "The card as sections: {\"kind\": \"character\"|\"ensemble\"|\"simulation\", \"shared\": {key: text}, "
              "\"people\": [{\"name\": \"...\", \"sections\": {key: text}, \"temperament\": {\"pace\": "
@@ -1083,6 +1089,10 @@ def tool_propose_character(session, args):
     raw_people = (args.get("sections") or {}).get("people") if isinstance(args.get("sections"), dict) else None
     missing = [str(p.get("name") or "?") for p in raw_people or [] if isinstance(p, dict)
                and not (isinstance(p.get("temperament"), dict) and p["temperament"].get("route") and p["temperament"].get("pace"))]
+    if not isinstance(args.get("direction"), (dict, str)):
+        return {"error": "Set the story's direction before proposing the card (direction: main, and an optional "
+                         "second; flexible if they want none). Ask them if you can't tell: romance, adventure, "
+                         "mystery, slice of life…"}, []
     if missing and (args.get("sections") or {}).get("kind") != "simulation":
         return {"error": "Set each person's temperament before proposing the card (pace, route, start, and the "
                          "starting feelings toward {{user}} as matrix when the story has a history): it's where the "
@@ -1110,6 +1120,7 @@ def tool_propose_character(session, args):
     if args.get("based_on") and source is None:
         return {"error": f"No character called “{args.get('based_on')}” to base it on.",
                 "characters": variants._names(session.user)}, []
+    payload["direction"] = story_direction.normalize(args.get("direction"))
     if source is not None:
         payload["based_on_id"] = source.id
         payload["bring"] = [b for b in args.get("bring") or [] if b in variants.BRING]
@@ -1124,6 +1135,7 @@ def tool_propose_character(session, args):
                 else [f"{len(who)} people in one card: {', '.join(who)}"])
     else:
         lead = [f"Two characters in one card: {name} and {payload['second_name']}"] if payload["second_name"] else []
+    lead = lead + [f"Story direction: {story_direction.label_of(payload['direction'])}"]
     summary = lead + ["Description (made from sections):" if sections else "Description:", payload["description"]]
     if payload["personality"]:
         summary += ["In short:", payload["personality"]]

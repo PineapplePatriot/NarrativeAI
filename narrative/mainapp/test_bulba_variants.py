@@ -61,7 +61,7 @@ class VariantTests(base.BulbaTests):
         sections = {"kind": "character", "people": [{"name": "Marta", "sections": {
             "identity": "A pawnbroker in a modern city." + LONG, "appearance": APPEAR},
             "temperament": {"pace": "slow", "route": "mentor", "start": "wary", "matrix": {"Sg": 9, "M": 50, "zz": 4}}}]}
-        self.script = [("Here's modern Marta.", [self.call("propose_character", name="Marta (Modern AU)",
+        self.script = [("Here's modern Marta.", [self.call("propose_character", direction={"main": "flexible"}, name="Marta (Modern AU)",
                                                             greeting="*The shop bell is a phone ping now.*",
                                                             sections=sections, based_on="Marta",
                                                             bring=["pictures", "lorebook", "trackers"])])]
@@ -92,13 +92,13 @@ class VariantTests(base.BulbaTests):
     def test_a_card_without_temperament_is_sent_back(self):
         sections = {"kind": "character", "people": [{"name": "Rin", "sections": {
             "identity": "A courier." + LONG, "appearance": APPEAR}}]}
-        self.script = [("x", [self.call("propose_character", name="Rin", greeting="Hi.", sections=sections)]),
+        self.script = [("x", [self.call("propose_character", direction={"main": "flexible"}, name="Rin", greeting="Hi.", sections=sections)]),
                        ("Let me set that.", [])]
         data = self.api(action="say", text="go").json()
         self.assertEqual(data["state"]["proposals"], [])
 
     def test_an_unknown_original(self):
-        self.script = [("x", [self.call("propose_character", name="Y", description="Someone." + LONG + APPEAR,
+        self.script = [("x", [self.call("propose_character", direction={"main": "flexible"}, name="Y", description="Someone." + LONG + APPEAR,
                                         greeting="Hi.", based_on="Nobody")]), ("Sorry.", [])]
         data = self.api(action="say", text="go").json()
         self.assertEqual(data["state"]["proposals"], [])

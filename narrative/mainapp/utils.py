@@ -108,6 +108,14 @@ def build_ai_request(user, character: Character, chat=None, worldbook_slug=None,
         feelings = relations.for_prompt(relations.normalize(chat_file_data["relations"]), cast, present)
         if feelings:
             story_state = (story_state + "\n\n" if story_state else "") + feelings
+    # 🧭 Story direction (the chat's own, else the card's): one line that keeps scenes on what the story is about
+    from mainapp import story_direction
+    persona_now = chat_file_data.get("persona") if isinstance(chat_file_data.get("persona"), dict) else {}
+    direction = story_direction.line_for(
+        story_direction.of_chat(chat_file_data, character),
+        persona_now.get("name") or getattr(user, "persona_name", None) or user.name or user.username)
+    if direction:
+        story_state = (story_state + "\n\n" if story_state else "") + direction
     from mainapp import html_objects, speaker_colors
     colours = speaker_colors.for_prompt(speaker_colors.settings(character))
     if colours:

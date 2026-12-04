@@ -667,6 +667,7 @@ def _chat(request, slug):
         "outfit": "",           # 👗 the character's outfit in this chat ("" = the usual pictures; mainapp/outfits.py)
         "relations": {},        # 💞 the relationship matrix (mainapp/relations.py)
         "relation_history": [],  # its snapshots by message count (a regenerate or delete rewinds it)
+        "direction": None,      # 🧭 this chat's own story direction, or None for the card's (story_direction.py)
     }
     game_mode = game.mode_for(request.user, character)
     extra_kinds = extras.kinds_for(request.user)        # letters, phone screens, milestones (Extras page)
@@ -729,6 +730,7 @@ def _chat(request, slug):
                 chat_state["outfit"] = str(data.get("outfit") or "")[:20]
                 chat_state["relations"] = data.get("relations") if isinstance(data.get("relations"), dict) else {}
                 chat_state["relation_history"] = data.get("relation_history") if isinstance(data.get("relation_history"), list) else []
+                chat_state["direction"] = data.get("direction") if isinstance(data.get("direction"), dict) else None
                 from mainapp import outfits
                 outfits.activate(character, chat_state["outfit"])
                 messages_list = data.get("messages", [])
@@ -855,6 +857,7 @@ def _chat(request, slug):
             "outfit": chat_state["outfit"],
             "relations": chat_state["relations"],
             "relation_history": chat_state["relation_history"],
+            **({"direction": chat_state["direction"]} if chat_state["direction"] else {}),
         }
         chats.save_path(chat_file_path, full_data)
         chat_obj.save(update_fields=["time_update"])
@@ -1571,6 +1574,20 @@ def _chat(request, slug):
             save_messages(messages)
             return JsonResponse({"success": True, "state": state, "changed": changed if action == "update_trackers" else [],
                                  "story": story_payload()})
+
+        # --- 🧭 Story direction: this chat's own, or the card's (mainapp/story_direction.py) ---
+        elif action == "direction":
+            from mainapp import story_direction
+            if "set" in data:  # {"set": {"main", "second"}} for this chat, {"set": null} back to the card's
+                holder = {}
+                story_direction.set_chat(holder, data["set"] if isinstance(data["set"], dict) else None)
+                chat_state["direction"] = holder.get("direction")
+                save_messages(messages)
+            if isinstance(data.get("card"), dict):  # the card's own (every chat that doesn't pick one)
+                story_direction.set_card(character, data["card"])
+            now = story_direction.of_chat({"direction": chat_state["direction"]}, character)
+            return JsonResponse({"success": True, "direction": now, "card": story_direction.of_card(character),
+                                 "label": story_direction.label_of(now), "choices": story_direction.choices()})
 
         # --- 💞 The relationship matrix (mainapp/relations.py) ---
         elif action in ("relations", "update_relations", "relations_settings", "relations_hand"):
@@ -3668,7 +3685,10 @@ class AddCharacter(CharacterBaseView, CreateView):
         from mainapp.cards import character_slug
         a.slug = character_slug(self.request.user, a.name)
         a.save()
-        return super().form_valid(form)
+        form.save_m2m()
+        form.save_direction(a)
+        self.object = a
+        return redirect(self.get_success_url())
 
 
 class UpdateCharacter(CharacterBaseView, UpdateView):
@@ -3686,6 +3706,7 @@ class UpdateCharacter(CharacterBaseView, UpdateView):
     # --- Після успішного збереження редіректимо на чат ---
     def form_valid(self, form):
         character = form.save()
+        form.save_direction(character)
         return redirect(reverse('chat', kwargs={'slug': character.slug}))
 
     def get_context_data(self, **kwargs):

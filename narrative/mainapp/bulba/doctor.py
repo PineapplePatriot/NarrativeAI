@@ -607,8 +607,10 @@ def tool_propose_card_edit(session, args):
             from mainapp.bulba import polish
             fields["description"] = card_sections.compose(changed)
             fields["sections"] = changed
-    if not fields:
-        return {"error": "Change at least one field (description, personality, scenario, example_dialogue)."}, []
+    from mainapp import story_direction
+    direction = story_direction.normalize(args["direction"]) if isinstance(args.get("direction"), (dict, str)) else None
+    if not fields and direction is None:
+        return {"error": "Change at least one field (description, personality, scenario, example_dialogue, direction)."}, []
     first = (character.name or "").split()[0].lower() if (character.name or "").split() else ""
     new_text = " ".join(fields.get(f, "") for f in ("description", "personality", "initial_message")).lower()
     if first and len(fields.get("description", "")) > 200 and first not in new_text and not args.get("same_character"):
@@ -626,9 +628,13 @@ def tool_propose_card_edit(session, args):
         if f in ("sections",) or (f == "description" and fields.get("sections")):
             continue
         summary += [f"{f.replace('_', ' ').capitalize()}:", text]
+    if direction is not None:
+        summary += [f"Story direction: {story_direction.label_of(story_direction.of_card(character))} → "
+                    f"{story_direction.label_of(direction)} (the card's; a chat can still pick its own)"]
     summary += ["Why:", str(args.get("why") or "")[:400]]
     p = _proposal(session, "card_edit", f"Card change: {character.name}", summary,
-                  {"character_id": character.id, "fields": fields})
+                  {"character_id": character.id, "fields": fields,
+                   **({"direction": direction} if direction is not None else {})})
     return {"proposal": p["id"], "status": "waiting for Apply"}, [{"type": "proposal", "id": p["id"]}]
 
 
@@ -703,6 +709,9 @@ CARD_EDIT_TOOL = _fn("propose_card_edit", "Propose changes to the card of the ch
                  "anyone's starting point)."),
                  "items": {"type": "object"}},
              "initial_message": {"type": "string", "description": "The first message (only new chats start with it)"},
+             "direction": {"type": "object", "description": "The card's story direction: {\"main\": flexible|romance|"
+                           "adventure|mystery|horror|drama|slice_of_life|comedy|dark_romance|found_family|angst|fluff|"
+                           "hurt_comfort|thriller, \"second\": optional}. For this chat only, use set_chat_direction."},
              "same_character": {"type": "boolean", "description": "Only when they asked to turn this character into "
                                 "someone with another name: the edit is meant to replace who they are"},
              "why": STR}, ["why"])
@@ -758,13 +767,36 @@ def tools():
         *memory.tool_defs(_fn, STR),
         *rules.tool_defs(_fn, STR),
         *control.tool_defs(_fn, STR),
+        _fn("set_chat_direction", "Set this chat's own story direction (an AU, a detour), or go back to the card's "
+            "(reset). Takes effect at once; they can change it in ⚙ This chat. For the card itself, propose_card_edit "
+            "with direction.",
+            {"main": {"type": "string", "enum": ["flexible", *__import__("mainapp.story_direction",
+                                                                       fromlist=["x"]).DIRECTIONS]},
+             "second": STR, "reset": {"type": "boolean", "description": "Back to the card's direction"}}),
         _fn("retry_reply", "Rewrite the last AI reply of this chat with their chat model: with a proposal's change "
             "applied just for this try (from_proposal), or as things are now. Costs one reply.",
             {"from_proposal": {"type": "string", "description": "A preset or card proposal id; leave out to retry as is"}}),
     ]
 
 
-HANDLERS = {"read_block": tool_read_block, "propose_preset_edit": tool_propose_preset_edit, **shelf.HANDLERS,
+def tool_set_chat_direction(session, args):
+    from mainapp import chats, story_direction
+    chat = session.chat
+    if chat is None:
+        return {"error": "Only from a chat."}, []
+    data = chats.read(chat)
+    if args.get("reset"):
+        story_direction.set_chat(data, None)
+    else:
+        story_direction.set_chat(data, {"main": args.get("main"), "second": args.get("second")})
+    chats.write(chat, data)
+    now = story_direction.of_chat(data, chat.character)
+    return {"done": True, "direction": story_direction.label_of(now),
+            "whose": "this chat's own" if now["from_chat"] else "the card's",
+            "note": "Tell them in a line; they can change it in ⚙ This chat."}, []
+
+
+HANDLERS = {"read_block": tool_read_block, "set_chat_direction": tool_set_chat_direction, "propose_preset_edit": tool_propose_preset_edit, **shelf.HANDLERS,
             "propose_basics": tool_propose_basics, **lore.HANDLERS,
             **tune.HANDLERS,
             **control.HANDLERS, **polish.HANDLERS, **memory.HANDLERS, **rules.HANDLERS, **watch_mod.HANDLERS,
@@ -813,6 +845,10 @@ def apply(session, p):
         for f, text in data["fields"].items():
             setattr(character, f, text)
         character.save()
+        if data.get("direction") is not None:  # 🧭 after the save, so the fields above can't overwrite it
+            from mainapp import story_direction
+            p["undo"]["direction"] = story_direction.of_card(character)
+            story_direction.set_card(character, data["direction"])
         return f"{character.name}'s card changed. The next reply uses it."
     raise ValueError("Unknown proposal.")
 
@@ -831,3 +867,6 @@ def undo(session, p):
             for f, text in (before.get("fields") or {}).items():
                 setattr(character, f, text)
             character.save()
+            if before.get("direction") is not None:
+                from mainapp import story_direction
+                story_direction.set_card(character, before["direction"])

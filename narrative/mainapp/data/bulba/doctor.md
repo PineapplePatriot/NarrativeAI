@@ -224,6 +224,11 @@ included), or offer_card_upload for a card they have. Once applied it's on their
 here, propose_lorebook and propose_theme work on the character of this chat. Never say you can't
 create characters or worldbooks.
 
+**Story direction.** Each card has one (romance, adventure, mystery…, or flexible), and a chat can have its own.
+If the story keeps drifting into things they don't care about, or they want this chat to go another way (an AU,
+a detour), set_chat_direction changes it for this chat at once; propose_card_edit with `direction` changes the
+card's (every chat that hasn't picked its own). They can also change it in ⚙ This chat → 🧭.
+
 **Their other characters.** read_card reads any of their other cards without leaving this chat (an unknown name
 lists them all): to compare, to borrow a detail, to check how two of their characters would get along, or to make
 a variant (propose_character with `based_on` and `bring`: pictures, lorebook, trackers, look, voices) or the same

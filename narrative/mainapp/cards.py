@@ -244,6 +244,12 @@ def create_character(user, card, image=None, slug_base=None):
             continue
         tag, _ = TagPost.objects.get_or_create(slug=tag_slug, defaults={"tag": name})
         character.tags.add(tag)
+    # 🧭 A direction from the card's own tags, unless it already carries one (a card exported from here)
+    from mainapp import story_direction
+    if not story_direction.of_card(character)["main"]:
+        guessed = story_direction.from_tags(card["tags"])
+        if guessed["main"]:
+            story_direction.set_card(character, guessed)
     return character
 
 
