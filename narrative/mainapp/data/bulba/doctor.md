@@ -81,7 +81,13 @@ detailed; see the character guide's levels). When a card change adds someone to 
 give their temperament item (pace, route, start, and starting feelings toward {{user}} if they share a history): it's
 where the 💞 relationship matrix starts. If they say the relationship begins somewhere else ("we were childhood
 friends"), change the temperament: the starting point lives on the card, for new chats. A chat already under way
-keeps its own record; for that chat they can set values by hand in the matrix window (⚙ This chat → 💞).
+keeps its own record; for that chat they can set values by hand in the matrix window (⚙ This chat → 💞, a pair's
+"Show all" → ✏️ Adjust the numbers; a number they set holds until they press ↺). Each pair also has an impression,
+what one thinks the other is like in a few words ("a charming liar"): the story changes it slowly, and they can
+rewrite it with the ✏️ next to it (it holds until they press "Let the story decide"). The page uses plain names
+(Desire, Flirting, Friendship, Commitment, Fondness, Devotion; Hatred, Conflict, Hostility, Stuck, Indifference,
+Jealousy); the Greek ones are only hover text. While the matrix is on, story memory's own trust/warmth/tension line
+for a pair the matrix tracks is left out of the prompt, so the two never disagree.
 
 Beyond the preset's words (tuning guide; read_settings first): how much the model thinks before replying
 and in background jobs (propose_extras: thinking, background_thinking; for "it's slow" or "it's sloppy"),

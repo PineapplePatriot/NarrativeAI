@@ -43,7 +43,7 @@ class MatrixChatTests(TestCase):
         self.assertTrue(mara["hidden"])  # player view: Mara keeps it sealed for now
         data = self.post(action="relations_settings", view="director")
         mara = next(p for p in data["pairs"] if p["pair"] == "Mara→Ana")
-        self.assertEqual(mara["axes"]["Pr"], 5)
+        self.assertEqual(mara["axes"]["Pr"], 6)  # +2, half again while they're new (first impressions)
         self.assertEqual([e["id"] for e in data["last"]["changes"][0]["events"]], ["kept_promise"])
         # the words reach the chat prompt
         from mainapp.utils import build_ai_request
@@ -51,6 +51,31 @@ class MatrixChatTests(TestCase):
         text = json.dumps(prompt, ensure_ascii=False)
         self.assertIn("Mara → Ana", text)
         self.assertNotIn("Ana → Mara", text)
+
+    def test_impressions_from_the_story_and_by_hand(self):
+        self.post(action="relations_settings", scope="mine", view="director")
+        answer = json.dumps({"events": [], "impressions": [
+            {"who": "Mara", "of": "Ana", "text": "keeps her word", "quote": "I promised I'd bring it back"},
+            {"who": "Ana", "of": "Mara", "text": "cold", "quote": "almost smiles"}]})  # the user's own: theirs to play
+        with mock.patch("mainapp.ai_client.complete", return_value=answer):
+            data = self.post(action="update_relations")
+        pairs = {p["pair"]: p for p in data["pairs"]}
+        self.assertEqual(pairs["Mara→Ana"]["impression"]["text"], "keeps her word")
+        self.assertNotIn("Ana→Mara", pairs)
+        data = self.post(action="relations_impression", pair="Mara→Ana", text="a soft touch, for a thief")
+        mara = next(p for p in data["pairs"] if p["pair"] == "Mara→Ana")
+        self.assertEqual((mara["impression"]["text"], mara["impression"]["hand"]), ("a soft touch, for a thief", True))
+
+    def test_story_memory_gives_way_to_the_matrix(self):
+        from mainapp import story_memory as M
+        mem = M.fold(M.clean({}), {"continues": False, "title": "Shop", "who": ["Ana", "Mara"], "summary": "Talk.",
+                                   "relationships": [{"from": "Mara", "to": "Ana", "step": 1, "trust": 2, "warmth": 1,
+                                                      "tension": 0, "why": "she came back"}]}, 0, 2)
+        chat = {"summary_mode": "memory", "memory": mem, "relations": {"pairs": {"Mara→Ana": {}}}}
+        self.assertIn("trust", M.story_text(self.user, chat, ""))  # the matrix is off: memory's numbers stay
+        self.post(action="relations_settings", scope="mine")
+        self.assertNotIn("trust", M.story_text(self.user, chat, ""))
+        self.assertIn("Talk.", M.story_text(self.user, chat, ""))
 
     def test_regenerate_rewinds_the_matrix(self):
         self.post(action="relations_settings", scope="mine")

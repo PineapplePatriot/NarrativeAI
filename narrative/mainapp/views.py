@@ -328,7 +328,8 @@ def _story_text(user, chat_state, count):
     """What the model reads as the story so far: story memory or the manual summary (the chat's mode), after what
     the chats linked to this one remember (🔗, oldest first)."""
     own = story_memory.story_text(user, {"summary_mode": chat_state.get("summary_mode"), "memory": chat_state.get("memory"),
-                                         "summary_parts": chat_state.get("summary_parts"), "summary": chat_state.get("summary")},
+                                         "summary_parts": chat_state.get("summary_parts"), "summary": chat_state.get("summary"),
+                                         "relations": chat_state.get("relations")},
                                   chat_state.get("summary") or "", count)
     linked = [x for x in linked_now(user, chat_state.get("linked")) if x.get("text")]
     if not linked:
@@ -1590,7 +1591,7 @@ def _chat(request, slug):
                                  "label": story_direction.label_of(now), "choices": story_direction.choices()})
 
         # --- 💞 The relationship matrix (mainapp/relations.py) ---
-        elif action in ("relations", "update_relations", "relations_settings", "relations_hand"):
+        elif action in ("relations", "update_relations", "relations_settings", "relations_hand", "relations_impression"):
             rel_settings = relations.settings_of(request.user)
             if action == "relations_settings":
                 rel_settings = relations.save_settings(request.user, data.get("scope"), data.get("view"))
@@ -1600,6 +1601,13 @@ def _chat(request, slug):
             if action == "relations_hand":
                 try:
                     relations.set_hand(state, str(data.get("pair") or ""), str(data.get("axis") or ""), data.get("value"))
+                except ValueError as e:
+                    return JsonResponse({"success": False, "error": str(e)}, status=400)
+                chat_state["relations"] = state
+                save_messages(messages)
+            elif action == "relations_impression":
+                try:
+                    relations.set_impression(state, str(data.get("pair") or ""), data.get("text"))
                 except ValueError as e:
                     return JsonResponse({"success": False, "error": str(e)}, status=400)
                 chat_state["relations"] = state
@@ -1621,6 +1629,10 @@ def _chat(request, slug):
                     if rel_settings["scope"] == "mine":  # only the user's own relationships
                         found = [e for e in found if user_name in (e["feeler"], e["other"])]
                     relations.apply_events(state, found, cast)
+                    seen = relations.check_impressions(raw, people, exchange)
+                    if rel_settings["scope"] == "mine":
+                        seen = [i for i in seen if user_name in (i["who"], i["of"])]
+                    relations.apply_impressions(state, [i for i in seen if i["who"] != user_name], cast)
                     chat_state["relations"] = state
                     chat_state["relation_history"] = relations.snapshot(chat_state["relation_history"], state, len(messages))
                     save_messages(messages)

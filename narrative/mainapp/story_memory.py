@@ -84,8 +84,18 @@ def chat_mode(user, chat_data, message_count=None):
 def story_text(user, chat_data, summary_text, message_count=None):
     """What the model reads in the preset's summary slot: story memory, or the manual summary."""
     if chat_mode(user, chat_data, message_count) == "memory":
-        return prompt_text((chat_data or {}).get("memory")) or summary_text
+        return prompt_text((chat_data or {}).get("memory"), skip_pairs=matrix_pairs(user, chat_data)) or summary_text
     return summary_text
+
+
+def matrix_pairs(user, chat_data):
+    """Pairs the relationship matrix tracks in this chat ("a→b", lower case): story memory's own trust/warmth/tension
+    line for them gives way, so the chat model never reads two different answers."""
+    from mainapp import relations
+    if relations.settings_of(user)["scope"] == "off":
+        return set()
+    pairs = ((chat_data or {}).get("relations") or {}).get("pairs") or {}
+    return {str(k).lower() for k in pairs}
 
 
 def every(user):
@@ -469,7 +479,7 @@ def present(memory):
     return knowledge.here(clean(memory))[0]
 
 
-def prompt_text(memory, budget=BUDGET):
+def prompt_text(memory, budget=BUDGET, skip_pairs=()):
     """The memory block for the prompt (the preset's summary slot)."""
     memory = clean(memory)
     if not memory["milestones"] and not memory["arcs"]:
@@ -491,7 +501,8 @@ def prompt_text(memory, budget=BUDGET):
     if len(here) >= 3:  # a crowded scene: everyone stays themselves
         sections.append(["In this scene:", ["Everyone present is their own person (voice, wants, what they know, how "
                                              "they react), true to their card or to who memory says they are; don't blend them."]])
-    rels = [r for r in memory["relationships"] if not here or r["from"].lower() in here or r["to"].lower() in here]
+    rels = [r for r in memory["relationships"] if (not here or r["from"].lower() in here or r["to"].lower() in here)
+            and f"{r['from']}→{r['to']}".lower() not in skip_pairs]
     if rels:
         lines = []
         for r in rels:
