@@ -48,7 +48,9 @@
 (function () {
   var bar = document.querySelector('.na-topbar'); if (!bar) return;
   var close = function () { bar.classList.remove('open'); var b = bar.querySelector('.na-menu-btn'); if (b) b.setAttribute('aria-expanded', 'false'); };
-  document.addEventListener('click', function (e) { if (bar.classList.contains('open') && (!bar.contains(e.target) || e.target.closest('.na-links a'))) close(); });
+  // (not while a tour is showing: its Next button is "outside", and the tour opens and closes the menu itself)
+  var touring = function () { return !!(window.NATour && window.NATour.active && window.NATour.active()); };
+  document.addEventListener('click', function (e) { if (bar.classList.contains('open') && !touring() && (!bar.contains(e.target) || e.target.closest('.na-links a'))) close(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
   window.addEventListener('pageshow', close);
   // ⚙ Setup: a dropdown on wide screens (a click outside closes it); in the phone menu it's always open, a list
