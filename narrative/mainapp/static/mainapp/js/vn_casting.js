@@ -44,12 +44,14 @@
       try {sessionStorage.removeItem(STORE + threadId);} catch (_) {}
     },
 
+    thread() {return vn().story ? vn().storyThread() : TG.state.active_thread;},
+
     members() {
-      const t = TG.state.active_thread;
+      const t = this.thread();
       const slugs = (t?.member_slugs || (t?.members || []).map((m) => m.slug)).filter(Boolean);
       return slugs.map((slug) => {
         const c = (TG.state.characters || []).find((x) => x.slug === slug) || {slug};
-        return {key: slug, name: c.display_name || c.name || slug};
+        return {key: slug, name: c.display_name || c.name || t?.names?.[slug] || slug};
       });
     },
 
@@ -72,6 +74,7 @@
       const s = this.sheet();
       const pulse = vn().pendingPulse;
       const members = this.members();
+      const rp = vn().story?.mode === "roleplay";  // a roleplay story: prose turns, set by the story
       const placeBg = s.place.state === "applied" ? this.backdrop(s.place.value.background_id) : null;
       root.innerHTML = `
         <div class="ep-stage cast-stage">
@@ -79,8 +82,10 @@
           <div class="cast-sheet" role="form" aria-label="Casting">
             <header class="cast-head">
               <div class="cast-top">
-                <span class="cast-kicker">In person · continues ${esc(thread ? thread.title : "your chat")}</span>
+                <span class="cast-kicker">${thread?.story_id ? `Story · ${esc(thread.title)} · scene ${Number(thread.scenes || 0) + 1}`
+                  : `In person · continues ${esc(thread ? thread.title : "your chat")}`}</span>
                 <span class="cast-links">
+                  ${thread?.story_id ? `<button type="button" class="ep-btn ep-btn-quiet" onclick="VN_SCENES.backToStory(${Number(thread.story_id)})">📖 The story</button>` : ""}
                   <button type="button" class="ep-btn ep-btn-quiet" onclick="VN_SCENES.switchTab('gallery')">Saved episodes</button>
                   ${(TG.state.vn_scenes?.drafts || []).length ? `<button type="button" class="ep-btn ep-btn-quiet" onclick="VN_SCENES.openVersions?.()">Unfinished (${TG.state.vn_scenes.drafts.length})</button>` : ""}
                 </span>
@@ -95,7 +100,7 @@
                 <button type="button" class="ep-btn ep-btn-primary" onclick="CASTING.ask(this)" ${s.asking ? "disabled" : ""}>🥔 ${s.proposal ? "Ask Bulba again" : "Ask Bulba to cast it"}</button>
                 ${s.proposal ? `<button type="button" class="ep-btn" onclick="CASTING.applyAll()">Apply everything</button>` : ""}
               </div>
-              ${s.asking ? `<div class="cast-bulba" role="status"><span class="cast-potato" aria-hidden="true">🥔</span><span>Bulba is reading your chat<span class="cast-dots"><i>.</i><i>.</i><i>.</i></span></span></div>` : ""}
+              ${s.asking ? `<div class="cast-bulba" role="status"><span class="cast-potato" aria-hidden="true">🥔</span><span>${vn().story ? "Bulba is reading the story" : "Bulba is reading your chat"}<span class="cast-dots"><i>.</i><i>.</i><i>.</i></span></span></div>` : ""}
               ${s.error ? `<div class="cast-bulba cast-error" role="alert">${esc(s.error)}</div>` : ""}
             </header>
 
@@ -120,15 +125,16 @@
 
             <details class="cast-part cast-play" data-screen-field="play_open">
               <summary><h3>How you play</h3></summary>
-              <label class="cast-field" for="vnInteractionMode">How you respond
+              ${rp ? `<p class="cast-muted">A roleplay story: you write your part in paragraphs and get about as much back, without choices.</p>` : ""}
+              <label class="cast-field" for="vnInteractionMode" ${rp ? "hidden" : ""}>How you respond
                 <select class="tg-select" id="vnInteractionMode" data-screen-field="mode"><option value="mixed">Choices and writing</option><option value="choices">Classic choices</option><option value="write">Write yourself</option></select></label>
               <label class="cast-field" for="vnAuthoringMode">Who writes the cast
                 <select class="tg-select" id="vnAuthoringMode" data-screen-field="authoring" onchange="CASTING.sheet().authoring = this.value; CASTING.save(); window.EPISODE_LOOKS?.render()"><option value="roleplay">Roleplay: I control my character</option><option value="director">Directing: the storyteller may write my character too</option></select></label>
               <label class="cast-field" for="vnBalance">Dialogue and narration
                 <select class="tg-select" id="vnBalance" data-screen-field="balance"><option value="balanced">Balanced</option><option value="dialogue">More dialogue</option><option value="narration">More narration and description</option></select></label>
-              <label class="cast-field" for="vnLength">How much each turn writes
+              <label class="cast-field" for="vnLength" ${rp ? "hidden" : ""}>How much each turn writes
                 <select class="tg-select" id="vnLength" data-screen-field="length"><option value="medium">Medium</option><option value="short">Short: back to me sooner</option><option value="long">Long: let the scene unfold</option></select></label>
-              <label class="cast-check"><input type="checkbox" id="vnWriteOut" data-screen-field="write_out" checked> Turn my notes into my character's actual words and actions <span class="cast-muted">(Bulba writes them in your voice; type exact words in quotes to keep them as they are)</span></label>
+              <label class="cast-check" ${rp ? "hidden" : ""}><input type="checkbox" id="vnWriteOut" data-screen-field="write_out" checked> Turn my notes into my character's actual words and actions <span class="cast-muted">(Bulba writes them in your voice; type exact words in quotes to keep them as they are)</span></label>
               <label class="cast-field" for="vnWritingDirection">Writing preferences <span class="cast-muted">(optional)</span>
                 <textarea class="ep-input" id="vnWritingDirection" data-screen-field="direction" rows="2" placeholder="Length, narration, dialogue, pacing…"></textarea></label>
               <label class="cast-check"><input type="checkbox" id="vnPolishEnabled" data-screen-field="polish"> Let Bulba polish the habits I approved before each turn shows</label>
@@ -136,7 +142,7 @@
             </details>
 
             <footer class="cast-foot">
-              <span class="cast-foot-left"><button type="button" class="ep-btn ep-btn-quiet" onclick="TG.switchApp('messenger')">Back to the phone</button>
+              <span class="cast-foot-left"><button type="button" class="ep-btn ep-btn-quiet" onclick="${vn().story ? "VN_SCENES.returnToPhone()" : "TG.switchApp('messenger')"}">${vn().story ? "Back to the story" : "Back to the phone"}</button>
                 ${vn().costLine(TG.state.vn_scenes?.cost, "Casting so far")}</span>
               <button type="button" class="ep-btn ep-btn-primary cast-start" onclick="VN_SCENES.launchFromActiveThread()">${
                 s.place.state === "applied" && !placeBg ? "Start the episode<small>draws the place · 1 picture</small>" : "Start the episode"}</button>
@@ -293,13 +299,13 @@
 
     async ask(btn) {
       const s = this.sheet();
-      const t = TG.state.active_thread;
+      const t = this.thread();
       if (!t) {vn().notify("Open the chat this episode continues first.", true); return;}
       s.asking = true; s.error = "";
       this.rerender();
-      const pulse = vn().pendingPulse;
+      const pulse = t.story_id ? null : vn().pendingPulse;
       try {
-        const data = await vn().apiPost({action: "casting_propose", thread_id: t.id,
+        const data = await vn().apiPost({action: "casting_propose", ...(t.story_id ? {story_id: t.story_id} : {thread_id: t.id}),
           wish: document.getElementById("vnLocationHintInput")?.value || "",
           authoring_mode: document.getElementById("vnAuthoringMode")?.value || "roleplay",
           ...(pulse?.thread_id === t.id ? {pulse_event_id: pulse.id, pulse_event_revision: pulse.revision} : {})});

@@ -7,7 +7,7 @@ from django.test import SimpleTestCase
 from mainapp import tomato_garden as G, tomato_kitchen as K, tomato_machine as M, tomato_village as V, tomato_crafts as C
 
 JS = (Path(__file__).parent / "static/mainapp/js/tomato_garden.js").read_text(encoding="utf-8")
-BASE = [c for c in G.CROPS if not G.CROPS[c].get("base")]
+BASE = [c for c in G.CROPS if not G.CROPS[c].get("base") and not G.CROPS[c].get("product")]  # (honey is made, not planted)
 
 
 class CropTests(SimpleTestCase):
@@ -35,7 +35,7 @@ class CropTests(SimpleTestCase):
     def test_recipes_are_cookable_and_distinct(self):
         seen = set()
         for rid, r in K.RECIPES.items():
-            self.assertTrue(all(k in BASE for k in r["needs"]), rid)
+            self.assertTrue(all(k in BASE or G.CROPS.get(k, {}).get("product") for k in r["needs"]), rid)  # (honey and flour are made)
             self.assertTrue(K.POT_MIN <= sum(r["needs"].values()) <= K.POT_MAX, rid)
             key = tuple(sorted(r["needs"].items()))
             self.assertNotIn(key, seen, rid)

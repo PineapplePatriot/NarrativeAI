@@ -294,18 +294,24 @@ class LeaveOnReadTests(MessengerActionTests):
         ai_client.complete.side_effect = lambda *a, **k: "[LATER: 3] ugh. fine. |||BUBBLE||| what"
         self.post(action="send_user_message", thread_id=tid, text="you there?")
         out = self.post(action="generate_reply", thread_id=tid).json()
-        self.assertGreater(out["thread"]["waiting"], 170)
+        self.assertGreater(out["thread"]["waiting"], 30)  # the app picks how long (1 to 5 minutes)
         self.assertEqual([m["role"] for m in out["thread"]["messages"]], ["user"])  # hidden for now
         prompt = json.dumps(ai_client.complete.call_args.args[2])
         self.assertIn("LEAVING ON READ IS ALLOWED", prompt)
         ai_client.complete.reset_mock()
+        self.assertGreater(self.post(action="generate_reply", thread_id=tid).json()["thread"]["waiting"], 0)
+        ai_client.complete.assert_not_called()  # nothing new from you: no second reply on top
+        # something new while they're away: the waiting reply is rewritten to answer it all, arriving at the same time
+        ai_client.complete.side_effect = lambda *a, **k: "[LATER: busy] ugh. fine. yes I'm here |||BUBBLE||| what"
         self.post(action="send_user_message", thread_id=tid, text="hello??")
         self.assertGreater(self.post(action="generate_reply", thread_id=tid).json()["thread"]["waiting"], 0)
-        ai_client.complete.assert_not_called()  # they're away: no second reply on top
-        later = _time.time() + 4 * 60
+        prompt = json.dumps(ai_client.complete.call_args.args[2])
+        self.assertNotIn("ugh. fine. |||", prompt)  # the old, unsent reply isn't in what was said
+        self.assertIn("Answer ALL of it", prompt)
+        later = _time.time() + 6 * 60
         with mock.patch("mainapp.messenger.time.time", return_value=later):
             shown = messenger.serialize_thread_full(MessengerThread.objects.get(id=tid), self.user)
-        self.assertEqual([m.get("text") for m in shown["messages"] if m["role"] == "assistant"], ["ugh. fine.", "what"])
+        self.assertEqual([m.get("text") for m in shown["messages"] if m["role"] == "assistant"], ["ugh. fine. yes I'm here", "what"])
         self.assertNotIn("LATER", json.dumps(shown["messages"]))
 
     def test_without_the_switch_the_tag_is_ignored(self):

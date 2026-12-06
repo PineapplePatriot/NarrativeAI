@@ -17,6 +17,9 @@ Kept in TomatoScore.garden: "pot" {needs, recipe, ready}, "pantry" {dish: n}, "b
 from mainapp import tomato_garden as G
 
 POT_MIN, POT_MAX = 2, 4
+GRIND = 2           # wheat for a bag of flour, at the mill
+FINE_BOOST = 1.5    # a fine dish (made with mutated crops) does this much more
+HINT_CHANCE = .3    # a neighbour given something shares a secret recipe now and then
 MINUTES_PER_CROP = 10
 PANTRY_MAX = 12  # of each dish
 
@@ -71,6 +74,28 @@ RECIPES = {
     "fruit_salad": {"name": "Orchard fruit salad", "emoji": "🥗", "needs": {"tree_apple": 1, "tree_pear": 1, "tree_cherry": 1, "tree_plum": 1},
                     "secret": True, "boost": ("luck", 3, "mutations three times as likely for 4 hours"),
                     "line": "Four trees in one bowl. The orchard approves."},
+    # --- with honey (the bees, by the beehive) and flour (the mill), and flowers ---
+    "honey_cake": {"name": "Honey cake", "emoji": "🍯", "needs": {"flour": 1, "honey": 1, "seed_carrot": 1}, "secret": True,
+                   "boost": ("compost", 2, "+2 compost on every harvest for 6 hours"),
+                   "line": "Eleven thin layers. Il Dattore counted. Pantaleone ate three of them."},
+    "lavender_tea": {"name": "Lavender and honey tea", "emoji": "🫖", "needs": {"seed_lavender": 1, "honey": 1}, "secret": True,
+                     "boost": ("grow", 3, "every plant grows 3 hours at once"),
+                     "line": "The whole garden slows down for a minute. So do you."},
+    "rose_jelly": {"name": "Rose jelly", "emoji": "🌹", "needs": {"seed_rose": 2, "honey": 1}, "secret": True,
+                   "boost": ("luck", 3, "mutations three times as likely for 4 hours"),
+                   "line": "Pink, wobbling, faintly scandalous. Signora Rosa approves."},
+    "poppy_roll": {"name": "Poppy-seed roll", "emoji": "🥐", "needs": {"flour": 1, "seed_poppy": 1, "honey": 1}, "secret": True,
+                   "boost": ("water", 3, "every tomato you throw waters three times as much for 4 hours"),
+                   "line": "Nonna Lyuba's, from a letter. It rolled itself. Almost."},
+    "flower_salad": {"name": "Forget-me-not salad", "emoji": "🥗", "needs": {"seed_forgetmenot": 1, "seed_basil": 1, "seed_tomato": 1},
+                     "secret": True, "boost": ("luck", 2, "mutations twice as likely for 6 hours"),
+                     "line": "Too pretty to eat. You ate it anyway. You'll remember it."},
+    "marigold_rice": {"name": "Marigold rice", "emoji": "🍛", "needs": {"seed_marigold": 1, "flour": 1, "seed_garlic": 1}, "secret": True,
+                      "boost": ("compost", 1, "+1 compost on every harvest for 6 hours"),
+                      "line": "Golden, a little peppery. The crow wants the recipe."},
+    "flatbread": {"name": "Flatbread", "emoji": "🫓", "needs": {"flour": 2}, "secret": True,
+                  "boost": ("grow", 2, "every plant grows 2 hours at once"),
+                  "line": "Flour, water, a hot stone. The oldest recipe there is."},
     # --- secret: found by trying ---
     "pesto": {"name": "Pesto", "emoji": "🌿", "needs": {"seed_basil": 2, "seed_garlic": 1}, "secret": True,
               "boost": ("compost", 1, "+1 compost on every harvest for 6 hours"),
@@ -139,6 +164,9 @@ def _match(needs):
 
 def _tidy(g):
     g["pantry"] = {k: int(v) for k, v in (g.get("pantry") or {}).items() if k in RECIPES and int(v) > 0}
+    g["fine_dishes"] = {k: min(int(v), g["pantry"].get(k, 0)) for k, v in (g.get("fine_dishes") or {}).items() if g["pantry"].get(k)}
+    g["fine"] = {k: min(int(v), g["shelf"].get(k, 0)) for k, v in (g.get("fine") or {}).items() if g.get("shelf", {}).get(k)}
+    g["hints"] = [h for h in (g.get("hints") or []) if h in RECIPES]
     g["book"] = {k: int(v) for k, v in (g.get("book") or {}).items() if k in RECIPES}
     g["boosts"] = {k: v for k, v in (g.get("boosts") or {}).items() if isinstance(v, dict) and v.get("until", 0) > G._now()}
     if g.get("pot") is not None and not isinstance(g.get("pot"), dict):
@@ -164,11 +192,51 @@ def cook(g, m, needs):
     short = {k: n for k, n in needs.items() if g["shelf"].get(k, 0) < n}
     if short:
         raise ValueError(f"Not enough on the shelf: {G.describe(short)}.")
-    for k, n in needs.items():
+    fine = 0
+    for k, n in needs.items():  # ✨ fine ones (from mutations) go in first
+        used = min(n, g["fine"].get(k, 0))
+        fine += used
+        if used:
+            g["fine"][k] -= used
         g["shelf"][k] -= n
     g["shelf"] = {k: v for k, v in g["shelf"].items() if v > 0}
-    g["pot"] = {"needs": needs, "recipe": _match(needs), "ready": int(G._now() + total * MINUTES_PER_CROP * 60)}
-    G._log(g, f"🍲 Into the pot: {G.describe(needs)}. Ready in {total * MINUTES_PER_CROP} minutes.")
+    g["fine"] = {k: v for k, v in g["fine"].items() if v > 0}
+    from mainapp import tomato_house as H
+    minutes = total * MINUTES_PER_CROP // (2 if H.has(g, "oven") else 1)  # 🔥 the oven: twice as fast
+    g["pot"] = {"needs": needs, "recipe": _match(needs), "ready": int(G._now() + minutes * 60), "fine": fine}
+    G._log(g, f"🍲 Into the pot: {G.describe(needs)}" + (f" ({fine} fine)" if fine else "") + f". Ready in {minutes} minutes.")
+
+
+def grind(g, m, n=1):
+    """⚙️ The mill grinds wheat from the shelf into flour (GRIND wheat a bag)."""
+    from mainapp import tomato_house as H
+    _tidy(g)
+    if H.ENABLED and not H.has(g, "mill"):
+        raise ValueError("The mill isn't built yet: it's in the cottage's second chapter.")
+    try:
+        n = max(1, min(10, int(n or 1)))
+    except (TypeError, ValueError):
+        n = 1
+    if g["shelf"].get("seed_wheat", 0) < GRIND * n:
+        raise ValueError(f"A bag of flour takes {GRIND} wheat sheaves from the shelf.")
+    g["shelf"]["seed_wheat"] -= GRIND * n
+    g["shelf"] = {k: v for k, v in g["shelf"].items() if v > 0}
+    made = sum(1 for _ in range(n) if G._shelve(g, "flour"))
+    G._log(g, f"⚙️ The mill turned: {made} bag{'s' if made != 1 else ''} of flour on the shelf. It sang a little.")
+
+
+def hint(g, who="", rng=None, log=True):
+    """📖 Someone shares a secret recipe: its ingredients show in the book. Returns the recipe id or None."""
+    import random
+    rng = rng or random.SystemRandom()
+    unknown = [k for k, r in RECIPES.items() if r.get("secret") and k not in (g.get("book") or {}) and k not in (g.get("hints") or [])]
+    if not unknown:
+        return None
+    rid = rng.choice(unknown)
+    g.setdefault("hints", []).append(rid)
+    if log:
+        G._log(g, f"📖 {who or 'Someone'} told you a recipe: {G.describe(RECIPES[rid]['needs'])} make something good. It's in the book.")
+    return rid
 
 
 def collect(g, m):
@@ -189,11 +257,28 @@ def collect(g, m):
     r = RECIPES[rid]
     new = rid not in g["book"]
     g["book"][rid] = g["book"].get(rid, 0) + 1
+    import random
+    from mainapp import tomato_house as H
+    fine = bool(pot.get("fine")) or (H.has(g, "spice_rack") and random.SystemRandom().random() < 1 / 3)  # 🧂
     if g["pantry"].get(rid, 0) < PANTRY_MAX:
         g["pantry"][rid] = g["pantry"].get(rid, 0) + 1
-    G._log(g, f"{r['emoji']} {r['name']} is ready. {r['line']}"
+        if fine:
+            g["fine_dishes"][rid] = g["fine_dishes"].get(rid, 0) + 1
+    g["hints"] = [h for h in g.get("hints") or [] if h != rid]
+    G._log(g, f"{r['emoji']} {'A fine ' + r['name'].lower() if fine else r['name']} is ready. {r['line']}"
               + (" 📖 A new recipe for the book!" if new and r.get("secret") else ""))
     return r["name"]
+
+
+def take(g, rid):
+    """One dish out of the pantry (the fine one first). Returns whether it was fine."""
+    g["pantry"][rid] -= 1
+    fine = g["fine_dishes"].get(rid, 0) > 0
+    if fine:
+        g["fine_dishes"][rid] -= 1
+    g["pantry"] = {k: v for k, v in g["pantry"].items() if v > 0}
+    g["fine_dishes"] = {k: v for k, v in g["fine_dishes"].items() if v > 0}
+    return fine
 
 
 def eat(g, m, rid):
@@ -201,18 +286,17 @@ def eat(g, m, rid):
     _tidy(g)
     if g["pantry"].get(rid, 0) < 1:
         raise ValueError("There's none of that in the pantry.")
-    g["pantry"][rid] -= 1
-    g["pantry"] = {k: v for k, v in g["pantry"].items() if v > 0}
+    fine = take(g, rid)
     r = RECIPES[rid]
     kind, n, about = r["boost"]
-    if kind == "grow":  # every plant in the ground grows n hours at once
+    if kind == "grow":  # every plant in the ground grows n hours at once (a fine dish: half as much again)
         for t in g["tiles"].values():
             if t.get("kind") == "plant":
-                t["boost"] = t.get("boost", 0) + n * 3600
+                t["boost"] = t.get("boost", 0) + n * 3600 * (FINE_BOOST if fine else 1)
     else:
-        hours = r.get("hours", HOURS[kind])
+        hours = r.get("hours", HOURS[kind]) * (FINE_BOOST if fine else 1)  # a fine one lasts longer
         g["boosts"][kind] = {"n": n, "until": int(G._now() + hours * 3600)}
-    G._log(g, f"{r['emoji']} You ate the {r['name'].lower()}: {about}.")
+    G._log(g, f"{r['emoji']} You ate the {'fine ' if fine else ''}{r['name'].lower()}: {about}" + (", and for longer" if fine else "") + ".")
 
 
 def boost(g, kind):
@@ -234,12 +318,13 @@ def public(g):
     return {
         "open": is_open(g), "min": POT_MIN, "max": POT_MAX, "minutes": MINUTES_PER_CROP,
         "pot": ({"needs": pot["needs"], "what": G.describe(pot["needs"]), "left": max(0, pot["ready"] - now)} if pot else None),
-        "pantry": [{"id": k, "n": n, "name": RECIPES[k]["name"], "emoji": RECIPES[k]["emoji"], "boost": RECIPES[k]["boost"][2]}
-                   for k, n in g["pantry"].items()],
-        "book": [{"id": k, "known": k in g["book"] or not r.get("secret"), "cooked": g["book"].get(k, 0),
+        "pantry": [{"id": k, "n": n, "fine": g["fine_dishes"].get(k, 0), "name": RECIPES[k]["name"], "emoji": RECIPES[k]["emoji"],
+                    "boost": RECIPES[k]["boost"][2]} for k, n in g["pantry"].items()],
+        "fine": g["fine"], "grind": GRIND, "mill": (lambda H: H.has(g, "mill") or not H.ENABLED)(__import__("mainapp.tomato_house", fromlist=["has"])),
+        "book": [{"id": k, "known": k in g["book"] or not r.get("secret"), "cooked": g["book"].get(k, 0), "hinted": k in g["hints"],
                   "name": r["name"] if (k in g["book"] or not r.get("secret")) else "???",
                   "emoji": r["emoji"] if (k in g["book"] or not r.get("secret")) else "❔",
-                  "needs": G.describe(r["needs"]) if (k in g["book"] or not r.get("secret")) else f"{sum(r['needs'].values())} crops",
+                  "needs": G.describe(r["needs"]) if (k in g["book"] or not r.get("secret") or k in g["hints"]) else f"{sum(r['needs'].values())} crops",
                   "boost": r["boost"][2] if (k in g["book"] or not r.get("secret")) else ""} for k, r in RECIPES.items()],
         "boosts": [{"kind": k, "n": v["n"], "left": max(0, v["until"] - now)} for k, v in g["boosts"].items()],
     }

@@ -1,124 +1,155 @@
-"""
-👥 Screen group chats and texting details: one speaker per bubble, replies left on read, edits, stickers.
-"""
 import json
-from unittest import mock
+import time
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from mainapp import messenger
+from mainapp import ai_client, messenger
 from mainapp.models import Character, MessengerThread
+from users.models import ConnectionProfile
 
 
-class GroupTextingTests(TestCase):
+class GroupBase(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username="grouper", password="pw12345!")
+        self.user = get_user_model().objects.create_user(username="grouper", persona_name="Rowan")
+        ConnectionProfile.objects.create(user=self.user, name="Main OR", provider=ConnectionProfile.PROVIDER_OPENROUTER,
+                                         api_key="sk-or-test-key", model="openai/gpt-4o-mini")
+        self.mira = Character.objects.create(author=self.user, name="Mira", slug="gc-mira", description="Archivist.")
+        self.ivo = Character.objects.create(author=self.user, name="Ivo", slug="gc-ivo", description="Courier.")
         self.client.force_login(self.user)
-        self.pan = Character.objects.create(name="Pantalone", slug="pan-g", author=self.user, initial_message="Hm.")
-        self.dot = Character.objects.create(name="Il Dottore", slug="dot-g", author=self.user, initial_message="Yes?")
-        self.thread = messenger.create_thread(self.user, [self.pan, self.dot])
 
-    def senders(self, parsed):
-        bubbles = parsed["bubbles"] if isinstance(parsed, dict) else parsed
-        return [(b.get("sender_name"), b.get("text")) for b in bubbles]
+    def create(self, **body):
+        return self.client.post(reverse("messenger_api"), data=json.dumps({"action": "create_thread", **body}),
+                                content_type="application/json").json()["thread"]
 
-    def test_a_line_for_someone_else_becomes_their_own_bubble(self):
-        raw = ("Pantalone: There is, admittedly, a chair in my office with better company than a centrifuge.\n\n"
-               "Il Dottore: I do itemise. It is one of my few pleasures.")
-        out = self.senders(messenger.parse_ai_reply(raw, [self.pan, self.dot], is_group=True))
-        self.assertEqual([s for s, _ in out], ["Pantalone", "Il Dottore"])
-        self.assertTrue(out[1][1].startswith("I do itemise"))
 
-    def test_a_reply_left_on_read_waits_even_when_the_model_forgets_the_tag(self):
-        data = dict(self.thread.data or {})
-        data["leave_on_read"] = True
-        self.thread.data = data
-        self.thread.save()
-        with mock.patch("mainapp.ai_client.resolve", return_value=(None, "test/model")), \
-             mock.patch("mainapp.ai_client.complete", return_value="Pantalone: later, my dear.") as complete, \
-             mock.patch("mainapp.messenger.LEAVE_ON_READ_CHANCE", 1.0):
-            out = messenger.generate_turn(self.user, self.thread)
-        self.assertIn("THIS REPLY COMES LATER", json.dumps(complete.call_args.args[2]))
-        self.thread.refresh_from_db()
-        waiting = messenger.waiting_reply(messenger.thread_data(self.thread))
-        self.assertTrue(waiting or out.get("later"), out)
+class GroupChatTests(GroupBase):
+    def test_a_named_chat_with_one_person_is_not_a_group(self):
+        first = self.create(character_slugs=[self.mira.slug], title="Night shift", force_new=True, is_group=True)
+        self.assertFalse(MessengerThread.objects.get(pk=first["id"]).is_group)
+        second = self.create(character_slugs=[self.mira.slug], force_new=True)
+        self.assertEqual(MessengerThread.objects.get(pk=second["id"]).title, "Mira · chat 2")
+        group = self.create(character_slugs=[self.mira.slug, self.ivo.slug], force_new=True, is_group=True)
+        self.assertTrue(MessengerThread.objects.get(pk=group["id"]).is_group)
 
-    def test_an_edit_before_anyone_answered_hides_the_first_version(self):
-        data = messenger.thread_data(self.thread)
-        data["messages"] = [{"id": "u1", "role": "user", "text": "I hate it", "time": "10:00", "ts": 1}]
-        self.thread.data = {**(self.thread.data or {}), "messages": data["messages"]}
-        self.thread.save()
-        url = reverse("messenger_api")
-        self.client.post(url, json.dumps({"action": "edit_message", "thread_id": self.thread.id, "message_id": "u1",
-                                          "text": "I love it"}), content_type="application/json")
-        self.thread.refresh_from_db()
-        msg = messenger.thread_data(self.thread)["messages"][0]
-        self.assertEqual(msg["text"], "I love it")
-        self.assertNotIn("edited_from", msg)  # nobody had read it yet
-        # once someone answered, an edit is noticed (they read the first version)
-        self.thread.data = {**self.thread.data, "messages": [
-            {"id": "u1", "role": "user", "text": "I love it", "time": "10:00", "ts": 1},
-            {"id": "a1", "role": "assistant", "sender_name": "Pantalone", "text": "Do you.", "time": "10:01", "ts": 2}]}
-        self.thread.save()
-        self.client.post(url, json.dumps({"action": "edit_message", "thread_id": self.thread.id, "message_id": "u1",
-                                          "text": "I adore it"}), content_type="application/json")
-        self.thread.refresh_from_db()
-        self.assertEqual(messenger.thread_data(self.thread)["messages"][0].get("edited_from"), "I love it")
+    def test_a_lively_group_talks_among_themselves_after_a_quiet_while_then_waits(self):
+        thread = messenger.create_thread(self.user, [self.mira, self.ivo])
+        data = messenger.thread_data(thread)
+        data["group_mode"] = "lively"
+        data["messages"] = [{"id": "u1", "role": "user", "text": "hi all", "ts": time.time() - 1200}]
+        messenger.save_thread_data(thread, data)
+        self.assertTrue(messenger.lively_due(thread, messenger.thread_data(thread)))
+        reply = "Mira: did you see the rain|||BUBBLE|||Ivo: I was IN the rain"
+        for _ in range(messenger.LIVELY_ROUNDS):
+            with patch.object(ai_client, "complete", return_value=reply) as model:
+                messenger.among_themselves(self.user, thread)
+            self.assertIn("TALK AMONG THEMSELVES", str(model.call_args))
+            thread.refresh_from_db()
+            data = messenger.thread_data(thread)
+            for m in data["messages"]:
+                m["ts"] = time.time() - 1200
+            messenger.save_thread_data(thread, data)
+        self.assertFalse(messenger.lively_due(thread, messenger.thread_data(thread)))  # three rounds: they wait for you
+        self.assertGreater(messenger.thread_data(thread)["unread"], 0)
 
-    def test_characters_see_what_a_sticker_shows(self):
-        with mock.patch("mainapp.messenger.see_photo", return_value="a potato rolling its eyes") as look:
-            st = messenger.see_sticker(self.user, {"name": "Bulba Judging", "emoji": "🥔😒", "url": "/media/st/judge.png"})
-            again = messenger.see_sticker(self.user, {"name": "Bulba Judging", "url": "/media/st/judge.png"})
-        self.assertEqual(st["seen"], "a potato rolling its eyes")
-        self.assertEqual(again["seen"], "a potato rolling its eyes")
-        self.assertEqual(look.call_count, 1)  # looked at once
-        self.thread.data = {**(self.thread.data or {}), "messages": [
-            {"id": "u1", "role": "user", "text": "", "sticker": st, "time": "10:00", "ts": 1}]}
-        self.thread.save()
-        with mock.patch("mainapp.ai_client.resolve", return_value=(None, "test/model")):
-            prompt = json.dumps(messenger.build_messenger_prompt(self.user, self.thread), ensure_ascii=False)
-        self.assertIn("It shows: a potato rolling its eyes", prompt)
+    def test_conversation_mode_is_never_lively_on_its_own(self):
+        thread = messenger.create_thread(self.user, [self.mira, self.ivo])
+        data = messenger.thread_data(thread)
+        data["messages"] = [{"id": "u1", "role": "user", "text": "hi", "ts": time.time() - 3600}]
+        messenger.save_thread_data(thread, data)
+        self.assertFalse(messenger.lively_due(thread, messenger.thread_data(thread)))
 
-    def test_conversation_is_the_default_and_lively_can_be_picked(self):
-        with mock.patch("mainapp.ai_client.resolve", return_value=(None, "test/model")):
-            prompt = json.dumps(messenger.build_messenger_prompt(self.user, self.thread))
-        self.assertIn("CONVERSATION:", prompt)
-        self.assertIn("ONE PERSON PER BUBBLE", prompt)
-        self.client.post(reverse("messenger_api"), json.dumps({"action": "thread_settings", "thread_id": self.thread.id,
-                                                               "group_mode": "lively"}), content_type="application/json")
-        self.thread.refresh_from_db()
-        self.assertEqual(messenger.thread_data(self.thread)["group_mode"], "lively")
-        with mock.patch("mainapp.ai_client.resolve", return_value=(None, "test/model")):
-            prompt = json.dumps(messenger.build_messenger_prompt(self.user, self.thread))
-        self.assertIn("LIVELY:", prompt)
+    def test_one_person_groups_are_fixed_by_the_migration(self):
+        import importlib
+        from django.apps import apps
+        thread = messenger.create_thread(self.user, [self.mira], is_group=True)
+        migration = importlib.import_module("mainapp.migrations.0052_one_person_chats_are_not_groups")
+        migration.ungroup(apps, None)
+        thread.refresh_from_db()
+        self.assertFalse(thread.is_group)
 
-    def test_a_group_shows_its_members_until_it_has_its_own_picture(self):
-        with mock.patch("mainapp.messenger.char_avatar", side_effect=lambda c: f"/media/{c.slug}.png"):
-            summary = messenger.serialize_thread_summary(self.thread)
-        self.assertEqual(summary["avatar_url"], "")
-        self.assertEqual(sorted(summary["avatar_urls"]), ["/media/dot-g.png", "/media/pan-g.png"])
-        with mock.patch("mainapp.messenger.make_picture", return_value=(b"\x89PNG fake", 0)), \
-             mock.patch("mainapp.messenger.load_character_references", return_value=[]):
-            out = self.client.post(reverse("messenger_api"), json.dumps(
-                {"action": "group_avatar", "thread_id": self.thread.id, "what": "at a casino table"}),
-                content_type="application/json").json()
-        self.assertIn("messenger/avatars/group-", out["thread"]["avatar_url"])
-        out = self.client.post(reverse("messenger_api"), json.dumps(
-            {"action": "group_avatar", "thread_id": self.thread.id, "clear": True}), content_type="application/json").json()
-        self.assertEqual(out["thread"]["avatar_url"], "")
 
-    def test_a_member_can_change_the_group_picture(self):
-        parsed = messenger.parse_ai_reply("Pantalone: there. [GROUP_AVATAR: the two of us at a casino table]",
-                                          [self.pan, self.dot], is_group=True)
-        self.assertEqual([u["kind"] for u in parsed["profile_updates"]], ["group_avatar"])
+class StatusTimingTests(GroupBase):
+    def test_statuses_come_on_time_and_half_with_pictures(self):
+        import random
+        self.assertTrue(messenger.status_due(self.mira))  # never posted: due
+        messenger.save_char_profile(self.mira, {"status_habit": "rarely", "stories": [{"id": "s", "ts": time.time() - 3600 * 40}]})
+        self.assertTrue(messenger.status_due(self.mira))  # at most 120% of 30 hours, not days more
+        with patch.object(messenger, "ask_json", return_value={"text": "Closed early.", "emoji": "🔒", "photo": "No people: the shut door"}) as m, \
+             patch.object(random, "random", return_value=0.1):
+            story = messenger.post_own_status(self.user, self.mira)
+        self.assertIn("COMES WITH A PICTURE", m.call_args.args[1])
+        self.assertEqual(story["photo_prompt"], "No people: the shut door")
 
-    def test_a_reply_that_was_all_thinking_is_tried_again_without_thinking(self):
-        answers = ["<think>Pantalone wants... wait, let me reconsider...</think>", "Pantalone: Fine. Ten minutes."]
-        with mock.patch("mainapp.ai_client.resolve", return_value=(None, "xiaomi/mimo-v2.6-pro")), \
-             mock.patch("mainapp.ai_client.complete", side_effect=answers) as complete:
-            out = messenger.generate_turn(self.user, self.thread)
-        self.assertEqual(complete.call_count, 2)
-        self.assertEqual(complete.call_args_list[1].kwargs.get("reasoning"), {"enabled": False})
-        self.assertIn("Ten minutes", json.dumps(out.get("bubbles") or [], ensure_ascii=False))
+
+class BranchAndExportTests(GroupBase):
+    def chat(self):
+        thread = messenger.create_thread(self.user, [self.mira])
+        data = messenger.thread_data(thread)
+        data["messages"] = [{"id": f"m{i}", "role": "user" if i % 2 == 0 else "assistant", "text": f"line {i}",
+                             "ts": time.time() - 86400 * 3 + i * 60} for i in range(6)]
+        data.update(memory="They argued, then made up.", memory_upto=6)
+        messenger.save_thread_data(thread, data)
+        return thread
+
+    def post(self, **body):
+        return self.client.post(reverse("messenger_api"), data=json.dumps(body), content_type="application/json")
+
+    def test_a_branch_can_keep_its_memory_and_go_back_in_time(self):
+        thread = self.chat()
+        then = MessengerThread.objects.get(pk=self.post(action="branch_chat", thread_id=thread.id, message_id="m2", clock="then").json()["thread"]["id"])
+        d = messenger.thread_data(then)
+        self.assertTrue(d.get("memory_stale"))  # what it knew back then: redone
+        self.assertLess(abs(messenger.chat_now(d) - (time.time() - 86400 * 3 + 180)), 120)  # the clock is back there
+        knows = MessengerThread.objects.get(pk=self.post(action="branch_chat", thread_id=thread.id, message_id="m2", memory="now").json()["thread"]["id"])
+        self.assertFalse(messenger.thread_data(knows).get("memory_stale"))
+
+    def test_export_and_import_make_a_copy(self):
+        thread = self.chat()
+        file = self.post(action="export_chat", thread_id=thread.id).json()["file"]
+        self.assertEqual(file["format"], "narrativeai-screen-chat")
+        r = self.post(action="import_chat", file=file)
+        copy = MessengerThread.objects.get(pk=r.json()["thread"]["id"])
+        self.assertEqual([m["text"] for m in messenger.thread_data(copy)["messages"]], [f"line {i}" for i in range(6)])
+        self.assertEqual(list(copy.characters.all()), [self.mira])
+        file["characters"] = [{"slug": "nope", "name": "Nobody"}]
+        self.assertIn("Nobody", self.post(action="import_chat", file=file).json()["error"])
+        self.assertEqual(self.post(action="import_chat", file={"x": 1}).status_code, 400)
+
+
+class PersonaTests(GroupBase):
+    def post(self, **body):
+        return self.client.post(reverse("messenger_api"), data=json.dumps(body), content_type="application/json")
+
+    def test_personas_played_anywhere_can_be_used_again_with_their_picture(self):
+        from mainapp.models import Story
+        a = messenger.create_thread(self.user, [self.mira])
+        self.post(action="thread_settings", thread_id=a.id, persona={"name": "Wren", "description": "A diver."})
+        Story.objects.create(author=self.user, title="Salt", persona={"mode": "story", "name": "Kit", "description": "A thief."})
+        names = [p["name"] for p in self.post(action="known_personas").json()["personas"]]
+        self.assertEqual(set(names), {"Wren", "Kit"})
+        messenger.set_persona_photo(a, "/media/messenger/personas/w.png")
+        self.post(action="thread_settings", thread_id=a.id, persona={"name": "Wren", "description": "A deep-sea diver."})
+        a.refresh_from_db()
+        self.assertEqual(messenger.thread_data(a)["persona"]["photo"], "/media/messenger/personas/w.png")  # kept
+        b = messenger.create_thread(self.user, [self.ivo])
+        self.assertEqual(self.post(action="persona_photo_use", thread_id=b.id, url="/media/x.png").status_code, 400)
+        r = self.post(action="persona_photo_use", thread_id=b.id, url="/media/messenger/personas/w.png")
+        self.assertEqual(r.json()["thread"]["persona"]["photo"], "/media/messenger/personas/w.png")
+
+    def test_a_persona_picture_is_drawn_from_the_words_in_the_chats_style(self):
+        a = messenger.create_thread(self.user, [self.mira])
+        self.assertEqual(self.post(action="persona_picture", thread_id=a.id).status_code, 400)  # nothing written yet
+        self.post(action="thread_settings", thread_id=a.id, persona={"name": "Wren", "description": "Short black hair."})
+        messenger.save_char_profile(self.mira, {"art_style_notes": "soft anime"})
+        with patch.object(messenger, "make_picture", return_value=(b"png", 0)) as draw, \
+             patch.object(messenger, "load_character_references", return_value=[(b"x", "image/png")]), \
+             patch.object(messenger.default_storage, "save", return_value="messenger/personas/p.png"):
+            r = self.post(action="persona_picture", thread_id=a.id)
+        prompt = draw.call_args.args[1]
+        self.assertIn("Short black hair", prompt)
+        self.assertIn("STYLE REFERENCE ONLY", prompt)
+        self.assertIn("soft anime", prompt)
+        self.assertTrue(r.json()["thread"]["persona"]["photo"].endswith("p.png"))

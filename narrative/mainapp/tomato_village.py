@@ -172,8 +172,9 @@ def _take(g, m, kind, item):
     elif kind == "dish":
         if (g.get("pantry") or {}).get(item, 0) < 1:
             raise ValueError("None of that in the pantry.")
-        g["pantry"][item] -= 1
-        g["pantry"] = {k: v for k, v in g["pantry"].items() if v > 0}
+        from mainapp import tomato_kitchen as K
+        K._tidy(g)
+        return K.take(g, item)
     elif kind == "bouquet":  # the oldest in the vase (mainapp/tomato_crafts.py)
         from mainapp import tomato_crafts as C
         return C.take(g)
@@ -203,7 +204,11 @@ def gift(g, m, who, kind, item):
     from mainapp import tomato_crafts as C
     charming = kind == "bouquet" and verdict == "likes" and (took or {}).get("charm", 0) >= C.CHARMING
     what = f"“{took['name']}” ({'★' * took['charm']})" if kind == "bouquet" and took else _label(kind, item)
-    G._log(g, f"{n['emoji']} You gave {n['name']} {what}. {line}" + (" They put it in water straight away." if charming else ""))
+    import random
+    from mainapp import tomato_kitchen as K
+    told = K.hint(g, n["name"], log=False) if verdict != "dislikes" and random.SystemRandom().random() < K.HINT_CHANCE else None
+    G._log(g, f"{n['emoji']} You gave {n['name']} {what}. {line}" + (" They put it in water straight away." if charming else "")
+              + (f" 📖 They tell you a recipe in return: {G.describe(K.RECIPES[told]['needs'])} make something good." if told else ""))
     _heart(g, m, who, {"likes": 2 + (1 if charming else 0), "dislikes": -1}.get(verdict, 1))
 
 

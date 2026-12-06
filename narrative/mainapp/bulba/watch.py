@@ -76,12 +76,13 @@ LABELS = {
     "staccato": "Chopped, fragment-by-fragment sentences",
     "corrective_contrast": "Feelings defined by what they're not",
     "negated_action": "Telling what they don't do before what they do",
+    "coy_evasion": "Coy non-answers instead of answers",
     "apart_scene": "The story drifting away from your character",
     "ending_formula": "The same kind of ending every time",
 }
 CAUSES = ("model", "setup", "their_messages")
 # Known AI slop, whoever the reader is: rewritten out of new replies by default (fix_known, polish.approved)
-KNOWN_FIX = ("stock_reactions", "vague_emotion", "emotional_annotation", "corrective_contrast", "negated_action", "staccato",
+KNOWN_FIX = ("stock_reactions", "vague_emotion", "emotional_annotation", "corrective_contrast", "negated_action", "coy_evasion", "staccato",
              "theme_saturation", "quiet_menace", "absolutes", "epigram", "catchphrase_seed")
 # What each one looks like, in plain words (Bulba's notebook page)
 ABOUT = {
@@ -118,6 +119,8 @@ ABOUT = {
     "negated_action": "\"She doesn't step back. She tips her chin up instead.\": a beat opened with what didn't happen, "
                       "empty words before the real action.",
     "ending_formula": "Every reply ends on a question, a cliffhanger or a profound one-liner.",
+    "coy_evasion": "\"Wouldn't you like to know.\" \"Maybe 😏\" \"That's classified.\": dodging every question with a tease "
+                   "instead of answering. A tease on top of a real answer is fine; the slip is never answering.",
     "theme_saturation": "Every motive turned into the character's job or world: prices, ledgers, debts, leverage, "
                         "gambles for a banker; experiments and data for a scientist. A caricature.",
     "quiet_menace": "Strong feelings shown only as going quiet, calm or cold: \"never raises his voice\", \"a "

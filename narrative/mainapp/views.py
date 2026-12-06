@@ -55,7 +55,7 @@ def index_page(request):
         return redirect("users:welcome")
     # Your characters, the ones you played most recently first
     from django.db.models import F, Max
-    characters = (Character.objects.filter(author=request.user)
+    characters = (Character.objects.filter(author=request.user, side_story__isnull=True)
                   .annotate(last_played=Max("chats__time_update"))
                   .order_by(F("last_played").desc(nulls_last=True), "-id"))
     context = {
@@ -3300,7 +3300,7 @@ def preset_list(request):
         "job_defaults": presets.JOB_DEFAULTS,
         "macro_help": presets.MACRO_HELP,
         "post_processing": presets.POST_PROCESSING,
-        "characters": [{"slug": c.slug, "name": c.name} for c in Character.objects.filter(author=request.user)],
+        "characters": [{"slug": c.slug, "name": c.name} for c in Character.objects.filter(author=request.user, side_story__isnull=True)],
         "starters": starters.for_page(_chat_model(request.user)),
         "experience_control": control.mode_of(presets.normalize(selected.data)),
         "starter_of": (presets.normalize(selected.data)["extras"].get("starter") or {}).get("id"),
@@ -3705,7 +3705,7 @@ class CharactersList(LoginRequiredMixin, ListView):
     def get_queryset(self):
         # Only your own characters, the ones you played most recently first
         from django.db.models import Count, F, Max
-        return (Character.objects.filter(author=self.request.user)
+        return (Character.objects.filter(author=self.request.user, side_story__isnull=True)
                 .annotate(last_played=Max("chats__time_update"), chat_count=Count("chats"))
                 .order_by(F("last_played").desc(nulls_last=True), "-id"))
 
@@ -3958,6 +3958,11 @@ def _make_sprite(request, obj, prefix, who, looks, base_name):
         extra = True
     neutral = getattr(obj, f"{prefix}_neutral")
     reference, kind = None, "image/png"
+    from . import episode_looks, sprite_cuts
+    plain = bool(data.get("plain"))  # ✂️ drawn on a flat colour, so the browser can cut it out
+    key_hex, key_words, _ = episode_looks.KEYS[episode_looks.pick_key(" ".join(str(t or "") for t in looks))]
+    plain_line = (f"Background: one solid, completely flat {key_words} ({key_hex}) behind the figure: no gradient, "
+                  "no shadow, no floor, no props; that colour must not appear on the character.")
     note_now = " ".join(str(data.get("note") or "").split())[:500]
     if emotion == "neutral" and data.get("edit"):  # ✎ change the neutral picture they have, by their directions
         if not neutral:
@@ -3969,26 +3974,34 @@ def _make_sprite(request, obj, prefix, who, looks, base_name):
         kind = "image/png" if reference.startswith(b"\x89PNG") else "image/webp" if reference[:4] == b"RIFF" else "image/jpeg"
         prompt = (f"This is {who}. Make the same picture again, changing only what the note below asks for; keep "
                   f"everything else as it is (the same person, face, art style, framing and calm neutral expression, "
-                  f"unless the note says otherwise). No text, no borders, no extra people.")
+                  f"unless the note says otherwise). No text, no borders, no extra people."
+                  + (f"\n{plain_line}" if plain else ""))
     elif emotion == "neutral":  # the first picture, from the words (no picture to start from)
         looks = "\n".join(t for t in (*looks, str(data.get("hint") or "")[:600]) if str(t or "").strip())
         if not looks.strip():
             return JsonResponse({"error": "Write the description first (how they look helps most), "
                                           "or upload a picture."}, status=400)
         prompt = (f"A character portrait of {who}, for a visual-novel style chat: one person, waist up, facing the "
-                  f"viewer, a calm neutral expression, a simple background that suits them. Draw them as this "
+                  f"viewer, a calm neutral expression, "
+                  f"{'a background as described below' if plain else 'a simple background that suits them'}. Draw them as this "
                   f"description says (appearance first; leave out anything that isn't visible):\n{looks}\n"
-                  "Illustrated, consistent and clean. No text, no borders, no extra people.")
+                  "Illustrated, consistent and clean. No text, no borders, no extra people."
+                  + (f"\n{plain_line}" if plain else ""))
     else:
         if not neutral:
             return JsonResponse({"error": "Add a neutral picture first (upload one, or make it from the description "
                                           "with the button above); the moods are made from it."}, status=400)
-        with neutral.open("rb") as f:
-            reference = f.read()
+        # The neutral picture as drawn, not its cut-out: its plain background carries over, so the mood cuts cleanly too
+        uncut = sprite_cuts.uncut_bytes(obj, f"{prefix}_neutral")
+        if uncut is None:
+            with neutral.open("rb") as f:
+                uncut = (f.read(), "image/png")
+        reference = uncut[0]
         kind = "image/png" if reference.startswith(b"\x89PNG") else "image/webp" if reference[:4] == b"RIFF" else "image/jpeg"
         prompt = (f"This is {who}. Make a new picture of exactly the same character: same face, hair, body, outfit, "
                   f"art style, framing, lighting and background. Only the expression and body language change: show "
-                  f"them {emotion}. No text, no borders, no extra people.")
+                  f"them {emotion}. No text, no borders, no extra people."
+                  + (f"\nKeep the same flat background colour. {plain_line}" if plain else ""))
     note = " ".join(str(data.get("note") or "").split())[:500]
     if note:  # ↻ a redo with their words: what was wrong last time isn't obvious to the image model
         prompt += f"\nTheir note for this picture (follow it exactly; it fixes what was wrong in the last try): {note}"
@@ -4003,19 +4016,22 @@ def _make_sprite(request, obj, prefix, who, looks, base_name):
         return JsonResponse({"error": str(e)}, status=502)
     ext = "jpg" if image[:3] == b"\xff\xd8\xff" else "webp" if image[:4] == b"RIFF" else "png"
     if extra:  # one of the character's own moods
+        name = f"{'extra2' if prefix == 'photo_second' else 'extra'}:{emotion}"
+        sprite_cuts.forget(obj, name)
         try:
             url = sprite_mod.save(obj, emotion, image, ext, second=prefix == "photo_second")
         except ValueError as e:
             return JsonResponse({"error": str(e)}, status=400)
-        return JsonResponse({"status": "ok", "emotion": emotion, "url": url, "cost": cost,
+        return JsonResponse({"status": "ok", "emotion": emotion, "url": url, "cost": cost, "name": name, "cut": plain,
                              "spending": ai_client.spending(request.user)})
     field = getattr(obj, f"{prefix}_{emotion}")
+    sprite_cuts.forget(obj, f"{prefix}_{emotion}")
     if field:
         field.storage.delete(field.name)
     field.save(f"{slugify(base_name) or 'character'}-{emotion}.{ext}", ContentFile(image), save=False)
     obj.save()
     return JsonResponse({"status": "ok", "field": f"{prefix}_{emotion}", "url": field.url, "cost": cost,
-                         "spending": ai_client.spending(request.user)})
+                         "name": f"{prefix}_{emotion}", "cut": plain, "spending": ai_client.spending(request.user)})
 
 
 @login_required
@@ -4055,6 +4071,32 @@ def character_sprite(request, slug):
     who = character.name if not second else (character.second_name or f"the second character of {character.name}")
     looks = (str(character.description or "")[:2500], str(character.personality or "")[:600])
     return _make_sprite(request, character, prefix, who, looks, character.name)
+
+
+@login_required
+def sprite_cut(request):
+    """✂️ A chat sprite's cut-out (multipart: target "character" + slug, or "persona"; name; file), or with
+    {"undo": true} (JSON) its original back. GET ?target&slug: the names whose cut can be undone."""
+    from . import sprite_cuts
+    body = request.POST if request.method == "POST" and request.FILES else (
+        json.loads(request.body.decode("utf-8") or "{}") if request.method == "POST" else request.GET)
+    if body.get("target") == "persona":
+        obj = request.user
+    else:
+        obj = get_object_or_404(Character, slug=str(body.get("slug") or ""), author=request.user)
+    if request.method == "GET":
+        return JsonResponse({"cut": sprite_cuts.originals_list(obj)})
+    name = str(body.get("name") or "")
+    try:
+        if request.FILES.get("file"):
+            url = sprite_cuts.save_cut(obj, name, request.FILES["file"].read())
+        elif body.get("undo"):
+            url = sprite_cuts.undo(obj, name)
+        else:
+            return JsonResponse({"error": "Attach the cut-out."}, status=400)
+    except ValueError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    return JsonResponse({"url": url, "cut": sprite_cuts.originals_list(obj)})
 
 
 @login_required
@@ -4532,7 +4574,7 @@ def quick_setup(request):
         url = reverse("chat", kwargs={"slug": character.slug}) if character else None
         return JsonResponse({"status": "ok", "url": url})
     state = _extras_page_state(request.user)
-    characters = list(Character.objects.filter(author=request.user).order_by("-time_update")[:12])
+    characters = list(Character.objects.filter(author=request.user, side_story__isnull=True).order_by("-time_update")[:12])
     picked = request.GET.get("character") or (characters[0].slug if characters else "")
     if request.GET.get("status"):  # the page refreshes its sections after Bulba applies something beside it
         return JsonResponse(_quick_status(request.user, picked, characters))
@@ -5264,7 +5306,7 @@ def bulba_transcript(request):
 
 def _user_characters(user):
     from django.db.models import Q
-    return list(Character.objects.filter(Q(author=user) | Q(is_default=True)).distinct().order_by("-time_create"))
+    return list(Character.objects.filter(Q(author=user) | Q(is_default=True), side_story__isnull=True).distinct().order_by("-time_create"))
 
 
 @login_required
@@ -5403,18 +5445,40 @@ def messenger_api(request):
 
             # ✨ now and then a character posts a status of their own (one per poll at most)
             if u_prof.get("auto_statuses", True) and threads:
-                for t in threads:
-                    for c in t.characters.all():
-                        from django.core.cache import cache
-                        if messenger.is_set_up(c) and messenger.status_due(c) and cache.add(f"tg-status-try:{c.id}", 1, 3600):
-                            try:
-                                messenger.post_own_status(request.user, c, thread=t)
-                            except Exception as e:
-                                log.info("messenger: no status from %s: %s", c.name, e)
-                            break
-                    else:
+                from django.core.cache import cache
+                due = [(messenger.status_overdue(c), c, t) for t in threads for c in t.characters.all()
+                       if messenger.is_set_up(c) and messenger.status_due(c)]
+                seen_chars = set()
+                for _, c, t in sorted(due, key=lambda x: -x[0]):  # the longest overdue first, whichever chat they're in
+                    if c.id in seen_chars:
                         continue
-                    break
+                    seen_chars.add(c.id)
+                    if cache.add(f"tg-status-try:{c.id}", 1, 1800):
+                        try:
+                            messenger.post_own_status(request.user, c, thread=t)
+                        except Exception as e:
+                            log.info("messenger: no status from %s: %s", c.name, e)
+                        break
+
+            # 🎉 a lively group talks among themselves after a few quiet minutes (one group per poll)
+            for t in threads:
+                try:
+                    if t.is_group and messenger.lively_due(t, messenger.thread_data(t)):
+                        messenger.among_themselves(request.user, t)
+                        break
+                except Exception as e:  # noqa: BLE001 - the poll must answer
+                    log.info("messenger: lively round skipped: %s", e)
+
+            # 🌐 Subtext on its own, in chats that said yes when they started (a shared daily cap)
+            subtext_state = None
+            try:
+                from . import subtext
+                subtext.live_tick(request.user, threads)
+                if request.GET.get("allow_spontaneous") == "1" and spawned is None:
+                    subtext.talk_tick(request.user, threads)
+                subtext_state = subtext.load(request.user)
+            except Exception as e:  # noqa: BLE001 - the poll must answer
+                log.info("subtext: background step skipped: %s", e)
 
             total_unread = 0
             latest_unread = spawned
@@ -5433,6 +5497,8 @@ def messenger_api(request):
             return JsonResponse({
                 "total_unread": total_unread,
                 "latest_unread": latest_unread,
+                "subtext_unread": subtext.unread(subtext_state) if subtext_state else 0,
+                "subtext_latest": next((n for n in (subtext_state or {}).get("notes") or [] if not n.get("seen")), None),
                 "in_app_toasts": u_prof.get("in_app_toasts", True),
                 "browser_notifications": u_prof.get("browser_notifications", False),
                 "active_model": messenger.active_model_texting_rules(request.user),
@@ -5450,6 +5516,13 @@ def messenger_api(request):
             return JsonResponse({"error": "No file attached."}, status=400)
         if upload.size > 15 * 1024 * 1024:
             return JsonResponse({"error": "File is over 15 MB."}, status=400)
+        if kind == "sticker_cut":  # ✂️ the browser's cut-out of a sticker the user owns, in its place
+            from . import sprite_cuts
+            try:
+                url = sprite_cuts.replace_sticker(request.user, str(request.POST.get("url") or ""), upload.read())
+            except ValueError as exc:
+                return JsonResponse({"error": str(exc)}, status=400)
+            return JsonResponse({"url": url, "user_profile": messenger.user_profile(request.user)})
         ext = "." + upload.name.rsplit(".", 1)[-1].lower()[:8] if "." in upload.name else ".bin"
         ext = re.sub(r"[^.a-z0-9]", "", ext) or ".bin"
         raw_bytes = upload.read()
@@ -5469,6 +5542,13 @@ def messenger_api(request):
             stickers.append(st_item)
             messenger.save_user_profile(request.user, {"custom_stickers": stickers})
             return JsonResponse({"sticker": st_item, "url": url})
+
+        if kind == "persona_photo":  # 🎭 a picture of who they are in this chat
+            thread = MessengerThread.objects.filter(user=request.user, id=request.POST.get("thread_id") or 0).first()
+            if not thread:
+                return JsonResponse({"error": "Chat not found."}, status=404)
+            messenger.set_persona_photo(thread, url)
+            return JsonResponse({"thread": messenger.serialize_thread_full(thread, request.user)})
 
         if kind == "group_avatar":  # 🖼️ a group chat's own picture, uploaded by the user
             thread = MessengerThread.objects.filter(user=request.user, id=request.POST.get("thread_id") or 0, is_group=True).first()
@@ -5562,14 +5642,18 @@ def messenger_api(request):
         picked = [char_by_slug[s] for s in slugs if s in char_by_slug]
         if not picked:
             return JsonResponse({"error": "Pick at least one character."}, status=400)
-        is_group = bool(body.get("is_group")) or len(picked) > 1
+        is_group = len(picked) > 1  # a chat is one person; two or more is a group (a name doesn't make one)
+        title = str(body.get("title") or "").strip()
         if not is_group and len(picked) == 1 and not body.get("force_new"):
             thread = messenger.ensure_thread_for_character(request.user, picked[0])
         else:
+            if not title and not is_group:  # a second chat with the same person gets told apart
+                same = sum(1 for t in MessengerThread.objects.filter(user=request.user, is_group=False, characters=picked[0]))
+                title = f"{picked[0].name} · chat {same + 1}" if same else ""
             thread = messenger.create_thread(
                 request.user,
                 picked,
-                title=str(body.get("title") or "").strip(),
+                title=title,
                 is_group=is_group,
                 scenario_override=str(body.get("scenario_override") or "").strip(),
             )
@@ -5783,7 +5867,9 @@ def messenger_api(request):
             if action == "new_chat":
                 thread = messenger.new_chat_like(request.user, thread)
             elif action == "branch_chat":
-                thread = messenger.branch_chat(request.user, thread, body.get("message_id"))
+                thread = messenger.branch_chat(request.user, thread, body.get("message_id"),
+                                               memory="now" if body.get("memory") == "now" else "then",
+                                               clock="then" if body.get("clock") == "then" else "now")
             else:
                 thread.title = str(body.get("title") or "").strip()[:200] or thread.title
                 thread.save(update_fields=["title", "updated"])
@@ -5928,10 +6014,18 @@ def messenger_api(request):
             td["share_memory"] = bool(body["share_memory"])
         if "leave_on_read" in body:  # 🙈 per chat: they may answer up to 5 minutes later, when it fits
             td["leave_on_read"] = bool(body["leave_on_read"])
+        for field in ("subtext_live", "subtext_talk"):  # 🌐 they post on their own / text about posts
+            if field in body:
+                td[field] = bool(body[field])
+                if field == "subtext_live" and td[field]:
+                    td["subtext_mark"] = len(td.get("messages") or [])  # from now on, not the whole history
         if body.get("group_mode") in messenger.GROUP_MODES:  # 👥 conversation or lively
             td["group_mode"] = body["group_mode"]
         if isinstance(body.get("persona"), dict):  # 🎭 who they are in this chat ({} = their usual persona)
+            photo = "" if body["persona"].get("photo") == "" else (td.get("persona") or {}).get("photo", "")
             td["persona"] = {k: str(body["persona"].get(k) or "").strip() for k in ("name", "description")}
+            if photo and (td["persona"]["name"] or td["persona"]["description"]):
+                td["persona"]["photo"] = photo  # 🖼️ their picture stays with the persona while its words change
         if body.get("clock"):  # 🕰️ the chat's own clock (real, resume, or a date and time)
             try:
                 td["clock_offset"] = messenger.set_clock(thread, body["clock"])
@@ -6054,11 +6148,47 @@ def messenger_api(request):
             return JsonResponse({"error": str(e)}, status=400)
         return JsonResponse({"note": note})
 
+    if action == "known_personas":  # 🎭 everyone they've played, to be someone again in a new chat
+        return JsonResponse({"personas": messenger.known_personas(request.user)})
+
+    if action == "persona_photo_use":  # 🎭 a persona played before brings its picture along (one of theirs only)
+        thread = MessengerThread.objects.filter(user=request.user, id=body.get("thread_id")).first()
+        url = str(body.get("url") or "")
+        if not thread or not any(p["photo"] == url for p in messenger.known_personas(request.user) if p["photo"]):
+            return JsonResponse({"error": "That picture isn't one of your personas'."}, status=400)
+        messenger.set_persona_photo(thread, url)
+        return JsonResponse({"thread": messenger.serialize_thread_full(thread, request.user)})
+
+    if action == "persona_picture":  # 🖼️ who they are in this chat, drawn from the words (in the chat's art style)
+        thread = MessengerThread.objects.filter(user=request.user, id=body.get("thread_id")).prefetch_related("characters").first()
+        if not thread:
+            return JsonResponse({"error": "Chat not found."}, status=404)
+        try:
+            messenger.persona_picture(request.user, thread, style="plain" if body.get("style") == "plain" else "chat")
+        except (ValueError, ai_client.AIError) as e:
+            return JsonResponse({"error": str(e)}, status=400)
+        return JsonResponse({"thread": messenger.serialize_thread_full(thread, request.user)})
+
+    if action == "export_chat":  # ⬇ this chat as a file of our own
+        thread = MessengerThread.objects.filter(user=request.user, id=body.get("thread_id")).prefetch_related("characters").first()
+        if not thread:
+            return JsonResponse({"error": "Chat not found."}, status=404)
+        return JsonResponse({"file": messenger.export_chat(thread)})
+
+    if action == "import_chat":  # ⬆ a chat file of our own, as a new chat
+        try:
+            thread = messenger.import_chat(request.user, body.get("file"), chars)
+        except ValueError as e:
+            return JsonResponse({"error": str(e)}, status=400)
+        return JsonResponse({"thread": messenger.serialize_thread_full(thread, request.user),
+                             "threads": [messenger.serialize_thread_summary(t) for t in
+                                         MessengerThread.objects.filter(user=request.user).prefetch_related("characters")]})
+
     if action == "suggest":  # 🥔 ideas when they're stuck: a reply, a photo to send, a photo to ask for
         thread = MessengerThread.objects.filter(user=request.user, id=body.get("thread_id")).prefetch_related("characters").first()
         if not thread:
             return JsonResponse({"error": "Chat not found."}, status=404)
-        what = body.get("what") if body.get("what") in ("reply", "my_picture", "their_picture", "reminders", "status", "bio", "persona") else "reply"
+        what = body.get("what") if body.get("what") in ("reply", "my_picture", "their_picture", "reminders", "status", "bio", "persona", "scenario") else "reply"
         try:
             ideas = messenger.suggest(request.user, thread, what, body.get("hint") or "")
         except ai_client.AIError as e:
@@ -6335,213 +6465,119 @@ def messenger_api(request):
 
 @login_required
 def subtext_api(request):
-    """JSON endpoint for Subtext / Chirp (Public posts, Locked Burners, AITA threads, and Forward-to-TeleChat DMs)."""
-    import time
-    from django.utils import timezone
+    """JSON endpoint for Subtext: the feed, posting and replying, burner followers, "knows" ticks, sending to a DM."""
     from . import messenger, subtext
     from .models import MessengerThread
 
     chars = _user_characters(request.user)
     char_by_slug = {c.slug: c for c in chars}
-
     if request.method == "GET":
-        return JsonResponse({"subtext": subtext.get_subtext_state(request.user, chars)})
-
+        return JsonResponse({"subtext": subtext.payload(request.user, chars)})
     if request.method != "POST":
         return JsonResponse({"error": "POST required."}, status=405)
-
     try:
         body = json.loads(request.body.decode("utf-8") or "{}")
     except ValueError:
         return JsonResponse({"error": "Invalid JSON."}, status=400)
-
+    if not isinstance(body, dict):
+        return JsonResponse({"error": "Expected a JSON object."}, status=400)
     action = body.get("action") or ""
+    picked = [char_by_slug[s] for s in body.get("character_slugs") or [] if isinstance(s, str) and s in char_by_slug]
 
-    if action == "generate_wave":
-        slugs = body.get("character_slugs") or []
-        picked = [char_by_slug[s] for s in slugs] or chars[:4]
-        mode = body.get("mode") if body.get("mode") in ("mix", "burner", "aita", "subtweet") else "mix"
-        topic = str(body.get("topic") or "").strip()
-        try:
-            new_posts = subtext.generate_wave(request.user, picked, mode=mode, topic_hint=topic)
-        except ai_client.AIError as e:
-            return JsonResponse({"error": str(e)}, status=400)
-        return JsonResponse({
-            "new_posts": new_posts,
-            "subtext": subtext.get_subtext_state(request.user, chars),
-        })
+    def done(state, **extra):
+        return JsonResponse({"subtext": subtext.payload(request.user, chars, state), **extra})
 
-    if action == "create_post":
-        text = str(body.get("text") or "").strip()
-        if not text:
-            return JsonResponse({"error": "Write something to post first."}, status=400)
-        vis = body.get("visibility") if body.get("visibility") in ("public", "burner", "aita") else "public"
-        title = str(body.get("title") or "").strip()
-        ask_replies = bool(body.get("ask_replies", True))
-        slugs = body.get("character_slugs") or []
-        picked = ([char_by_slug[s] for s in slugs if s in char_by_slug] or chars[:3]) if ask_replies else []
-        post = subtext.create_user_post(request.user, text, visibility=vis, title=title, chars_for_replies=picked)
-        return JsonResponse({
-            "post": post,
-            "subtext": subtext.get_subtext_state(request.user, chars),
-        })
-
-    if action == "add_comment":
-        pid = body.get("post_id")
-        text = str(body.get("text") or "").strip()
-        if not text:
-            return JsonResponse({"error": "Comment cannot be empty."}, status=400)
-        state = subtext.get_subtext_state(request.user, chars)
-        post = next((p for p in state["posts"] if p.get("id") == pid), None)
-        if not post:
-            return JsonResponse({"error": "Post not found."}, status=404)
-        u_prof = messenger.user_profile(request.user)
-        now_hm = timezone.localtime(timezone.now()).strftime("%H:%M")
-        verdict = str(body.get("verdict") or "").strip().upper()
-        if verdict not in ("NTA", "YTA", "ESH"):
-            verdict = ""
-        if post.get("visibility") == "aita" and verdict:
-            votes = post.setdefault("aita_votes", {"nta": 0, "yta": 0, "esh": 0, "user_vote": ""})
-            v_key = verdict.lower()
-            votes[v_key] = votes.get(v_key, 0) + 1
-            votes["user_vote"] = verdict
-        user_c = {
-            "id": "stc_" + uuid.uuid4().hex[:8],
-            "author_slug": "user",
-            "author_name": u_prof.get("display_name") or request.user.username,
-            "author_avatar": u_prof.get("avatar_url") or "",
-            "handle": u_prof.get("handle") or "@you",
-            "is_burner": False,
-            "verdict": verdict,
-            "text": text[:600],
-            "time": now_hm,
-            "ts": time.time(),
-        }
-        post.setdefault("comments", []).append(user_c)
-        if body.get("ask_replies", True) and chars:
-            author_char = char_by_slug.get(post.get("author_slug"))
-            reply_pool = [author_char] if author_char else []
-            for c in chars:
-                if c not in reply_pool and len(reply_pool) < 3:
-                    reply_pool.append(c)
+    try:
+        if action == "generate_wave":  # new posts from the picked characters (or the first few)
+            made = subtext.generate_wave(request.user, picked or chars[:4], mode=body.get("mode") or "any",
+                                         topic=str(body.get("topic") or "")[:400])
+            return done(None, new_posts=[p["id"] for p in made])
+        if action == "create_post":
+            post, state = subtext.post_as_user(request.user, body.get("text"), body.get("account") or "main", body.get("title"),
+                                               quote=body.get("quote") or None, chars=chars)
+            if body.get("ask_replies", True):
+                try:
+                    subtext.generate_replies(request.user, post, picked or chars[:4], state)
+                    subtext.save(request.user, state)
+                except ai_client.AIError:
+                    pass  # posted; nobody who can see it answered
+            return done(state, post_id=post["id"])
+        state = subtext.load(request.user)
+        valid = {"user", *char_by_slug}
+        if action in ("set_followers", "set_main_followers", "set_profile"):
+            owner = str(body.get("owner") or "")
+            if owner not in valid:
+                return JsonResponse({"error": "Unknown account."}, status=400)
+            if action == "set_followers":  # who follows a locked account
+                subtext.set_followers(state, owner, body.get("followers") or [], valid)
+            elif action == "set_main_followers":  # everyone, or only these
+                subtext.set_main_followers(state, owner, body.get("everyone", True), body.get("followers") or [], valid)
+            else:  # how they use Subtext
+                subtext.set_profile(state, owner, pace=body.get("pace"), burner=body.get("burner"), how=body.get("how"))
+            subtext.save(request.user, state)
+            return done(state)
+        if action == "notes_seen":  # 🔔 opened: everything read
+            for n in state.get("notes") or []:
+                n["seen"] = True
+            subtext.save(request.user, state)
+            return done(state)
+        if action == "set_cap":  # how much may happen on its own each day
             try:
-                subtext.generate_replies_for_post(request.user, post, reply_pool)
-            except Exception:
-                pass
-        subtext.save_subtext_state(request.user, {"posts": state["posts"]})
-        return JsonResponse({"post": post, "subtext": state})
-
-    if action == "generate_replies":
-        pid = body.get("post_id")
-        state = subtext.get_subtext_state(request.user, chars)
-        post = next((p for p in state["posts"] if p.get("id") == pid), None)
-        if not post:
-            return JsonResponse({"error": "Post not found."}, status=404)
-        slugs = body.get("character_slugs") or []
-        picked = [char_by_slug[s] for s in slugs if s in char_by_slug] or chars[:3]
-        try:
-            added = subtext.generate_replies_for_post(request.user, post, picked)
-        except ai_client.AIError as e:
-            return JsonResponse({"error": str(e)}, status=400)
-        subtext.save_subtext_state(request.user, {"posts": state["posts"]})
-        return JsonResponse({"post": post, "added_comments": added, "subtext": state})
-
-    if action == "react_post":
-        pid = body.get("post_id")
-        emo = str(body.get("emoji") or "❤️").strip()[:8]
-        state = subtext.get_subtext_state(request.user, chars)
-        post = next((p for p in state["posts"] if p.get("id") == pid), None)
-        if not post:
-            return JsonResponse({"error": "Post not found."}, status=404)
-        u_name = messenger.user_profile(request.user).get("display_name") or request.user.username
-        reacts = dict(post.get("reactions") or {})
-        lst = list(reacts.get(emo) or [])
-        if u_name in lst:
-            lst.remove(u_name)
+                state["cap"] = max(0, min(30, int(body.get("cap"))))
+            except (TypeError, ValueError):
+                return JsonResponse({"error": "A number, please."}, status=400)
+            subtext.save(request.user, state)
+            return done(state)
+        post = subtext.find(state, str(body.get("post_id") or ""))
+        if action == "add_comment":
+            subtext.comment_as_user(request.user, state, post, body.get("text"), body.get("verdict"), chars=chars)
+            if body.get("ask_replies", True):
+                try:
+                    subtext.generate_replies(request.user, post, picked or chars, state)
+                except ai_client.AIError:
+                    pass
+        elif action == "generate_replies":
+            subtext.generate_replies(request.user, post, picked or chars, state)
+        elif action == "react_post":
+            subtext.react(post, str(body.get("emoji") or ""))
+        elif action == "vote_aita":
+            if post.get("account") != "aita" or str(body.get("verdict") or "").upper() not in subtext.VERDICTS:
+                return JsonResponse({"error": "Pick NTA, YTA or ESH on an AITA thread."}, status=400)
+            subtext.vote(post, str(body["verdict"]).upper())
+        elif action == "set_knows":  # ✓ knows because of the story
+            if body.get("key") not in char_by_slug and body.get("key") != "user":
+                return JsonResponse({"error": "Pick one of your characters."}, status=400)
+            subtext.set_knows(state, post, body["key"], bool(body.get("knows", True)), body.get("how"))
+        elif action == "generate_photo":
+            c_obj = char_by_slug.get(post.get("author"))
+            if c_obj is None:
+                return JsonResponse({"error": "Only a character's post can have their photo drawn."}, status=400)
+            prompt = str(body.get("prompt") or (post.get("photo") or {}).get("prompt") or post.get("text") or "").strip()
+            url, cost = messenger.generate_messenger_photo(request.user, c_obj, description=prompt, kind="casual")
+            post["photo"] = {"prompt": prompt[:400], "url": url}
+            subtext.save(request.user, state)
+            return done(state, cost=cost)
+        elif action == "delete_post":  # gone for real, as if it never happened
+            state["posts"] = [p for p in state["posts"] if p is not post]
+        elif action == "delete_in_story":  # deleted by its author in the story: who saw it still remembers
+            subtext.delete_in_story(state, post, body.get("why"))
+        elif action == "forward_to_telechat":
+            c_obj = char_by_slug.get(body.get("char_slug")) or char_by_slug.get(post.get("author"))
+            if c_obj is None:
+                return JsonResponse({"error": "Pick who to send it to."}, status=400)
+            thread, msg, turn = subtext.forward(request.user, state, post, c_obj, chars, str(body.get("comment") or "")[:600])
+            return done(state, thread=messenger.serialize_thread_full(thread, request.user),
+                        threads=[messenger.serialize_thread_summary(t) for t in
+                                 MessengerThread.objects.filter(user=request.user).prefetch_related("characters")],
+                        user_message=msg, turn=turn)
         else:
-            lst.append(u_name)
-        if lst:
-            reacts[emo] = lst
-        else:
-            reacts.pop(emo, None)
-        post["reactions"] = reacts
-        subtext.save_subtext_state(request.user, {"posts": state["posts"]})
-        return JsonResponse({"post": post, "reactions": reacts})
-
-    if action == "vote_aita":
-        pid = body.get("post_id")
-        verdict = str(body.get("verdict") or "").strip().upper()
-        if verdict not in ("NTA", "YTA", "ESH"):
-            return JsonResponse({"error": "Invalid verdict."}, status=400)
-        state = subtext.get_subtext_state(request.user, chars)
-        post = next((p for p in state["posts"] if p.get("id") == pid), None)
-        if not post:
-            return JsonResponse({"error": "Post not found."}, status=404)
-        votes = post.setdefault("aita_votes", {"nta": 0, "yta": 0, "esh": 0, "user_vote": ""})
-        prev = votes.get("user_vote") or ""
-        if prev and prev.lower() in votes:
-            votes[prev.lower()] = max(0, int(votes[prev.lower()]) - 1)
-        v_key = verdict.lower()
-        votes[v_key] = int(votes.get(v_key) or 0) + 1
-        votes["user_vote"] = verdict
-        subtext.save_subtext_state(request.user, {"posts": state["posts"]})
-        return JsonResponse({"post": post, "aita_votes": votes})
-
-    if action == "generate_photo":
-        pid = body.get("post_id")
-        state = subtext.get_subtext_state(request.user, chars)
-        post = next((p for p in state["posts"] if p.get("id") == pid), None)
-        if not post:
-            return JsonResponse({"error": "Post not found."}, status=404)
-        c_obj = char_by_slug.get(post.get("author_slug")) or (chars[0] if chars else None)
-        if not c_obj:
-            return JsonResponse({"error": "Character not found."}, status=404)
-        p_info = dict(post.get("photo") or {})
-        prompt_desc = str(body.get("prompt") or p_info.get("prompt") or post.get("text") or "").strip()
-        try:
-            img_url, cost = messenger.generate_messenger_photo(request.user, c_obj, description=prompt_desc, kind="casual")
-        except ai_client.AIError as e:
-            return JsonResponse({"error": str(e)}, status=400)
-        p_info["prompt"] = prompt_desc
-        p_info["url"] = img_url
-        post["photo"] = p_info
-        subtext.save_subtext_state(request.user, {"posts": state["posts"]})
-        return JsonResponse({"post": post, "url": img_url, "cost": cost})
-
-    if action == "forward_to_telechat":
-        pid = body.get("post_id")
-        comment = str(body.get("comment") or "").strip()
-        state = subtext.get_subtext_state(request.user, chars)
-        post = next((p for p in state["posts"] if p.get("id") == pid), None)
-        if not post:
-            return JsonResponse({"error": "Post not found."}, status=404)
-        target_slug = body.get("char_slug") or post.get("author_slug")
-        c_obj = char_by_slug.get(target_slug) or (chars[0] if chars else None)
-        if not c_obj:
-            return JsonResponse({"error": "Pick a character to DM this post to."}, status=400)
-        try:
-            thread, user_msg, turn = subtext.forward_post_to_telechat(request.user, post, c_obj, user_comment=comment)
-        except ai_client.AIError as e:
-            return JsonResponse({"error": str(e)}, status=400)
-        all_threads = [
-            messenger.serialize_thread_summary(t)
-            for t in MessengerThread.objects.filter(user=request.user).prefetch_related("characters")
-        ]
-        return JsonResponse({
-            "thread": messenger.serialize_thread_full(thread, request.user),
-            "threads": all_threads,
-            "user_message": user_msg,
-            "turn": turn,
-        })
-
-    if action == "delete_post":
-        pid = body.get("post_id")
-        state = subtext.get_subtext_state(request.user, chars)
-        state["posts"] = [p for p in state["posts"] if p.get("id") != pid]
-        subtext.save_subtext_state(request.user, {"posts": state["posts"]})
-        return JsonResponse({"subtext": state})
-
-    return JsonResponse({"error": f"Unknown subtext action '{action}'."}, status=400)
+            return JsonResponse({"error": f"Unknown subtext action '{action}'."}, status=400)
+    except ValueError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    except ai_client.AIError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    subtext.save(request.user, state)
+    return done(state)
 
 
 @login_required
@@ -6606,6 +6642,86 @@ def vn_scenes_api(request):
         return JsonResponse({"error": "Invalid chat ID."}, status=400)
 
     action = body.get("action") or ""
+
+    the_story = the_story_open = None
+    if action.startswith("story_") or body.get("story_id"):
+        from . import stories
+        try:
+            if action == "story_list":
+                from .models import Story
+                return JsonResponse({"stories": [stories.pack(s) for s in Story.objects.filter(author=request.user)[:60]]})
+            if action == "story_propose":  # Bulba's setup from the user's wishes (one call); nothing is kept yet
+                cast = [char_by_slug[s] for s in (body.get("cast") or []) if isinstance(s, str) and s in char_by_slug][:6]
+                setup = stories.propose(request.user, str(body.get("wishes") or "")[:1500], cast,
+                                        setting=body.get("setting") if body.get("setting") in stories.SETTINGS else "canon",
+                                        tone=str(body.get("tone") or "")[:200],
+                                        persona=body.get("persona") if isinstance(body.get("persona"), dict) else None)
+                return JsonResponse({"setup": setup})
+            if action == "story_create":
+                cast = [char_by_slug[s] for s in (body.get("cast") or []) if isinstance(s, str) and s in char_by_slug][:6]
+                made = stories.create(request.user, body.get("setup") if isinstance(body.get("setup"), dict) else {}, cast,
+                                      setting=body.get("setting"), persona=body.get("persona"),
+                                      style=body.get("style") if isinstance(body.get("style"), dict) else None,
+                                      mode=body.get("mode") if body.get("mode") in stories.MODES else "episodes")
+                return JsonResponse({"story": stories.pack(made, full=True)})
+            if action == "story_scene":  # reread one finished scene of a story
+                return JsonResponse({"scene": stories.scene_beats(request.user, str(body.get("story_scene_id") or "0"))})
+            the_story = stories.owned(request.user, body.get("story_id"))
+            if action == "story_get":
+                return JsonResponse({"story": stories.pack(the_story, full=True)})
+            if action == "story_show_arc":  # the plan stays hidden unless the user asks to see it
+                the_story.show_arc = bool(body.get("show"))
+                the_story.save(update_fields=["show_arc", "updated"])
+                return JsonResponse({"story": stories.pack(the_story, full=True)})
+            if action == "story_edit":
+                for field, n in (("title", 160), ("premise", 1500), ("tone", 300)):
+                    if isinstance(body.get(field), str) and body[field].strip():
+                        setattr(the_story, field, body[field].strip()[:n])
+                if body.get("persona") is not None and isinstance(body["persona"], dict) and body["persona"].get("mode") in ("usual", "story"):
+                    the_story.persona = {k: str(body["persona"].get(k) or "")[:1500] for k in ("mode", "name", "description")}
+                if body.get("status") in ("playing", "paused", "ended"):
+                    the_story.status = body["status"]
+                if body.get("mode") in stories.MODES:
+                    the_story.mode = body["mode"]
+                the_story.save()
+                stories.sync_player(the_story)
+                return JsonResponse({"story": stories.pack(the_story, full=True)})
+            if action == "story_side_edit":  # a side character's card, or who they play (slug "user")
+                person = the_story.player if body.get("slug") == "user" else \
+                    the_story.cast.filter(side_story=the_story, slug=str(body.get("slug") or "")).first()
+                if person is None:
+                    return JsonResponse({"error": "That isn't one of this story's own characters."}, status=400)
+                stories.edit_side(person, {k: body.get(k) for k, _ in stories.SIDE_FIELDS})
+                if person == the_story.player:  # their story persona follows the card
+                    the_story.persona = {**(the_story.persona or {}), "name": person.name,
+                                         "description": str(body.get("appearance") or the_story.persona.get("description") or "")[:1500]}
+                    the_story.save(update_fields=["persona", "updated"])
+                return JsonResponse({"story": stories.pack(the_story, full=True)})
+            if action == "story_new_person":  # Bulba noticed someone: add them as a side character, or let them go
+                stories.take_new_person(the_story, body.get("name"), add=bool(body.get("add")))
+                return JsonResponse({"story": stories.pack(the_story, full=True)})
+            if action == "story_catch_up":  # a finished scene the story missed (Bulba's update failed)
+                stories.catch_up(request.user, the_story, str(body.get("episode_id") or ""))
+                return JsonResponse({"story": stories.pack(the_story, full=True)})
+            if action == "story_delete":
+                stories.delete(the_story)
+                return JsonResponse({"ok": True})
+            if action.startswith("story_"):
+                return JsonResponse({"error": "Unknown story action."}, status=400)
+        except ValueError as exc:
+            return JsonResponse({"error": str(exc)}, status=400)
+        except ai_client.AIError as exc:
+            return JsonResponse({"error": str(exc)}, status=400)
+        char_by_slug.update({c.slug: c for c in the_story.cast.all()})  # its side characters too
+    else:
+        open_story = (vn_scenes.get_vn_state(request.user).get("active_scene") or {}).get("story_id")
+        if open_story:  # an open story scene: its side characters can change looks, be voiced, be checked
+            from .models import Story
+            for kept in Story.objects.filter(author=request.user, pk=open_story)[:1]:
+                char_by_slug.update({c.slug: c for c in kept.cast.all()})
+                the_story_open = kept
+    in_story = the_story or the_story_open
+    story_player = in_story.player if in_story is not None and in_story.player_id else None
 
     if action not in ("check_meetup", "start_scene", "delete_gallery_item"):
         active = vn_scenes.get_vn_state(request.user).get("active_scene") or {}
@@ -6677,7 +6793,7 @@ def vn_scenes_api(request):
 
         def member(key):
             if key == "user":
-                return None
+                return story_player  # who they play in this story, when it's someone of their own
             if key not in char_by_slug:
                 raise ValueError("Choose someone from your characters.")
             return char_by_slug[key]
@@ -6689,8 +6805,9 @@ def vn_scenes_api(request):
                     slugs = [c.slug for c in t_obj.characters.all()] if t_obj else []
                 cast = [char_by_slug[s] for s in slugs if isinstance(s, str) and s in char_by_slug]
                 people = [(c.slug, c, messenger.char_profile(c)["display_name"], episode_looks.setting_for(c)) for c in cast]
-                people.append(("user", None, messenger.user_profile(request.user).get("display_name") or "You",
-                               vn_scenes.scene_setting(cast)))
+                people.append(("user", story_player, messenger.char_profile(story_player)["display_name"] if story_player
+                               else messenger.user_profile(request.user).get("display_name") or "You",
+                               episode_looks.setting_for(story_player) if story_player else vn_scenes.scene_setting(cast)))
                 out = []
                 for key, character, name, setting in people:
                     looks = episode_looks.looks_for(request.user, character, setting)
@@ -6798,6 +6915,11 @@ def vn_scenes_api(request):
         try:
             if not vn_scenes.get_vn_state(request.user).get("active_scene"):
                 vn_scenes.mark_prep(request.user)  # the coming episode's cost counts from its casting
+            if action == "casting_propose" and the_story is not None:  # the next scene of a long-form story
+                cast = list(the_story.cast.all())
+                sheet = vn_casting.propose(request.user, None, cast, wish=str(body.get("wish") or "")[:600],
+                                           director=body.get("authoring_mode") == "director", story=the_story)
+                return JsonResponse({"casting": sheet, "backgrounds": vn_scenes.available_backgrounds(cast, request.user)})
             if action == "casting_propose":  # Bulba's casting sheet for this chat (one call to Bulba's model)
                 t_obj = MessengerThread.objects.filter(user=request.user, id=body.get("thread_id") or 0).prefetch_related("characters").first()
                 if not t_obj:
@@ -6830,6 +6952,7 @@ def vn_scenes_api(request):
             return JsonResponse({"error": str(exc)}, status=400)
 
     if action == "start_scene":
+        from . import stories as stories_mod
         tid = body.get("thread_id")
         t_obj = MessengerThread.objects.filter(user=request.user, id=tid).prefetch_related("characters").first() if tid else None
         if tid and t_obj is None:
@@ -6856,9 +6979,18 @@ def vn_scenes_api(request):
             picked = [char_by_slug[s] for s in pulse_event["participants"]]
         if not picked and t_obj:
             picked = list(t_obj.characters.all())
+        if not picked and the_story is not None:
+            picked = list(the_story.cast.all())
         if not picked:
             return JsonResponse({"error": "Pick at least one character for the scene."}, status=400)
         hint = str(body.get("location_hint") or "").strip()
+        style = {k: body.get(k) for k in ("balance", "length", "write_out") if k in body} \
+            or ((the_story.style or {}) if the_story is not None else {})
+        interaction = body.get("interaction_mode", "mixed")
+        if the_story is not None and the_story.mode == "roleplay":  # prose turns; later scenes simply carry on
+            style, interaction = {**style, **stories_mod.roleplay_style(the_story)}, "write"
+            if not body.get("casting"):
+                hint = hint or stories_mod.continue_hint(the_story)
         try:
             scene = vn_scenes.start_scene(
                 request.user,
@@ -6868,12 +7000,13 @@ def vn_scenes_api(request):
                 looks=body.get("looks") if isinstance(body.get("looks"), dict) else None,
                 direction=str(body.get("direction") or "").strip()[:4000],
                 polish_enabled=bool(body.get("polish_enabled", False)),
-                interaction_mode=body.get("interaction_mode", "mixed"),
+                interaction_mode=interaction,
                 authoring_mode=body.get("authoring_mode", "roleplay"),
                 pulse_event=pulse_event,
                 generate_background=bool(body.get("generate_background", False)),
                 casting=body.get("casting") if isinstance(body.get("casting"), dict) else None,
-                style={k: body.get(k) for k in ("balance", "length", "write_out") if k in body},
+                style=style,
+                story=the_story,
             )
         except ai_client.AIError as e:
             return JsonResponse({"error": str(e)}, status=400)

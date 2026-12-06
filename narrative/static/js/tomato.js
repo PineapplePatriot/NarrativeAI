@@ -195,7 +195,27 @@
 @keyframes naClFlicker { 0%, 100% { filter: none; } 15% { filter: brightness(.55); } 30% { filter: brightness(1.6); } 45% { filter: brightness(.8); } 60% { filter: brightness(1.35); } }
 @media (prefers-reduced-motion: reduce) { .na-companion { animation: none; } .na-companion.flicker .na-cl-body { animation: none; } }
 @media (max-width: 760px) { .na-companion { transform: scale(.8); left: 6px; } .na-companion-globe { transform: none; width: 38px; height: 46px; } }
-@media print { .na-companion { display: none; } }`;
+@media print { .na-companion { display: none; } }
+.na-tr-notes { color: #b06ad8; font-size: 13px; font-weight: 700; animation-name: naTrNote; animation-duration: 1.3s; }
+@keyframes naTrNote { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate(var(--dx), -30px) rotate(-15deg); } }
+.na-tr-fly { width: 5px; height: 5px; margin: -2px 0 0 -2px; border-radius: 50%; background: #fff6a8;
+    box-shadow: 0 0 6px 3px rgba(255, 226, 90, .75), 0 0 14px 5px rgba(255, 190, 60, .3); animation-name: naTrFly; animation-duration: 1.8s; }
+@keyframes naTrFly { 0% { opacity: 0; } 20% { opacity: 1; } 60% { opacity: .4; } 75% { opacity: .9; }
+    100% { opacity: 0; transform: translate(var(--dx), -40px); } }
+.na-tr-seed { width: 4px; height: 6px; margin: -3px 0 0 -2px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: #8a5a2b;
+    animation-name: naTrSeed; animation-duration: .9s; animation-timing-function: cubic-bezier(.4, 0, 1, 1); }
+@keyframes naTrSeed { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate(var(--dx), 34px) rotate(160deg); } }
+.na-tr-petal { width: 8px; height: 6px; margin: -3px 0 0 -4px; border-radius: 80% 10% 80% 10%; background: linear-gradient(135deg, #ff9fb5, #e0446a);
+    animation-name: naTrPetal; animation-duration: 1.7s; }
+@keyframes naTrPetal { from { opacity: 1; transform: none; } 50% { transform: translate(calc(var(--dx) * -.5), 14px) rotate(140deg); }
+    to { opacity: 0; transform: translate(var(--dx), 36px) rotate(320deg); } }
+.na-companion.na-companion-peek { width: 44px; height: 44px; bottom: -4px; animation: naPeek 7s ease-in-out infinite; transform-origin: 50% 100%; }
+.na-companion-peek .na-pk { position: static; transform: none; font-size: 34px; line-height: 44px; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .35)); }
+.na-companion-peek.na-pk-perch .na-pk { transform: scaleX(-1); }
+.na-companion-peek.hop { animation: naPkHop .7s ease-out; }
+@keyframes naPeek { 0%, 100% { transform: translateY(14px); } 18%, 70% { transform: translateY(0) rotate(-3deg); } 44% { transform: translateY(0) rotate(3deg); } }
+@keyframes naPkHop { 0%, 100% { transform: none; } 35% { transform: translateY(-22px) rotate(-8deg); } 60% { transform: translateY(-6px) rotate(5deg); } }
+@media (prefers-reduced-motion: reduce) { .na-companion.na-companion-peek, .na-companion-peek.hop { animation: none; } }`;
     const style = document.createElement('style');
     style.textContent = css;
     document.head.appendChild(style);
@@ -467,7 +487,8 @@
 
     // --- 🎰 What they won and wear: Bulba's hat (on every 🥔) and a cursor trail (mainapp/tomato_machine.py) ---
     const TRAILS = { trail_sparkle: ['✨', 'na-tr-sparkle'], trail_ketchup: ['', 'na-tr-ketchup'], trail_leaves: ['🍃', 'na-tr-leaf'],
-                     trail_wisp: ['', 'na-tr-wisp'], trail_snow: ['❄', 'na-tr-snow'] };
+                     trail_wisp: ['', 'na-tr-wisp'], trail_snow: ['❄', 'na-tr-snow'], trail_notes: ['♪', 'na-tr-notes'],
+                     trail_fireflies: ['', 'na-tr-fly'], trail_seeds: ['', 'na-tr-seed'], trail_petals: ['', 'na-tr-petal'] };
     // 🏮 A companion hangs in the corner of every page (the corner lantern from Lantern Night)
     // ❄️ ...or a little snow globe sits there (First Snow): tap it and it snows over the page
     const COMPANIONS = {
@@ -479,6 +500,14 @@
                            html: '<img src="/static/img/tomato/snow_globe.png" alt="">',
                            lines: ['❄️ *swirl swirl*', '❄️ Babbo Natale says buon Natale.', '❄️ It’s snowing on the slow replies.',
                                    '❄️ Shaken, not stirred.', '❄️ The little tomato inside is fine. Probably.'] },
+        // 🐈 ...or someone peeks up from the corner (a cat, Bulba, Sir Corvin): tap them and they hop
+        companion_cat: { cls: 'na-companion-peek', title: 'Your corner cat', anim: 'hop', html: '<i class="na-pk">🐈</i>',
+                         lines: ['🐈 *does not care*', '🐈 Mrrp.', '🐈 *knocks a tomato off the table*', '🐈 *slow blink*', '🐈 It was asleep. Now it is judging you.'] },
+        companion_bulba: { cls: 'na-companion-peek', title: 'Bulba, peeking', anim: 'hop', html: '<i class="na-pk">🥔</i>',
+                           lines: ['🥔 Just checking.', '🥔 Carry on. Bulba is watching.', '🥔 Have you watered the garden?', '🥔 *peeks harder*', '🥔 Bulba was never here.'] },
+        companion_crow: { cls: 'na-companion-peek na-pk-perch', title: 'Sir Corvin, perched', anim: 'hop', html: '<i class="na-pk">🐦‍⬛</i>',
+                          lines: ['🐦‍⬛ “Caw.” (He means it kindly.)', '🐦‍⬛ Sir Corvin has found a button. It is his now.', '🐦‍⬛ “Shiny?”',
+                                  '🐦‍⬛ *inspects the cursor thoroughly*', '🐦‍⬛ He bows. Very slightly.'] },
     };
     function snowfall() {
         if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -538,7 +567,7 @@
         d.style.top = (e.clientY + (Math.random() - .5) * 10) + 'px';
         d.style.setProperty('--dx', ((Math.random() - .5) * 40) + 'px');
         document.body.appendChild(d);
-        setTimeout(() => d.remove(), 1000);
+        setTimeout(() => d.remove(), 1900);
     }, { passive: true });
     wear();
 
