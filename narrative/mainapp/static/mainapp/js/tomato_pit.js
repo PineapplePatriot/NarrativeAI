@@ -33,13 +33,18 @@
         $('pitRate').textContent = stamps.length ? `${(stamps.length / 3).toFixed(1)} per second` : '';
     }, 500);
 
-    function paint() {
+    let listsKey = '';
+    function paint() {  // every throw: the count (cheap); the lists below only when something in them changed
         const d = T.data(), s = T.skin();
         $('pitCount').textContent = d.count.toLocaleString();
         if ($('sumTotal')) $('sumTotal').textContent = d.count.toLocaleString();
+        card();
+        const open = T.SKINS.filter(T.unlocked);
+        const key = s.id + '|' + open.map(x => x.id).join() + '|' + Object.keys(d.ach || {}).filter(k => d.ach[k]).sort().join();
+        if (key === listsKey) return;
+        listsKey = key;
         $('pitAmmo').innerHTML = T.face(s);
         $('pitAmmo').style.filter = s.filter || '';
-        const open = T.SKINS.filter(T.unlocked);
         $('pitSkinCount').textContent = `${open.length} of ${T.SKINS.length}`;
         const kinds = [...new Set(T.SKINS.map(x => x.kind))];
         $('pitSkins').innerHTML = kinds.map(kind => `<h3>${esc(kind)}</h3><div class="pit-skins">${T.SKINS.filter(x => x.kind === kind).map(x => {
@@ -57,7 +62,6 @@
             return `<li class="${got ? 'got' : ''}"><b>${got ? (a.secret ? '👻' : '🏅') : '🔒'} ${esc(a.name)}</b>
                 <small>${esc(a.about)}</small></li>`;
         }).join('');
-        card();
     }
     $('pitSkins').addEventListener('click', (e) => {
         const b = e.target.closest('[data-skin]');
@@ -68,7 +72,7 @@
     let cardTimer = null;
     function card() {
         clearTimeout(cardTimer);
-        cardTimer = setTimeout(drawCard, 250);  // not on every single throw
+        cardTimer = setTimeout(drawCard, 1000);  // not on every single throw: a second after they stop
     }
     // Text that wraps inside `maxW`, at most `lines` lines (the last one ends in … if it had to be cut)
     function wrap(g, text, x, y, maxW, lineH, lines) {
@@ -150,8 +154,10 @@
         g.font = `500 24px ${FONT}`;
         const open = T.SKINS.filter(T.unlocked).length;
         g.fillText(`${open}/${T.SKINS.length} skins  ·  best ${d.best10 || 0} throws in 10 seconds`, 70, H - 48);
-        try { $('pitDownload').href = c.toDataURL('image/png'); } catch (e) { /* a locked-down browser: no download */ }
     }
+    // The picture file is made only when they go to download it (making it after every throw was what lagged)
+    const cardFile = () => { try { drawCard(); $('pitDownload').href = $('pitCard').toDataURL('image/png'); } catch (e) { /* a locked-down browser: no download */ } };
+    ['pointerdown', 'focus', 'click'].forEach(t => $('pitDownload').addEventListener(t, cardFile));
     $('pitShare').addEventListener('click', async () => {
         drawCard();
         const c = $('pitCard');
@@ -235,16 +241,11 @@
             S.background(g, wall.bg, redraw);
             wall.splats.forEach(sp => S.draw(g, sp));
             paintControls();
-            download();
         });
     }
-    let dlTimer = null;
-    function download() {
-        clearTimeout(dlTimer);
-        dlTimer = setTimeout(() => {
-            try { $('wallDownload').href = S.signed(c, wall.bg).toDataURL('image/png'); } catch (e) { /* no download here */ }
-        }, 500);
-    }
+    // The wall's picture file is made only when they go to download it
+    const wallFile = () => { try { $('wallDownload').href = S.signed(c, wall.bg).toDataURL('image/png'); } catch (e) { /* no download here */ } };
+    ['pointerdown', 'focus', 'click'].forEach(t => $('wallDownload').addEventListener(t, wallFile));
     const at = (e) => { const r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
 
     function throwAt(p, stroke) {
@@ -255,7 +256,8 @@
                      seed: Math.floor(Math.random() * 233280), t: wall.shape };
         wall.splats.push(sp);
         stroke.push(sp);
-        if (wall.splats.length > MAX) { wall.splats.shift(); redraw(); } else { S.draw(g, sp); download(); }
+        if (wall.splats.length > MAX) wall.splats.shift();  // (gone at the next full redraw; no 4,000-splat repaint per throw)
+        S.draw(g, sp);
     }
     function wipeAt(p, removed) {
         const reach = wall.size * 1.1;

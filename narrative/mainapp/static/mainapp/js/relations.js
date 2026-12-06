@@ -136,6 +136,7 @@
                 ${adjusting === p.pair ? '<span class="rel-muted">A number you set holds (✋) until you press ↺.</span>' : ''}</div>
               <div class="rel-axes"><div>${WARM.map(a => bar(a, p.axes[a], (p.hand || []).includes(a), adjusting === p.pair && p.pair)).join('')}</div>
                 <div>${COLD.map(a => bar(a, p.axes[a], (p.hand || []).includes(a), adjusting === p.pair && p.pair)).join('')}</div></div>
+              ${p.start ? `<p class="rel-line">🌱 Started as: <b>${esc(p.start)}</b></p>` : ''}
               <p class="rel-line">🚪 The feeling: <b>${esc(door)}</b></p>
               <h4>What moved it</h4>${hist(p)}</details></section>`;
     }
@@ -154,7 +155,9 @@
                 ${opt('scope', 'all', 'Everyone, with each other too')}</div>
               <div class="rel-opts"><b>Show</b> ${opt('view', 'player', 'Player: only what my character could notice')}
                 ${opt('view', 'director', 'Director: everything')} ${opt('view', 'hidden', 'Hidden: only here')}</div>
-              <p class="rel-muted">Moved by what happens in the story, never set by the AI: one small background read after each reply.
+              ${s.scope !== 'off' ? `<div class="rel-opts"><button type="button" class="rel-btn ghost" data-rel-reseed>↺ Read where things stand from the story</button>
+                <span class="rel-muted">Starts every pair over from the card and the story so far (lovers stay lovers). Numbers you set by hand go too.</span></div>` : ''}
+              <p class="rel-muted">Where each pair starts comes from the card and the story; after that it's moved by what happens, never set by the AI: one small background read after each reply.
                 The chat model only reads how the characters feel about the people present, in words. Hover an emoji for what it means.</p></details>
             ${s.scope === 'off' ? '<p class="rel-muted">Off. Pick an option above to start tracking from the next reply.</p>'
               : pairs.length ? pairs.map(pairCard).join('') : '<p class="rel-muted">Nothing yet: it starts with the next reply.</p>'}
@@ -173,6 +176,17 @@
                 if (e.target === box || e.target.closest('[data-rel-close]')) { editing = null; box.remove(); return; }
                 const lbl = e.target.closest('[data-rel-tip]');
                 if (lbl) { const tap = lbl.closest('.rel-radar-box').querySelector('.rel-tap'); tap.textContent = lbl.dataset.relTip; return; }
+                const rs = e.target.closest('[data-rel-reseed]');
+                if (rs) {
+                    const ok = window.NADialog ? await NADialog.confirm('Start every pair over from where things stand in the card and the story so far? What the matrix tracked until now, and numbers you set by hand, are replaced.', { title: '↺ Read where things stand', ok: 'Start over' })
+                        : confirm('Start every pair over from the card and the story so far?');
+                    if (!ok) return;
+                    rs.disabled = true; rs.textContent = 'Reading the story…';
+                    const next = await post({ action: 'relations_reseed' });
+                    if (next.success) { data = next; render(box); strip(); }
+                    else { rs.disabled = false; rs.textContent = '↺ Read where things stand from the story'; alert(next.error || 'Could not read it.'); }
+                    return;
+                }
                 const adj = e.target.closest('[data-rel-adjust]');
                 if (adj) { adjusting = adjusting === adj.dataset.relAdjust ? null : adj.dataset.relAdjust; render(box); return; }
                 const un = e.target.closest('[data-rel-unhand]');

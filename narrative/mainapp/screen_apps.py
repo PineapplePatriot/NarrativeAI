@@ -126,7 +126,7 @@ def propose_document(user, thread, item, direction, slug):
         "do not turn it into a scene or monologue. This is an unaccepted proposal, not an event that happened."})
     messages.append({"role": "user", "content": json.dumps({"title": item.title,
         "saved_document": item.body, "requested_edit": direction}, ensure_ascii=False)})
-    raw = ai_client.complete(user, "chat", messages, max_tokens=6000, temperature=0.6)
+    raw = ai_client.complete(user, "screen", messages, max_tokens=6000, temperature=0.6)
     _, replacement = thinking.split(raw or "")
     replacement = text(replacement, 30000, True)
     if replacement == item.body.strip():
@@ -151,7 +151,7 @@ def draft_mail(user, thread, item, direction, character_slug):
     history = [{"sender": m["sender"], "body": m["body"]} for m in (item.data.get("messages") or [])[-12:]]
     messages.append({"role": "user", "content": json.dumps({"subject": item.title,
         "correspondence": history, "direction": direction}, ensure_ascii=False)})
-    raw = ai_client.complete(user, "chat", messages, max_tokens=1800, temperature=0.8)
+    raw = ai_client.complete(user, "screen", messages, max_tokens=1800, temperature=0.8)
     _, body = thinking.split(raw or "")
     return text(body, 30000, True), character
 

@@ -1782,3 +1782,15 @@ body.tg-bulba-open .tg-header-actions .tg-hdr-btn > span, body.tg-bulba-open #hd
 .tg-group-member small { color: var(--tg-muted, #94a3b8); font-size: 12.5px; line-height: 1.4; }
 .tg-group-pic-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .tg-group-pic-actions label { cursor: pointer; }
+
+/* 🎭 sticker tray: buttons wrap instead of being cut off; tabs keep their own row */
+.tg-sticker-tray { width: min(420px, calc(100vw - 24px)); max-height: min(460px, 70vh); }
+.tg-sticker-tray .tg-tray-header { flex-wrap: wrap; gap: 6px; flex-shrink: 0; }
+.tg-sticker-tray .tg-tray-actions { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+.tg-sticker-tray .tg-tray-actions .tg-fmt-btn { flex: 0 0 auto; white-space: nowrap; }
+.tg-sticker-tray .tg-tray-close { margin-left: auto; }
+.tg-sticker-tray .tg-sticker-idea, .tg-sticker-tray .tg-tray-status, .tg-sticker-tabs { flex-shrink: 0; }
+.tg-sticker-tabs { min-height: 44px; align-items: center; }
+.tg-sticker-tray .tg-tray-grid { flex: 1 1 auto; min-height: 0; }
+@media (max-width: 860px) { .tg-sticker-tray { left: 12px; right: 12px; width: auto; } }
+.tg-sticker-idea[hidden], .tg-tray-status[hidden] { display: none !important; }

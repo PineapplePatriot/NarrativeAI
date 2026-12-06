@@ -133,6 +133,22 @@ def sync_tags(character, direction):
             character.tags.add(tag)
 
 
+def chats_with_own(character, limit=5):
+    """[(chat title, label)] for this card's chats that picked their own direction (shown on the edit page)."""
+    from mainapp import chats
+    out = []
+    for chat in character.chats.all()[:20]:
+        try:
+            own = chats.read(chat).get("direction")
+        except Exception:  # an unreadable chat just isn't listed
+            continue
+        if isinstance(own, dict) and own.get("set"):
+            out.append((chat.title or "A chat", label_of(normalize(own))))
+        if len(out) >= limit:
+            break
+    return out
+
+
 def set_chat(chat_data, direction):
     """A chat's own direction; None (or {"set": False}) goes back to the card's."""
     if direction is None or (isinstance(direction, dict) and direction.get("set") is False):

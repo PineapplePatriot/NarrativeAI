@@ -144,6 +144,7 @@ def normalize(raw):
         fresh["hand"] = {a: _clamp(v) for a, v in (p.get("hand") or {}).items() if a in AXES}
         fresh["impression"] = _impression(p.get("impression"))
         fresh["settled"] = bool(p.get("settled"))
+        fresh["start"] = p.get("start") if p.get("start") in STARTS else ""
         state["pairs"][k] = fresh
     return state
 
@@ -519,6 +520,99 @@ def set_impression(state, pair_key, text):
     return state
 
 
+# --- where a pair already stands (a chat or card that starts mid-story) -------------------------------------------
+# The first time the matrix meets a pair, one small read picks where they already stand from this list, with a
+# quote from the card or the story; code turns it into numbers (the model never gives numbers). "age" is how long
+# they've known each other in replies, so labels like lovers (which need time) can show at once; "gate" is the
+# feeling door; "open" says the feeling already shows in deeds (E) and words (L).
+STARTS = {
+    "strangers": {"label": "strangers", "values": {}, "gate": 0, "open": "", "age": 0},
+    "acquaintances": {"label": "know each other a little", "values": {"Ph": 6, "Sg": 5}, "gate": 0, "open": "", "age": 25},
+    "friends": {"label": "friends", "values": {"Ph": 11, "Sg": 9, "L": 6, "Pr": 6}, "gate": 0, "open": "", "age": 60},
+    "close_friends": {"label": "close friends", "values": {"Ph": 14, "Sg": 12, "Pr": 9, "Ag": 9, "L": 7}, "gate": 1, "open": "E", "age": 120},
+    "family": {"label": "family", "values": {"Sg": 14, "Ph": 10, "Ag": 11, "Pr": 9}, "gate": 0, "open": "E", "age": 200},
+    "mentor": {"label": "mentor and student", "values": {"Pr": 11, "Ph": 9, "Sg": 7}, "gate": 0, "open": "", "age": 60},
+    "crush": {"label": "secretly attracted", "values": {"E": 11, "L": 8, "Ph": 7}, "gate": 2, "open": "", "age": 30},
+    "slow_burn": {"label": "drawn to each other, unspoken", "values": {"E": 10, "L": 9, "Ph": 9, "Sg": 7}, "gate": 2, "open": "E", "age": 40},
+    "lovers": {"label": "established lovers", "values": {"E": 14, "L": 11, "Ph": 12, "Pr": 12, "Sg": 12, "Ag": 11}, "gate": 4, "open": "EL", "age": 120},
+    "committed": {"label": "married or a long-term couple", "values": {"E": 13, "L": 9, "Ph": 13, "Pr": 16, "Sg": 15, "Ag": 14}, "gate": 4, "open": "EL", "age": 300},
+    "exes": {"label": "former lovers", "values": {"E": 8, "Sg": 8, "Er": 9, "M": 6, "Pt": 6}, "gate": 3, "open": "", "age": 150},
+    "rivals": {"label": "rivals", "values": {"Er": 11, "L": 7, "Pt": 8, "Ec": 6}, "gate": 0, "open": "", "age": 40},
+    "enemies": {"label": "enemies", "values": {"Ec": 14, "M": 11, "Er": 11}, "gate": 0, "open": "", "age": 40},
+}
+
+SEED_PROMPT = """You read a roleplay's character card and story so far, and say where each relationship ALREADY stands \
+at this point, before anything new happens. For each pair below, pick one kind from this list, judging only from \
+what the text says (a card that says they're married is "committed" even if the chat just started; no history at \
+all is "strangers"). Each direction is separate: one can be secretly attracted to someone who sees them as a \
+friend. Give an exact short quote from the text that shows it ("" for strangers).
+
+Kinds: {kinds}
+
+Pairs (feeler → other): {pairs}
+
+Answer with JSON only: {{"pairs": [{{"feeler": "", "other": "", "kind": "", "quote": ""}}]}}"""
+
+
+def seed_messages(pairs, context_text):
+    kinds = "; ".join(f"{k} ({v['label']})" for k, v in STARTS.items())
+    listed = ", ".join(f"{a} → {b}" for a, b in pairs)
+    return [{"role": "system", "content": SEED_PROMPT.format(kinds=kinds, pairs=listed)},
+            {"role": "user", "content": context_text}]
+
+
+def check_seeds(raw, pairs, context_text):
+    """{(feeler, other): kind} kept only for asked pairs, a known kind and (unless strangers) a quote in the text."""
+    try:
+        data = json.loads(raw) if isinstance(raw, str) else raw
+    except ValueError:
+        return {}
+    text = _norm(context_text)
+    wanted = {(a.lower(), b.lower()): (a, b) for a, b in pairs}
+    out = {}
+    for row in (data or {}).get("pairs") or [] if isinstance(data, dict) else []:
+        if not isinstance(row, dict) or row.get("kind") not in STARTS:
+            continue
+        pair = wanted.get((str(row.get("feeler") or "").strip().lower(), str(row.get("other") or "").strip().lower()))
+        quote = _norm(row.get("quote"))
+        if not pair or (row["kind"] != "strangers" and (len(quote) < 4 or quote not in text)):
+            continue
+        out[pair] = row["kind"]
+    return out
+
+
+def missing_pairs(state, names, user_name="", scope="all"):
+    """Directed pairs among `names` the matrix hasn't met yet ("mine": only those with the user)."""
+    out = []
+    for a in names:
+        for b in names:
+            if a != b and key(a, b) not in state["pairs"] and (scope != "mine" or user_name in (a, b)):
+                out.append((a, b))
+    return out
+
+
+def seed_pair(state, a, b, kind, temperament=None):
+    """A new pair placed where it already stands. The card's own starting feelings (temperament "matrix") still win
+    on the axes it gives; a kind that isn't known starts them as the card's route says."""
+    t = temperament or {}
+    start = STARTS.get(kind)
+    turn = state["turn"]
+    if not start or kind == "strangers":
+        pair = new_pair(t.get("route") or "basic", t.get("pace") or "steady", t.get("matrix"), turn)
+    else:
+        pair = new_pair("basic", t.get("pace") or "steady", {**start["values"], **(t.get("matrix") or {})}, turn)
+        pair["since"] = turn - start["age"]
+        pair["dam"]["gate"] = start["gate"]
+        pair["dam"]["E"] = "open" if "E" in start["open"] else "sealed"
+        pair["dam"]["L"] = "open" if "L" in start["open"] else "sealed"
+        if start["gate"] >= 4:
+            pair["dam"]["filters"] = {f: 2 for f in FILTERS}
+    pair["settled"] = kind not in (None, "strangers")  # an established bond isn't a first impression
+    pair["start"] = kind or ""
+    state["pairs"][key(a, b)] = pair
+    return pair
+
+
 # --- the page ---------------------------------------------------------------------------------------------------------
 
 def public(state, view="player", user_name=""):
@@ -537,7 +631,8 @@ def public(state, view="player", user_name=""):
                     "history": pair["history"][-8:] if not hidden else
                     [{"turn": h["turn"], "events": h.get("events") or []} for h in pair["history"][-8:]],
                     "hand": sorted(pair.get("hand") or {}),
-                    "impression": None if hidden else pair["impression"]})
+                    "impression": None if hidden else pair["impression"],
+                    "start": STARTS.get(pair.get("start") or "", {}).get("label", "")})
     last = state.get("last")
     if last and view == "player":
         hidden_pairs = {p["pair"] for p in out if p["hidden"]}

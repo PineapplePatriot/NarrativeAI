@@ -272,35 +272,63 @@ def owns(m, pid):
     return pid == MINE or bool(m["items"].get(pid))
 
 
-def crew(m):
-    """The gardeners at work: the ones they picked (still owned), else the first CREW they own."""
-    owned = [pid for pid in GARDENERS if owns(m, pid)]
+def _far_crews(m):
+    """🗺️ The other places' crews ({place: [gardener]}): up to CREW each, a gardener in one place at a time."""
+    raw = m.get("crews") if isinstance(m.get("crews"), dict) else {}
+    out, taken = {}, set()
+    for area, ids in raw.items():
+        if area == "home" or area not in AREAS or not isinstance(ids, list):
+            continue
+        keep = [pid for pid in ids if pid in GARDENERS and owns(m, pid) and pid not in taken][:CREW]
+        taken.update(keep)
+        if keep:
+            out[area] = keep
+    return out
+
+
+def crew(m, area="home"):
+    """The gardeners at work in a place. The cottage garden: the ones they picked (still owned), else the first CREW
+    they own that aren't working somewhere else. Elsewhere: the ones sent there (none by default)."""
+    far = _far_crews(m)
+    if area != "home":
+        return far.get(area, [])
+    away = {pid for ids in far.values() for pid in ids}
+    owned = [pid for pid in GARDENERS if owns(m, pid) and pid not in away]
     picked = m.get("crew")
     if isinstance(picked, list):
         return [pid for pid in picked if pid in owned][:CREW]
     return owned[:CREW]
 
 
-def _has(m, pid):
-    if pid in GARDENERS:  # a gardener helps only while at work
-        return pid in crew(m)
+def working_at(m, pid):
+    """The place a gardener works in, or None (in the shed)."""
+    return next((area for area in AREAS if pid in crew(m, area)), None)
+
+
+def _has(m, pid, area="home"):
+    if pid in GARDENERS:  # a gardener helps only while at work, and only in the place they work
+        return pid in crew(m, area)
     return bool(m["items"].get(pid))
 
 
-def growth(seed, m):
-    """How fast a crop grows with the gardeners at work: Grandpa Pomodoro for everything, theirs for tomatoes."""
-    speed = 1.25 if _has(m, "gardener_farmer") else 1.0
-    if base(seed) == "seed_tomato" and _has(m, MINE):
+def _anywhere(m, pid):
+    return working_at(m, pid) is not None
+
+
+def growth(seed, m, area="home"):
+    """How fast a crop grows with the gardeners at work there: Grandpa Pomodoro for everything, theirs for tomatoes."""
+    speed = 1.25 if _has(m, "gardener_farmer", area) else 1.0
+    if base(seed) == "seed_tomato" and _has(m, MINE, area):
         speed += MINE_TOMATO
     return speed
 
 
-def progress(tile, m, now=None):
+def progress(tile, m, now=None, area="home"):
     """0..1: how grown a plant is (time since planting, faster with Grandpa Pomodoro, plus watering)."""
     crop = CROPS.get(tile.get("seed"))
     if not crop:
         return 0.0
-    speed = growth(tile.get("seed"), m)
+    speed = growth(tile.get("seed"), m, area)
     grown = max(0.0, ((now or _now()) - tile.get("at", 0)) * speed + tile.get("boost", 0))
     return min(1.0, grown / (crop["hours"] * 3600))
 
@@ -334,7 +362,7 @@ def _aura_tick(g, m, now=None):
         if t.get("kind") != "plant":
             continue
         bonus = aura(g, key)["grow"]
-        if bonus and progress(t, m, now) < 1:
+        if bonus and progress(t, m, now, split_key(key)[0]) < 1:
             t["boost"] = t.get("boost", 0) + max(0, now - max(last, t.get("at", 0))) * bonus
 
 
@@ -458,17 +486,18 @@ def _harvest(g, m, key, by="", rng=None):
         g["tiles"].pop(key)
     from mainapp import tomato_kitchen as K
     near = aura(g, key)  # 🪴 the decorations around it
-    got = crop["compost"] + (1 if _has(m, "gardener_frog") else 0) + K.boost(g, "compost") + near["compost"]  # 🍞 🛒
+    area = split_key(key)[0]
+    got = crop["compost"] + (1 if _has(m, "gardener_frog", area) else 0) + K.boost(g, "compost") + near["compost"]  # 🍞 🛒
     import random
     odd = _mutate(g, m, tile["seed"], rng, near)
     if odd and not odd["rare"]:
         got *= 3
     g["harvests"] += 1
-    dues = _has(m, "gardener_death") and g["harvests"] % 3 == 0
+    dues = _has(m, "gardener_death", area) and g["harvests"] % 3 == 0
     if dues:
         got += 3
     m["compost"] += got
-    back = _has(m, "gardener_witch") and g["harvests"] % 2 == 0
+    back = _has(m, "gardener_witch", area) and g["harvests"] % 2 == 0
     if back:  # (an ordinary seed: a variant's own seed only comes back when it comes out as itself)
         m["items"][base(tile["seed"])] = m["items"].get(base(tile["seed"]), 0) + 1
     _log(g, f"{by or 'You'} harvested a {crop['name'].lower()}: ♻ +{got} compost" + (" and Basil hummed the seed back" if back else "")
@@ -484,16 +513,18 @@ def _harvest(g, m, key, by="", rng=None):
 
 
 def _robot(g, m, now=None):
-    """Hoe-Bot 3000 harvests whatever is ripe."""
-    if not _has(m, "gardener_robot"):
+    """Hoe-Bot 3000 harvests whatever is ripe in the place he works."""
+    where = working_at(m, "gardener_robot")
+    if not where:
         return 0
-    ripe = [k for k, t in g["tiles"].items() if t.get("kind") == "plant" and progress(t, m, now) >= 1]
+    ripe = [k for k, t in g["tiles"].items() if t.get("kind") == "plant" and split_key(k)[0] == where
+            and progress(t, m, now, where) >= 1]
     return sum(_harvest(g, m, k, by="Hoe-Bot 3000") for k in ripe)
 
 
 def _babbo(g, m, rng=None, today=None):
     """Babbo Natale's present: one a day while he's at work (the server's date)."""
-    if not _has(m, "gardener_babbo"):
+    if not _anywhere(m, "gardener_babbo"):  # (the shed is the shed, whichever place he works in)
         return None
     day = (today or timezone.localdate()).isoformat()
     if g.get("gift_day") == day:
@@ -607,20 +638,45 @@ def act(user, body):
     """One thing done in the garden: plant, place, harvest, dig, remove. Raises ValueError for the person."""
     action = body.get("action")
     pid = body.get("id")
-    if action == "crew":  # a gardener to work, or to the shed
+    if action == "crew":  # a gardener to work (in the cottage garden or another place), or to the shed
+        area = body.get("area") or "home"
+
+        def put(m, where, ids):
+            if where == "home":
+                m["crew"] = ids
+            else:
+                crews = {**_far_crews(m), where: ids}
+                m["crews"] = {k: v for k, v in crews.items() if v}
+
         def shift(g, m):
             if pid not in GARDENERS or not owns(m, pid):
                 raise ValueError("You don't have that gardener.")
-            now = crew(m)
+            if area not in AREAS or not area_open(g, area):
+                raise ValueError("No such place.")
             if body.get("on"):
+                now = crew(m, area)
                 if pid in now:
                     return
+                there = working_at(m, pid)
+                if there:  # no doubles: one place at a time
+                    raise ValueError(f"{gardener_name(g, pid)} already works in {AREAS[there]['name'].lower()}: "
+                                     "send them to the shed first.")
                 if len(now) >= CREW:
-                    raise ValueError(f"{CREW} gardeners at a time: send one to the shed first.")
-                m["crew"] = now + [pid]
-                _log(g, f"{gardener_name(g, pid)} came out to work.")
+                    raise ValueError(f"{CREW} gardeners at a time in {AREAS[area]['name'].lower()}: send one to the shed first.")
+                if area == "home":
+                    m["crew"] = crew(m, "home") + [pid]
+                else:
+                    m["crew"] = crew(m, "home")  # (the cottage's crew stays as it was)
+                    put(m, area, now + [pid])
+                _log(g, f"{gardener_name(g, pid)} came out to work" + ("" if area == "home" else f" in {AREAS[area]['name'].lower()}") + ".")
             else:
-                m["crew"] = [x for x in now if x != pid]
+                there = working_at(m, pid)
+                if not there:
+                    return
+                home_now = crew(m, "home")
+                put(m, there, [x for x in crew(m, there) if x != pid])
+                if there != "home":
+                    m["crew"] = home_now  # (the cottage's crew doesn't fill up with whoever comes back)
                 _log(g, f"{gardener_name(g, pid)} went to rest in the shed.")
         return _locked(user, shift)
     if action == "me_look":  # 🧑‍🌾 their gardener's name and clothes, from the maker
@@ -688,7 +744,7 @@ def act(user, body):
             g["tiles"][key] = {"kind": "decor", "id": pid}
             _log(g, f"You placed the {M.BY_ID[pid]['name'].lower()}.")
         elif action == "harvest":
-            if not tile or tile.get("kind") != "plant" or progress(tile, m) < 1:
+            if not tile or tile.get("kind") != "plant" or progress(tile, m, area=split_key(key)[0]) < 1:
                 raise ValueError("Nothing ripe there yet.")
             _harvest(g, m, key)
         elif action == "dig":
@@ -719,10 +775,10 @@ def public(score):
         area, x, y = split_key(key)
         item = {"x": x, "y": y, "area": area, "kind": t.get("kind")}
         if t.get("kind") == "plant":
-            p = progress(t, m, now)
+            p = progress(t, m, now, area)
             crop = CROPS[t["seed"]]
             near = aura(g, key)
-            speed = growth(t["seed"], m) + near["grow"]
+            speed = growth(t["seed"], m, area) + near["grow"]
             item.update(near=[d for d in near["by"]], seed=t["seed"], look=base(t["seed"]), variant=crop.get("variant", ""), name=crop["name"], progress=round(p, 4), stage=stage(p),
                         left=int(max(0, (1 - p) * crop["hours"] * 3600 / speed)), rate=speed / (crop["hours"] * 3600))
         else:
@@ -736,9 +792,10 @@ def public(score):
             "areas": [{"id": k, "name": a["name"], "emoji": a["emoji"], "cols": a["cols"], "rows": a.get("rows") or rows(g),
                        "grow": a.get("grow", 0), "trees": bool(a.get("trees"))} for k, a in AREAS.items() if area_open(g, k)], "house": H.public(g, m), "basket": basket, "compost": m["compost"],
             "kitchen": K.public(g), "village": V.public(g),
-            "gardeners": [{"id": pid, "about": about} for pid, about in GARDENERS.items() if _has(m, pid)],
+            "gardeners": [{"id": pid, "about": GARDENERS[pid]} for pid in crew(m)],
+            "crews": {a: [{"id": pid, "about": GARDENERS[pid]} for pid in crew(m, a)] for a in AREAS if area_open(g, a)},
             "shed": [{"id": pid, "about": about} for pid, about in GARDENERS.items()
-                     if owns(m, pid) and not _has(m, pid)], "crew_max": CREW,
+                     if owns(m, pid) and not _anywhere(m, pid)], "crew_max": CREW,
             "me": me(g), "me_options": ME_OPTIONS,
             "hat": M.worn(score).get("hat", ""), "log": g["log"][:12], "harvests": g["harvests"],
             "water": int(WATER * (1.25 if H.has(g, "barrel") else 1)), "crops": CROPS, "now": int(now),

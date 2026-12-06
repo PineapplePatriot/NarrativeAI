@@ -361,7 +361,7 @@
         view = b.dataset.area;
         try { localStorage.setItem('na-garden-view', view); } catch (err) { /* this page only */ }
         sel = null; hover = null; bg = null;
-        applyView(); paintSide();
+        applyView(); syncGardeners(); paintSide();
     });
     function take(s) {
         const fresh = !st;
@@ -386,12 +386,13 @@
         return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`; };
 
     // --- Gardeners and critters ---
+    const here = () => (st.crews && st.crews[view]) || (view === 'home' ? st.gardeners : []);  // the crew of the place shown
     const walkers = new Map();
     function syncGardeners() {
         // the cottage's visitors: Il Dattore while he's building it (and on the porch after); Pantaleone for a day after a scene
         const hs = st.house || {}, recent = hs.scene && hs.scene.at && (Date.now() / 1000 - hs.scene.at) < 86400;
-        const people = [...st.gardeners, ...(hs.stage !== undefined ? [{ id: 'visitor_dattore', visitor: true }] : []),
-                        ...(recent ? [{ id: 'visitor_pantaleone', visitor: true }] : [])];
+        const people = [...here(), ...(view === 'home' && hs.stage !== undefined ? [{ id: 'visitor_dattore', visitor: true }] : []),
+                        ...(view === 'home' && recent ? [{ id: 'visitor_pantaleone', visitor: true }] : [])];
         const ids = new Set(people.map(x => x.id));
         people.forEach((x, i) => { if (!walkers.has(x.id)) walkers.set(x.id, { id: x.id, visitor: !!x.visitor, x: x.visitor ? 200 + i * 6 : 40 + i * 30, y: x.visitor ? 118 : 100, tx: 0, ty: 0, wait: 1 + i, frame: 0, flip: false, say: '', sayFor: 0, act: 0 }); });
         [...walkers.keys()].forEach(k => { if (!ids.has(k)) walkers.delete(k); });
@@ -909,7 +910,7 @@
         const b = e.target.closest('[data-crew]');
         if (!b) return;
         b.disabled = true;
-        try { take(await call({ action: 'crew', id: b.dataset.crew, on: !!b.dataset.on })); paintSide(); }
+        try { take(await call({ action: 'crew', id: b.dataset.crew, on: !!b.dataset.on, area: view })); paintSide(); }
         catch (err) { if (window.NADialog) NADialog.alert(err.message); b.disabled = false; }
     });
 
@@ -949,7 +950,7 @@
         const p = grown(t), stg = stageOf(p), key = `${stg}|${Math.floor(p * 1000)}`;
         if (key === tileKey) return;
         tileKey = key;
-        const left = (1 - p) / t.rate, yieldN = st.crops[t.seed].compost + (st.gardeners.some(x => x.id === 'gardener_frog') ? 1 : 0);
+        const left = (1 - p) / t.rate, yieldN = st.crops[t.seed].compost + (here().some(x => x.id === 'gardener_frog') ? 1 : 0);
         live.innerHTML = `<div>${STAGE_WORD[stg]} · ${Math.floor(p * 100)}%</div><div class="g-bar"><i style="width:${(p * 100).toFixed(1)}%"></i></div>
             <div class="g-small muted">${stg === 'ripe' ? 'Ready to pick.' : `Ripe in about ${dur(left)}, sooner while you chat.`}</div>
             <div class="g-row">${stg === 'ripe' ? `<button type="button" class="na-btn na-primary" data-do="harvest">🧺 Harvest: ♻ +${yieldN} compost</button>` : ''}
@@ -980,11 +981,16 @@
         $('gBasket').insertAdjacentHTML('beforeend', `<p class="muted g-small">${items.length ? (armed ? `Now tap a free patch for the ${esc(prizeOf(armed).name.toLowerCase())}. ` : 'Drag a seed or a decoration onto a patch, or tap it and then a patch. ') : ''}Each tomato you throw at a chat or Bulba waters every plant: ${Math.round(st.water / 60)} minutes of growth.</p>`);
         const gard = (x, on) => `<div class="g-gard${on ? '' : ' resting'}"><span class="e">${prizeOf(x.id).emoji}</span><div><b>${esc(prizeOf(x.id).name)}</b><br>
             <span class="muted">${esc(x.about)}</span><br><button type="button" class="na-btn g-crew" data-crew="${x.id}" data-on="${on ? '' : '1'}">
-            ${on ? '🛖 Send to the shed' : '🌱 Bring to work'}</button>${x.id === 'gardener_mine' ? ' <button type="button" class="na-btn g-crew" data-maker="1">✏️ Dress up</button>' : ''}${!on && st.gardeners.length >= st.crew_max ? '<span class="muted g-crew-why">The crew is full: send one to the shed first.</span>' : ''}</div></div>`;
+            ${on ? '🛖 Send to the shed' : '🌱 Bring to work'}</button>${x.id === 'gardener_mine' ? ' <button type="button" class="na-btn g-crew" data-maker="1">✏️ Dress up</button>' : ''}${!on && here().length >= st.crew_max ? '<span class="muted g-crew-why">The crew here is full: send one to the shed first.</span>' : ''}</div></div>`;
         const shed = st.shed || [];
-        $('gGardeners').innerHTML = st.gardeners.length || shed.length
-            ? `<p class="muted g-small">${st.crew_max} at work at a time; the rest rest in the shed.</p>`
-              + st.gardeners.map(x => gard(x, true)).join('')
+        const place = (st.areas || []).find(a => a.id === view) || { name: 'The cottage garden', emoji: '🏡' };
+        const elsewhere = (st.areas || []).filter(a => a.id !== view && ((st.crews || {})[a.id] || []).length)
+            .map(a => `${a.emoji} ${esc(a.name)}: ${st.crews[a.id].map(x => esc(prizeOf(x.id).name)).join(', ')}`);
+        const crewHere = here();
+        $('gGardeners').innerHTML = crewHere.length || shed.length || elsewhere.length
+            ? `<p class="muted g-small">${place.emoji} ${esc(place.name)}: up to ${st.crew_max} at work here, and each one helps only the place they work in. A gardener works in one place at a time.</p>`
+              + (crewHere.length ? crewHere.map(x => gard(x, true)).join('') : '<p class="muted g-small">Nobody works here yet: bring someone from the shed.</p>')
+              + (elsewhere.length ? `<div class="g-small muted g-shed-head">🗺️ Working elsewhere</div><p class="muted g-small">${elsewhere.join('<br>')}</p>` : '')
               + (shed.length ? `<div class="g-small muted g-shed-head">🛖 In the shed</div>` + shed.map(x => gard(x, false)).join('') : '')
             : '<p class="muted g-small">None yet. Gardeners are the Sauce-o-Matic\'s legendaries: each one moves in and helps.</p>';
         $('gLog').innerHTML = st.log.length ? st.log.map(l => `<li>${esc(l.text)} <span class="muted">${new Date(l.at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></li>`).join('')

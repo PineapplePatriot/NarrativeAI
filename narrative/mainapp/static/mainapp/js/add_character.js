@@ -102,12 +102,12 @@ if (location.hash === '#spritesSection') {
     if (mult) { mult.addEventListener('change', showFor); showFor(); }
     const prefix = () => (!forWrap.hidden && document.getElementById('spriteFor').value) ? 'photo_second' : 'photo';
 
-    async function make(mood, second = prefix() === 'photo_second') {
+    async function make(mood, second = prefix() === 'photo_second', extra = {}) {
         const resp = await fetch(box.dataset.url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-CSRFToken': decodeURIComponent(cookie('csrftoken') || '') },
             body: JSON.stringify({ emotion: mood, second, note: document.getElementById('spriteNote')?.value || '',
-                                   model: document.getElementById('spriteModel').value || null }),
+                                   model: document.getElementById('spriteModel').value || null, ...extra }),
         });
         const data = await resp.json();
         if (!resp.ok) throw new Error(data.error || 'Something went wrong.');
@@ -150,6 +150,42 @@ if (location.hash === '#spritesSection') {
     };
 
     // ↻ next to one mood picture: redraw just that one (a few cents), when only one came out wrong
+    // On the neutral picture: ↻ draw it again from the description, ✎ change this one by their directions
+    function addNeutralTools(groupEl) {
+        const name = groupEl.dataset.fieldName || '';
+        const m = name.match(/^(photo|photo_second)_neutral$/);
+        if (!m || groupEl.querySelector('.sprite-neutral-tools')) return;
+        const second = m[1] === 'photo_second';
+        const wrap = document.createElement('div');
+        wrap.className = 'sprite-neutral-tools';
+        wrap.innerHTML = `<button type="button" class="sprite-redo" data-n="redo" title="Draw the neutral picture again from the description (a few cents)">↻ Redo from the description</button>
+            <button type="button" class="sprite-redo" data-n="edit" title="Keep this picture and change only what you describe (a few cents)">✎ Change this picture</button>`;
+        const sync = () => { wrap.hidden = !hasPicture(name); };
+        sync();
+        wrap.addEventListener('click', async e => {
+            const b = e.target.closest('[data-n]');
+            if (!b) return;
+            let extra = {};
+            if (b.dataset.n === 'edit') {
+                const said = window.NADialog && NADialog.prompt
+                    ? await NADialog.prompt('What should change? Everything else stays the same. For example: a red scarf, shorter hair, a softer smile.', '', { title: '✎ Change the neutral picture' })
+                    : prompt('What should change? Everything else stays the same.');
+                if (!said || !String(said).trim()) return;
+                extra = { edit: true, note: String(said).trim() };
+            } else if (!(window.NADialog ? await NADialog.confirm('Draw the neutral picture again from the description? The one you have now is replaced.', { title: '↻ Redo the neutral picture', ok: 'Redo' })
+                         : confirm('Draw the neutral picture again from the description? The one you have now is replaced.'))) return;
+            busy(true); wrap.querySelectorAll('button').forEach(x => { x.disabled = true; });
+            status.textContent = b.dataset.n === 'edit' ? 'Changing the neutral picture… (about 15 seconds)' : 'Drawing the neutral picture again… (about 15 seconds)';
+            try {
+                await make('neutral', second, extra);
+                status.textContent = 'Done, and saved. The moods were made from the old one: redo them (step 2, tick "also redo") if they should match.';
+            } catch (err) { status.textContent = `Couldn't make it: ${err.message}`; }
+            busy(false); wrap.querySelectorAll('button').forEach(x => { x.disabled = false; }); sync();
+        });
+        (groupEl.querySelector('.file-preview') || groupEl).after(wrap);
+    }
+    document.querySelectorAll('[data-field-name$="_neutral"]').forEach(addNeutralTools);
+
     function addRedo(groupEl) {
         const name = groupEl.dataset.fieldName || '';
         const m = name.match(/^(photo|photo_second)_(\w+)$/);

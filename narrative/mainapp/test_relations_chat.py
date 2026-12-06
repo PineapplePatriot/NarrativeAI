@@ -61,10 +61,27 @@ class MatrixChatTests(TestCase):
             data = self.post(action="update_relations")
         pairs = {p["pair"]: p for p in data["pairs"]}
         self.assertEqual(pairs["Mara→Ana"]["impression"]["text"], "keeps her word")
-        self.assertNotIn("Ana→Mara", pairs)
+        self.assertEqual(pairs["Ana→Mara"]["impression"]["text"], "")  # the user's own: theirs to play
         data = self.post(action="relations_impression", pair="Mara→Ana", text="a soft touch, for a thief")
         mara = next(p for p in data["pairs"] if p["pair"] == "Mara→Ana")
         self.assertEqual((mara["impression"]["text"], mara["impression"]["hand"]), ("a soft touch, for a thief", True))
+
+    def test_a_couple_from_the_card_starts_as_lovers_and_can_start_over(self):
+        self.c.description = "Mara and Ana have been married for ten years."
+        self.c.save()
+        self.post(action="relations_settings", scope="mine", view="director")
+        seed = json.dumps({"pairs": [{"feeler": "Mara", "other": "Ana", "kind": "committed", "quote": "married for ten years"}]})
+        with mock.patch("mainapp.ai_client.complete", side_effect=[seed, json.dumps({"events": []})]) as call:
+            data = self.post(action="update_relations")
+        self.assertEqual(call.call_count, 2)  # the starting point once, then the usual read
+        mara = next(p for p in data["pairs"] if p["pair"] == "Mara→Ana")
+        self.assertEqual((mara["mode"], mara["start"]), ("committed", "married or a long-term couple"))
+        with mock.patch("mainapp.ai_client.complete", return_value=json.dumps({"events": []})) as call:
+            self.post(action="update_relations")
+        self.assertEqual(call.call_count, 1)  # nobody new: no second read
+        with mock.patch("mainapp.ai_client.complete", return_value=seed):
+            data = self.post(action="relations_reseed")
+        self.assertEqual(next(p for p in data["pairs"] if p["pair"] == "Mara→Ana")["mode"], "committed")
 
     def test_story_memory_gives_way_to_the_matrix(self):
         from mainapp import story_memory as M

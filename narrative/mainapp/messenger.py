@@ -1409,8 +1409,7 @@ def active_model_texting_rules(user):
     from mainapp import model_profiles
     model_id = ""
     try:
-        conn_prof = ai_client.main_profile(user)
-        model_id = (conn_prof.model if conn_prof else "") or ""
+        model_id = ai_client.resolve(user, "screen")[1] or ""  # Screen's own model if it has one, else the chat's
     except Exception:
         model_id = ""
     prof = model_profiles.for_style(model_id) if model_id else None
@@ -1684,7 +1683,7 @@ def build_messenger_prompt(user, thread, extra_instruction=""):
     tex = texture.for_reply(user, [str(m.get("text") or "") for m in data["messages"][-4:]])
     messages.append({"role": "user", "content": reminder + ("\n" + avoid if avoid else "") + ("\n" + tex if tex else "")})
     try:
-        _, model = ai_client.resolve(user, "chat")
+        _, model = ai_client.resolve(user, "screen")
     except Exception:
         model = ""
     from mainapp import presets
@@ -2712,10 +2711,10 @@ def redo_message(user, thread, message_id, note=""):
     finally:
         thread.data = saved
     params = {"max_tokens": 600, "temperature": 0.9}
-    _, chat_model = ai_client.resolve(user, "chat")
+    _, chat_model = ai_client.resolve(user, "screen")
     if thinking.needs_leash(chat_model, samplers.thinking_now(user)):
         prompt_messages, params = thinking.leash(prompt_messages, params)
-    raw = ai_client.complete(user, "chat", prompt_messages, **params)
+    raw = ai_client.complete(user, "screen", prompt_messages, **params)
     _, text = thinking.split(raw or "")
     text = strip_stage_directions(re.sub(r"^\s*" + re.escape(sender) + r"\s*:\s*", "", text.strip(), flags=re.I)).strip()
     if not text:
@@ -3341,15 +3340,15 @@ def generate_turn(user, thread, extra_instruction="", auto_check_in=False):
     prompt_messages = build_messenger_prompt(user, thread, extra_instruction=extra_instruction)
     from mainapp import samplers, thinking
     params = {"max_tokens": 1200, "temperature": 0.85}
-    _, chat_model = ai_client.resolve(user, "chat")
+    _, chat_model = ai_client.resolve(user, "screen")
     plain_messages, plain_params = prompt_messages, params
     if thinking.needs_leash(chat_model, samplers.thinking_now(user)):  # MiMo: think briefly, then text (as in the chat)
         prompt_messages, params = thinking.leash(prompt_messages, params)
-    raw_reply = ai_client.complete(user, "chat", prompt_messages, **params)
+    raw_reply = ai_client.complete(user, "screen", prompt_messages, **params)
     _, raw_reply = thinking.split(raw_reply or "")  # thinking written inside the reply isn't a text message
     if not raw_reply.strip():  # all thinking, no text: once more, with thinking off (or more room), before giving up
         log.info("messenger: a reply was all thinking; trying once more without it")
-        raw_reply = ai_client.complete(user, "chat", plain_messages, **thinking.without_thinking(chat_model, plain_params))
+        raw_reply = ai_client.complete(user, "screen", plain_messages, **thinking.without_thinking(chat_model, plain_params))
         _, raw_reply = thinking.split(raw_reply or "")
     if not raw_reply.strip():
         raise ai_client.AIError("The model used its whole answer thinking and sent no text. Press ↻ Try again.")

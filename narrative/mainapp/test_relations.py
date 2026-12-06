@@ -196,3 +196,32 @@ class FirstImpressionTests(SimpleTestCase):
         self.assertIsNone(page["pairs"][0]["impression"])
         self.assertEqual(page["axes"]["E"]["plain"], "Desire")
         self.assertEqual(R.public(self.s, "director", "Ana")["pairs"][0]["impression"]["text"], "secretly kind")
+
+
+class StartingPointTests(SimpleTestCase):
+    def test_an_established_couple_starts_as_lovers(self):
+        s = R.empty()
+        text = "Card: Mara. Mara and Ana have been together for three years and share a flat."
+        raw = {"pairs": [{"feeler": "Mara", "other": "Ana", "kind": "lovers", "quote": "together for three years"},
+                         {"feeler": "Ana", "other": "Mara", "kind": "committed", "quote": "made up"}]}
+        kinds = R.check_seeds(raw, [("Mara", "Ana"), ("Ana", "Mara")], text)
+        self.assertEqual(kinds, {("Mara", "Ana"): "lovers"})  # no quote, no claim
+        pair = R.seed_pair(s, "Mara", "Ana", kinds[("Mara", "Ana")])
+        self.assertEqual(R.mode(pair, turn=s["turn"]), "lovers")
+        self.assertEqual(pair["dam"]["L"], "open")
+        self.assertTrue(pair["settled"])
+        R.seed_pair(s, "Ana", "Mara", None, {"route": "enemies"})  # unknown: the card's route, as before
+        self.assertEqual(R.values(s["pairs"]["Ana→Mara"])["Ec"], 9)
+        self.assertEqual(R.public(s, "director", "Ana")["pairs"][0]["start"], "established lovers")
+
+    def test_the_cards_own_feelings_still_win(self):
+        s = R.empty()
+        pair = R.seed_pair(s, "Mara", "Ana", "friends", {"matrix": {"Pt": 12}})
+        self.assertEqual(R.values(pair)["Pt"], 12)
+        self.assertEqual(R.values(pair)["Ph"], 11)
+
+    def test_missing_pairs_by_scope(self):
+        s = R.empty()
+        R.ensure_pair(s, "Mara", "Ana")
+        self.assertEqual(R.missing_pairs(s, ["Mara", "Ilya", "Ana"], "Ana", "mine"), [("Ilya", "Ana"), ("Ana", "Mara"), ("Ana", "Ilya")])
+        self.assertEqual(len(R.missing_pairs(s, ["Mara", "Ilya", "Ana"], "Ana", "all")), 5)

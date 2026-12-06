@@ -122,6 +122,25 @@
         }
         return PICS[src];
     }
+    // An emoji with its colour filter, drawn once per size and reused: a filter on every single draw was what made a
+    // full wall lag (thousands of splats, each filtered again on every repaint)
+    const GLYPHS = new Map();
+    function glyph(k, f, px) {
+        const key = k + '|' + (f || '') + '|' + px;
+        let im = GLYPHS.get(key);
+        if (im) return im;
+        im = document.createElement('canvas');
+        im.width = im.height = Math.ceil(px * 1.5);
+        const o = im.getContext('2d');
+        o.font = `${px}px ${EMOJI}`;
+        o.textAlign = 'center';
+        o.textBaseline = 'middle';
+        if (f) o.filter = f;
+        o.fillText(k, im.width / 2, im.height / 2);
+        if (GLYPHS.size > 300) GLYPHS.delete(GLYPHS.keys().next().value);
+        GLYPHS.set(key, im);
+        return im;
+    }
     function draw(g, sp) {
         const rnd = rng(sp.seed || 1), r = sp.r, t = sp.t || 'splat';
         g.save();
@@ -148,14 +167,14 @@
             g.globalAlpha = 1;
             g.translate(sp.x, sp.y);
             g.rotate(sp.rot || 0);
-            g.font = `${Math.round(r * (t === 'stamp' ? 1.6 : 1.05))}px ${EMOJI}`;
-            g.textAlign = 'center';
-            g.textBaseline = 'middle';
-            if (sp.f) g.filter = sp.f;
             if (String(sp.k).startsWith('/static/')) {  // a skin drawn from a picture (the snow globe)
+                if (sp.f) g.filter = sp.f;
                 const pic = picture(sp.k), size = Math.round(r * (t === 'stamp' ? 1.8 : 1.2));
                 if (pic.complete && pic.naturalWidth) g.drawImage(pic, -size / 2, -size / 2, size, size);
-            } else g.fillText(sp.k, 0, 0);
+            } else {
+                const im = glyph(sp.k, sp.f, Math.round(r * (t === 'stamp' ? 1.6 : 1.05)));
+                g.drawImage(im, -im.width / 2, -im.height / 2);
+            }
         }
         g.restore();
     }

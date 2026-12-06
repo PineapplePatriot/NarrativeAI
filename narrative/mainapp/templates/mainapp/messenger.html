@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Screen Hub · Messenger — Narrative AI</title>
   <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=9">
-  <link rel="stylesheet" href="{% static 'mainapp/css/messenger.css' %}?v=43">
+  <link rel="stylesheet" href="{% static 'mainapp/css/messenger.css' %}?v=44">
   <link rel="stylesheet" href="{% static 'mainapp/css/subtext.css' %}?v=1">
   <link rel="stylesheet" href="{% static 'mainapp/css/vn_scenes.css' %}?v=26">
   <link rel="stylesheet" href="{% static 'mainapp/css/screen_home.css' %}?v=3">
@@ -147,12 +147,12 @@
         <div class="tg-sticker-tray" id="tgStickerTray">
           <div class="tg-tray-header">
             <span>🎭 Stickers & Moods</span>
-            <div style="display:flex; gap:6px;">
-              <button type="button" class="tg-fmt-btn" onclick="TG.toggleStickerIdea()" title="A sticker from your own idea">✨ Make a sticker</button>
+            <button type="button" class="tg-fmt-btn tg-tray-close" onclick="TG.toggleStickerTray(false)" title="Close">✕</button>
+            <div class="tg-tray-actions">
+              <button type="button" class="tg-fmt-btn" onclick="TG.toggleStickerIdea()" title="A sticker from your own idea">✨ Make one</button>
               <button type="button" class="tg-fmt-btn" onclick="TG.makeStickerPack()" title="Draw a sticker pack in their texting look, one sticker at a time">🎨 Make a pack</button>
               <button type="button" class="tg-fmt-btn" onclick="TG.importTelegramPack()" title="Add a Telegram sticker pack by its link">📥 Telegram pack</button>
-              <button type="button" class="tg-fmt-btn" onclick="document.getElementById('customStickerUpload').click()">+ Upload Sticker</button>
-              <button type="button" class="tg-fmt-btn" onclick="TG.toggleStickerTray(false)">✕</button>
+              <button type="button" class="tg-fmt-btn" onclick="document.getElementById('customStickerUpload').click()" title="Upload a picture as a sticker">⬆ Upload</button>
             </div>
           </div>
           <div class="tg-sticker-idea" id="tgStickerIdea" hidden>

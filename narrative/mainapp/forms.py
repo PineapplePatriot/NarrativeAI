@@ -112,6 +112,11 @@ class AddCharacterForm(forms.ModelForm):
         if self.instance and self.instance.pk:
             now = story_direction.of_card(self.instance)
             self.fields['direction_main'].initial, self.fields['direction_second'].initial = now["main"], now["second"]
+            own = story_direction.chats_with_own(self.instance)
+            if own:
+                self.fields['direction_main'].help_text = (
+                    "Every chat that doesn't pick its own. Picked in the chat itself (⚙ This chat): "
+                    + "; ".join(f"{title}: {label}" for title, label in own) + ".")
         self.order_fields(['is_mult', 'second_name', 'name', 'description', 'scenario', 'direction_main', 'direction_second'])
         if user is not None:
             self.fields['worldbook'].queryset = Worldbook.objects.filter(author=user)

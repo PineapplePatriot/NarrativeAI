@@ -305,7 +305,11 @@
             <span class="na-tom-bit" style="--r:${Math.round(Math.random() * 360)}deg;${lk.filter ? 'filter:' + lk.filter : ''}">${face(s)}</span>`;
         document.body.appendChild(el);
         setTimeout(() => el.remove(), 1600);
+        // held down, the throws come faster than they fade: the oldest go early, so the screen never piles up
+        const all = document.querySelectorAll('.na-tom-splat');
+        for (let i = 0; i < all.length - MAX_SPLATS; i++) all[i].remove();
     }
+    const MAX_SPLATS = 18;
     function throwOne(from, wild = false) {
         const s = skin();
         const to = spot();

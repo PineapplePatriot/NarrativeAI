@@ -637,6 +637,15 @@ class TaskRoutingTests(TestCase):
         TaskSetting.objects.create(user=self.user, task="summary", profile=self.cheap)  # another connection: its own
         self.assertEqual(resolve(self.user, "summary"), (self.cheap, "small/model"))
 
+    def test_screen_follows_the_chat_unless_it_has_its_own(self):
+        from mainapp.ai_client import resolve
+        from users.models import TaskSetting
+        TaskSetting.objects.create(user=self.user, task="chat", profile=self.main, model="big/other")
+        self.assertEqual(resolve(self.user, "screen"), (self.main, "big/other"))
+        TaskSetting.objects.create(user=self.user, task="screen", profile=self.cheap)
+        self.assertEqual(resolve(self.user, "screen"), (self.cheap, "small/model"))
+        self.assertEqual(resolve(self.user, "chat"), (self.main, "big/other"))  # the chat page keeps its own
+
     def test_bulba_reads_each_model_by_its_own_name(self):
         """A model missing from our list (Gemini 4 Neon) is named as itself, not as its nearest relative."""
         from mainapp.bulba import connections
@@ -4145,6 +4154,32 @@ class SpriteMakerTests(ChatPromptTests):
         with mock.patch("mainapp.ai_client.requests.post", side_effect=fake):  # ↻ a redo with their note
             self.client.post(url, json.dumps({"emotion": "happy", "note": "her eyes are green"}), content_type="application/json")
         self.assertIn("her eyes are green", json.dumps(seen[-1]["messages"]))
+
+    def test_change_the_neutral_picture_by_directions(self):
+        import base64
+        from unittest import mock
+        from django.core.files.base import ContentFile
+        url = reverse("character_sprite", args=[self.character.slug])
+        none = self.client.post(url, json.dumps({"emotion": "neutral", "edit": True, "note": "a red scarf"}), content_type="application/json")
+        self.assertEqual(none.status_code, 400)  # nothing to change yet
+        self.character.photo_neutral.save("rose.png", ContentFile(b"\x89PNG old"), save=True)
+        seen = []
+        def fake(u, headers=None, json=None, timeout=None, **kw):
+            seen.append(json)
+            r = mock.Mock(status_code=200)
+            r.json.return_value = {"choices": [{"message": {"content": "", "images": [
+                {"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(b"\x89PNG scarf").decode()}}]}}]}
+            return r
+        with mock.patch("mainapp.ai_client.requests.post", side_effect=fake):
+            data = self.client.post(url, json.dumps({"emotion": "neutral", "edit": True, "note": "a red scarf"}),
+                                    content_type="application/json").json()
+        self.assertEqual(data["field"], "photo_neutral")
+        content = seen[0]["messages"][0]["content"]
+        self.assertEqual(content[1]["type"], "image_url")  # starts from the picture they have
+        self.assertIn("a red scarf", content[0]["text"])
+        self.character.refresh_from_db()
+        with self.character.photo_neutral.open("rb") as f:
+            self.assertEqual(f.read(), b"\x89PNG scarf")
 
     def test_needs_a_neutral_picture(self):
         url = reverse("character_sprite", args=[self.character.slug])

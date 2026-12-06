@@ -93,3 +93,52 @@ class FoundDishOrderTests(TestCase):
                 seen |= {o.get("dish") for o in g["orders"]}
         self.assertIn(K.RECIPES["pizza"]["name"], seen)
         self.assertNotIn(K.RECIPES["apple_pie"]["name"], seen)  # not found yet
+
+
+class FarCrewTests(TestCase):
+    """🧑‍🌾 Each place has its own crew of up to three; a gardener works in one place at a time."""
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="farmer3", password="pw12345!")
+        self.client.force_login(self.user)
+        items = {"seed_tomato": 3, "gardener_farmer": 1, "gardener_frog": 1, "gardener_witch": 1, "gardener_robot": 1}
+        self.score = TomatoScore.objects.create(
+            user=self.user, machine={"items": items, "crew": ["gardener_mine", "gardener_frog", "gardener_witch"]},
+            garden={"house": {"stage": 7, "begun": 1, "have": {}}, "log": []})
+        quiet_garden(self)
+        p = mock.patch.object(H, "ENABLED", True)
+        p.start(); self.addCleanup(p.stop)
+
+    def do(self, **body):
+        return self.client.post(reverse("tomato_garden_state"), json.dumps(body), content_type="application/json")
+
+    def test_a_crew_of_their_own_in_the_field(self):
+        ids = lambda xs: [x["id"] for x in xs]
+        state = self.do(action="plant", area="field", x=0, y=0, id="seed_tomato").json()
+        slow = next(t for t in state["tiles"] if t["area"] == "field")["rate"]
+        self.assertEqual(state["crews"]["field"], [])
+        self.assertIn("gardener_farmer", ids(state["shed"]))
+        state = self.do(action="crew", id="gardener_farmer", on=True, area="field").json()
+        self.assertEqual(ids(state["crews"]["field"]), ["gardener_farmer"])
+        self.assertNotIn("gardener_farmer", ids(state["shed"]))
+        self.assertEqual(ids(state["gardeners"]), ["gardener_mine", "gardener_frog", "gardener_witch"])  # the cottage's: as was
+        self.assertGreater(next(t for t in state["tiles"] if t["area"] == "field")["rate"], slow * 1.2)  # helps the field...
+        self.do(action="plant", area="home", x=0, y=0, id="seed_tomato")
+        state = self.do(action="plant", area="home", x=1, y=0, id="seed_tomato").json()
+        home = next(t for t in state["tiles"] if t["area"] == "home" and t["x"] == 1)
+        self.assertLess(home["rate"], 1.3 / (G.CROPS["seed_tomato"]["hours"] * 3600))  # ...not the cottage garden
+        # no doubles: the frog already works at the cottage
+        resp = self.do(action="crew", id="gardener_frog", on=True, area="field")
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("already works", resp.json()["error"])
+        self.do(action="crew", id="gardener_frog", on=False)  # to the shed, then out to the field
+        state = self.do(action="crew", id="gardener_frog", on=True, area="field").json()
+        self.assertEqual(ids(state["crews"]["field"]), ["gardener_farmer", "gardener_frog"])
+        self.assertEqual(ids(state["gardeners"]), ["gardener_mine", "gardener_witch"])
+        self.do(action="crew", id="gardener_robot", on=True, area="field")
+        self.do(action="crew", id="gardener_witch", on=False)
+        resp = self.do(action="crew", id="gardener_witch", on=True, area="field")  # three at most per place
+        self.assertEqual(resp.status_code, 400)
+        state = self.do(action="crew", id="gardener_farmer", on=False).json()  # back to the shed, from wherever
+        self.assertEqual(ids(state["crews"]["field"]), ["gardener_frog", "gardener_robot"])
+        self.assertIn("gardener_farmer", ids(state["shed"]))
+        self.assertEqual(self.do(action="crew", id="gardener_witch", on=True, area="orchard").status_code, 400)  # not built

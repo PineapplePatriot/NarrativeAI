@@ -324,6 +324,25 @@ def _summarize_pieces(user, messages, start, earlier=""):
     return pieces
 
 
+def _seed_relations(user, character, chat_state, messages, state, cast, user_name, scope):
+    """💞 Pairs the matrix hasn't met yet start where they already stand: one small read of the card and the story
+    picks a kind from relations.STARTS (with a quote), code turns it into numbers. No call when nobody is new."""
+    pairs = relations.missing_pairs(state, [*cast, user_name], user_name, scope)
+    if not pairs:
+        return {}
+    card = "\n".join(x for x in (f"Card: {character.name}", str(character.description or "")[:4000],
+                                  f"Scenario: {character.scenario}" if getattr(character, "scenario", "") else "") if x)
+    story = _story_text(user, chat_state, len(messages)) or ""
+    recent = "\n\n".join(f"{user_name if m[0] == 'user' else character.name}: {m[2]}" for m in messages[-12:])[-6000:]
+    context = f"{card}\n\nStory so far:\n{str(story)[:4000]}\n\nLatest messages:\n{recent}".replace("{{user}}", user_name).replace("{{char}}", character.name)
+    raw = ai_client.complete(user, "trackers", relations.seed_messages(pairs, context), temperature=0.2,
+                             response_format={"type": "json_object"})
+    kinds = relations.check_seeds(raw, pairs, context)
+    for a, b in pairs:
+        relations.seed_pair(state, a, b, kinds.get((a, b)), cast.get(a))
+    return kinds
+
+
 def _story_text(user, chat_state, count):
     """What the model reads as the story so far: story memory or the manual summary (the chat's mode), after what
     the chats linked to this one remember (🔗, oldest first)."""
@@ -1584,6 +1603,10 @@ def _chat(request, slug):
                 story_direction.set_chat(holder, data["set"] if isinstance(data["set"], dict) else None)
                 chat_state["direction"] = holder.get("direction")
                 save_messages(messages)
+                # A card still on Flexible takes the chat's pick too, so the edit page shows it (a card with its own keeps it)
+                if (holder.get("direction") and holder["direction"].get("main") and character.author_id == request.user.id
+                        and not story_direction.of_card(character)["main"] and not isinstance(data.get("card"), dict)):
+                    story_direction.set_card(character, holder["direction"])
             if isinstance(data.get("card"), dict):  # the card's own (every chat that doesn't pick one)
                 story_direction.set_card(character, data["card"])
             now = story_direction.of_chat({"direction": chat_state["direction"]}, character)
@@ -1591,7 +1614,8 @@ def _chat(request, slug):
                                  "label": story_direction.label_of(now), "choices": story_direction.choices()})
 
         # --- 💞 The relationship matrix (mainapp/relations.py) ---
-        elif action in ("relations", "update_relations", "relations_settings", "relations_hand", "relations_impression"):
+        elif action in ("relations", "update_relations", "relations_settings", "relations_hand", "relations_impression",
+                        "relations_reseed"):
             rel_settings = relations.settings_of(request.user)
             if action == "relations_settings":
                 rel_settings = relations.save_settings(request.user, data.get("scope"), data.get("view"))
@@ -1612,9 +1636,24 @@ def _chat(request, slug):
                     return JsonResponse({"success": False, "error": str(e)}, status=400)
                 chat_state["relations"] = state
                 save_messages(messages)
+            elif action == "relations_reseed" and rel_settings["scope"] != "off":
+                # ↺ start over from where things stand in the card and the story (a chat that began as strangers)
+                cast = relations.cast_of(character)
+                state = {**relations.empty(), "turn": state["turn"]}
+                try:
+                    _seed_relations(request.user, character, chat_state, messages, state, cast, user_name, rel_settings["scope"])
+                except ai_client.AIError as e:
+                    return JsonResponse({"success": False, "error": str(e)})
+                chat_state["relations"] = state
+                chat_state["relation_history"] = relations.snapshot(chat_state["relation_history"], state, len(messages))
+                save_messages(messages)
             elif action == "update_relations" and rel_settings["scope"] != "off":
                 cast = relations.cast_of(character)
                 people = [*cast, user_name]
+                try:  # people the matrix meets for the first time start where they already stand
+                    _seed_relations(request.user, character, chat_state, messages, state, cast, user_name, rel_settings["scope"])
+                except ai_client.AIError:
+                    pass  # they start as the card's route says; the next reply tries again
                 last_ai = next((i for i in range(len(messages) - 1, -1, -1) if messages[i][0] == "assistant"), None)
                 if last_ai is not None:
                     start = next((i for i in range(last_ai - 1, -1, -1) if messages[i][0] == "user"), last_ai)
@@ -3923,7 +3962,19 @@ def _make_sprite(request, obj, prefix, who, looks, base_name):
         extra = True
     neutral = getattr(obj, f"{prefix}_neutral")
     reference, kind = None, "image/png"
-    if emotion == "neutral":  # the first picture, from the words (no picture to start from)
+    note_now = " ".join(str(data.get("note") or "").split())[:500]
+    if emotion == "neutral" and data.get("edit"):  # ✎ change the neutral picture they have, by their directions
+        if not neutral:
+            return JsonResponse({"error": "There's no neutral picture to change yet: make or upload one first."}, status=400)
+        if not note_now:
+            return JsonResponse({"error": "Say what to change in the picture."}, status=400)
+        with neutral.open("rb") as f:
+            reference = f.read()
+        kind = "image/png" if reference.startswith(b"\x89PNG") else "image/webp" if reference[:4] == b"RIFF" else "image/jpeg"
+        prompt = (f"This is {who}. Make the same picture again, changing only what the note below asks for; keep "
+                  f"everything else as it is (the same person, face, art style, framing and calm neutral expression, "
+                  f"unless the note says otherwise). No text, no borders, no extra people.")
+    elif emotion == "neutral":  # the first picture, from the words (no picture to start from)
         looks = "\n".join(t for t in (*looks, str(data.get("hint") or "")[:600]) if str(t or "").strip())
         if not looks.strip():
             return JsonResponse({"error": "Write the description first (how they look helps most), "
