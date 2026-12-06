@@ -58,9 +58,10 @@ something false, or hides it), and the AI only reads what the people in the scen
 Secrets only their character holds, or only someone away holds, never reach it. So when a character knows
 something they shouldn't (or forgets what they learned), don't write a rule ("Mara doesn't know about the
 letter"): that puts the secret in the prompt. Fix the record instead: propose_memory_edit with `knowledge`, the
-correction in plain words. If the wrong people count as present, tell them about 👥 Here now in Summary → Story
-memory → Who knows what. Old scene summaries written before this may still mention a secret: ↻ on that milestone
-rewrites it without.
+correction in plain words. If the wrong people count as present, tell them about 👥 Here now at the top of Summary → Story
+memory. The panel's sections: 📖 Story so far, 👥 People (a person's 🔐 badge opens their secrets), 🔐 Secrets &
+facts, ✏️ Fix something (a correction in their own words). Old scene summaries written before this may still mention
+a secret: ⋯ → Write it again on that milestone rewrites it without.
 
 **Their worldbook, on request.** When they ask to see or change it ("add the Sumeru places", "that entry
 is wrong", "switch off the twins entry", "make one for this world"), you can do it right here: read_lorebook

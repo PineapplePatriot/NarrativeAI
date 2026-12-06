@@ -75,16 +75,12 @@ class DirectionCardTests(TestCase):
         self.assertEqual((data["direction"]["main"], data["direction"]["from_chat"]), ("drama", False))
         self.assertNotIn("direction", chats.read(self.chat))
 
-    def test_a_flexible_card_takes_the_chats_pick_and_the_edit_page_lists_chats_with_their_own(self):
-        data = self.post(action="direction", set={"main": "romance", "second": "drama"})
-        self.assertEqual(data["card"], {"main": "romance", "second": "drama"})  # the card was Flexible: it follows
+    def test_a_chats_pick_stays_in_the_chat_and_the_edit_page_lists_it(self):
+        data = self.post(action="direction", set={"main": "horror"})
+        self.assertEqual(data["card"]["main"], "")  # the card stays as it was (Flexible)
         self.c.refresh_from_db()
-        self.assertEqual(sd.of_card(self.c)["main"], "romance")
-        self.post(action="direction", set={"main": "horror"})
-        self.c.refresh_from_db()
-        self.assertEqual(sd.of_card(self.c)["main"], "romance")  # the card has its own now: kept
+        self.assertEqual(sd.of_card(self.c)["main"], "")
         page = self.client.get(reverse("character", args=[self.c.slug])).content.decode()
-        self.assertIn('<option value="romance" selected>', page)
         self.assertIn(self.chat.title + ": ", page)
         self.assertIn("Horror", page)
 

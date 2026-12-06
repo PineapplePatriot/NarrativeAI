@@ -1603,10 +1603,6 @@ def _chat(request, slug):
                 story_direction.set_chat(holder, data["set"] if isinstance(data["set"], dict) else None)
                 chat_state["direction"] = holder.get("direction")
                 save_messages(messages)
-                # A card still on Flexible takes the chat's pick too, so the edit page shows it (a card with its own keeps it)
-                if (holder.get("direction") and holder["direction"].get("main") and character.author_id == request.user.id
-                        and not story_direction.of_card(character)["main"] and not isinstance(data.get("card"), dict)):
-                    story_direction.set_card(character, holder["direction"])
             if isinstance(data.get("card"), dict):  # the card's own (every chat that doesn't pick one)
                 story_direction.set_card(character, data["card"])
             now = story_direction.of_chat({"direction": chat_state["direction"]}, character)
