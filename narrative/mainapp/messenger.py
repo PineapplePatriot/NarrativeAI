@@ -1035,7 +1035,20 @@ def send_reminders(user, thread):
         return 0
     for e in due:
         e["done"] = True
+    calls = [e for e in due if e.get("call")]
+    for e in calls:  # 📞 a call at this time: they ring (no text, no model call)
+        who = next((c for c in thread.characters.all() if c.name == e.get("by") or char_profile(c)["display_name"] == e.get("by")),
+                   None) or thread.characters.first()
+        if who is not None:
+            data["messages"].append({"id": uuid.uuid4().hex[:10], "role": "system", "ts": time.time(),
+                                     "time": timezone.localtime().strftime("%H:%M"),
+                                     "text": f"📞 {char_profile(who)['display_name']} is calling" + (f": {e.get('title')}" if e.get("title") else ""),
+                                     "call_ring": {"slug": who.slug, "about": e.get("notes") or e.get("title") or "", "at": time.time()}})
+            data["unread"] = int(data.get("unread") or 0) + 1
+    due = [e for e in due if not e.get("call")]
     save_thread_data(thread, data)  # first: a slow or failed reply never sends the same reminder twice
+    if not due:
+        return len(calls)
     titles = "; ".join(f"{e.get('title')}" + (f" ({e['notes']})" if e.get("notes") else "") for e in due)
     try:
         generate_turn(user, thread, extra_instruction=(
@@ -1541,6 +1554,7 @@ TEXTING_SAFEGUARDS = """MESSENGER MEDIUM & FRANKENSTEIN DIALOGUE SAFEGUARDS:
    - Very rarely (a new haircut, a big change in their life, a mood that lasts), change their profile picture: `[AVATAR: what the new picture shows]`. Most people do this every few months; only when it truly fits.
    - Update their own Telegram bio or post a status story when something changes: `[BIO: new bio text]` or `[STATUS: 🧪 | short status update]`, with a picture if it fits: `[STATUS: 🧪 | short text | PHOTO: what the picture shows]`.
    - Schedule a real-time event/reminder: `[EVENT: Title at HH:MM | short note]`.
+   - Call {user} (a voice call, rarely: when talking beats texting, or {user} asked): `[CALL: now | what about]`, or set one for later: `[CALL: 20:00 | what about]`. Their phone rings then.
    - Send {user} an email (only when something really belongs in an email: details, a list, a long apology, a document, or they said they'd email it): `[EMAIL: subject | what it's about]`. The email itself arrives in Mail a few minutes later; the text bubble can say so ("sending it now", "check your mail") or say nothing."""
 
 
@@ -1774,6 +1788,13 @@ def build_messenger_prompt(user, thread, extra_instruction=""):
         letters_seen = ""
     if letters_seen:
         sys_content += "\n\n" + letters_seen.replace("{user}", u_name)
+    try:  # 📞 the last call: it happened, they remember it
+        from mainapp import calls
+        last_call = calls.chat_block(thread)
+    except Exception:
+        last_call = ""
+    if last_call:
+        sys_content += "\n\n" + last_call
     lore = lore_block(chars, delivered(data["messages"]))
     if lore:  # 📚 this setup's worldbook, the entries that apply now
         sys_content += "\n\n" + lore
@@ -1888,6 +1909,7 @@ RE_GROUP_AVATAR = re.compile(r"\[\s*GROUP[_ ]AVATAR\s*:\s*(.+?)\s*\]", re.I)
 AVATAR_EVERY = 5 * 86400  # 🖼️ a character changes their own profile picture at most once in 5 days
 RE_STATUS = re.compile(r"\[\s*STATUS\s*:\s*(?:([^|\]]+?)\s*\|\s*)?(.+?)\s*\]", re.I)
 RE_EMAIL = re.compile(r"\[\s*E-?MAIL\s*:\s*([^|\]]+?)(?:\s*\|\s*(.+?))?\s*\]", re.I)
+RE_CALL = re.compile(r"\[\s*CALL\s*:\s*([^|\]]+?)(?:\s*\|\s*(.+?))?\s*\]", re.I)
 RE_EVENT = re.compile(r"\[\s*EVENT\s*:\s*([^|\]]+?)(?:\s*\|\s*(.+?))?\s*\]", re.I)
 
 
@@ -2164,7 +2186,7 @@ def parse_ai_reply(raw_text, chars, is_group=False):
         if sp_match:
             candidate_name = sp_match.group(1).strip()
             # Ensure it's not a tag like [VOICE: ...] or http:
-            if candidate_name.upper() not in ("REACT", "STICKER", "VOICE", "PHOTO", "TEASE", "FILE", "BIO", "AVATAR", "STATUS", "EVENT", "HTTP", "HTTPS"):
+            if candidate_name.upper() not in ("REACT", "STICKER", "VOICE", "PHOTO", "TEASE", "FILE", "BIO", "AVATAR", "STATUS", "EVENT", "HTTP", "HTTPS", "EMAIL", "CALL"):
                 matched = _match_speaker(chars, candidate_name)
                 if matched:
                     current_char = matched
@@ -2218,6 +2240,14 @@ def parse_ai_reply(raw_text, chars, is_group=False):
                 new_events.append({"id": uuid.uuid4().hex[:8], "title": ev_title, "when": ev_title, "notes": ev_notes,
                                    "done": False, "by": current_char.name if current_char else ""})
         chunk = RE_EVENT.sub("", chunk)
+        for m in RE_CALL.finditer(chunk):  # 📞 "call me at 8" / "calling you now": a call on the calendar
+            when_txt = m.group(1).strip()[:120]
+            about = (m.group(2) or "").strip()[:240]
+            if when_txt:
+                new_events.append({"id": uuid.uuid4().hex[:8], "title": f"Call: {about}" if about else "Call",
+                                   "when": "in 0 minutes" if re.fullmatch(r"(?i)now|right now|сейчас", when_txt) else when_txt,
+                                   "notes": about, "done": False, "call": True, "by": current_char.name if current_char else ""})
+        chunk = RE_CALL.sub("", chunk)
 
         # Extract sticker
         sticker_data = None

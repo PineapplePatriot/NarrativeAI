@@ -40,13 +40,16 @@ def normalize(raw):
         raise ValueError("Reminder lead time must be 0–10080 minutes, or off.")
     if type(duration) is not int or not 5 <= duration <= 1440:
         raise ValueError("Duration must be 5–1440 minutes.")
+    call = raw.get("call", False)
+    if not isinstance(call, bool):
+        raise ValueError("Call must be true or false.")
     participants = raw.get("participants")
     if participants is not None and (not isinstance(participants, list) or len(participants) > 20 or
             any(not isinstance(s, str) or not s or len(s) > 255 for s in participants) or len(set(participants)) != len(participants)):
         raise ValueError("Choose up to 20 distinct characters from this chat.")
     return {"when": when.isoformat(), "timezone": zone, "clock": clock, "status": status,
             "done": status == "completed", "location": text(raw.get("location", ""), 200),
-            "duration_minutes": duration, "reminder_minutes": minutes, "participants": participants}
+            "duration_minutes": duration, "reminder_minutes": minutes, "participants": participants, "call": call}
 
 
 def prepare(data, thread, previous=None, title="", body=""):
@@ -240,7 +243,11 @@ def deliver_due(user=None, limit=200, now=None):
                 enabled=True, delivered_at__isnull=True).update(delivered_at=now)
             if not claimed:
                 continue
-            _append(thread, [{"role": "system", "pulse_event_id": item.pk,
+            ring = {}
+            if item.data.get("call"):  # 📞 a call at this time: they ring
+                slug = (item.data.get("participants") or list(thread.characters.values_list("slug", flat=True)) or [""])[0]
+                ring = {"call_ring": {"slug": slug, "about": item.title, "at": now.timestamp()}}
+            _append(thread, [{"role": "system", "pulse_event_id": item.pk, **ring,
                 "text": f"Pulse reminder: {item.title} — {label(item.data)} ({job.clock} clock)"
                         + (f" · {item.data.get('location')}" if item.data.get("location") else "")
                         + ". Open the plan for details and scene setup."}], unread=True)

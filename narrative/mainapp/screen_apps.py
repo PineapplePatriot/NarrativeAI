@@ -207,7 +207,8 @@ def api(request):
                                  "revision": revision})
         if action == "draft_document":
             proposal = propose_document(request.user, thread, item,
-                text(body.get("direction", ""), 2000, True), text(body.get("character_slug", ""), 255, True))
+                text(body.get("direction", ""), 2000) or "Your turn as co-author: continue what's unfinished and improve "
+                "what's weak, the way you would, keeping what's good.", text(body.get("character_slug", ""), 255, True))
             return JsonResponse({"proposal": proposal_payload(proposal)})
         if action in ("apply_proposal", "reject_proposal"):
             with transaction.atomic():
