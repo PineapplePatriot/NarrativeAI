@@ -3590,10 +3590,52 @@ def cut_short(data, chars, now=None, rnd=None):
 
 
 GROUP_MODES = {
-    "conversation": "💬 Conversation: they answer you, and talk to each other now and then",
+    "conversation": "💬 Conversation: whoever you talk to answers (sometimes one more joins in)",
     "lively": "🎉 Lively: they talk among themselves as they like, you join in when you want",
 }
 LEAVE_ON_READ_CHANCE = 0.25  # 🙈 when the user allowed it: how often a reply waits
+
+
+EVERYONE = re.compile(r"\b(you all|y'?all|guys|everyone|everybody|all of you|both of you|you two|anyone|"
+                      r"girls|boys|people|folks|team|ви всі|всі|народ|хлопці|дівчата)\b", re.I)
+
+
+def pick_speakers(data, chars, rnd):
+    """👥 Who answers this turn in a Conversation group (free, no model call): whoever you replied to or named;
+    for "guys"/"everyone", two of them; else mostly the one you were talking with. Now and then one more joins in,
+    and the one who just spoke waits when someone else has a reason. Returns (who answers, who joins in or None)."""
+    msgs = [m for m in data["messages"] if m.get("role") != "system"]
+    mine = []
+    for m in reversed(msgs):
+        if m.get("role") != "user":
+            break
+        mine.append(m)
+    if not mine or len(chars) < 2:
+        return None
+    text = " ".join(str(m.get("text") or "") for m in mine)
+    low = text.lower()
+    by_name = {}
+    for c in chars:
+        prof = char_profile(c)
+        words = set(re.findall(r"\w+", f"{c.name} {prof.get('display_name') or ''}".lower())) - {"the", "von", "van", "der", "mrs", "miss"}
+        by_name[c.slug] = {w for w in words if len(w) >= 3} | {str(prof.get("handle") or "").lstrip("@").lower()} - {""}
+    named = [c for c in chars if any(re.search(rf"(?<![\w@])@?{re.escape(w)}(?!\w)", low) for w in by_name[c.slug])]
+    replied = [c for c in chars for m in mine if m.get("reply_to_id")
+               and any(x.get("id") == m["reply_to_id"] and x.get("sender_slug") == c.slug for x in msgs)]
+    last_speaker = next((m.get("sender_slug") for m in reversed(msgs) if m.get("role") == "assistant"), None)
+    chosen = list(dict.fromkeys(replied + named))[:2]
+    if not chosen and EVERYONE.search(text):
+        chosen = rnd.sample(chars, 2)
+    if not chosen:  # mostly the one you were talking with; sometimes someone else picks it up
+        talking = next((c for c in chars if c.slug == last_speaker), None)
+        others = [c for c in chars if c is not talking]
+        chosen = [talking] if talking and rnd.random() < 0.65 else [rnd.choice(others)]
+    joins = None
+    if len(chosen) == 1 and rnd.random() < 0.35:  # someone answers THEM (not you)
+        rest = [c for c in chars if c not in chosen]
+        rest.sort(key=lambda c: c.slug == last_speaker)  # (the one who just spoke waits if there's someone else)
+        joins = rnd.choice(rest[:-1] or rest) if len(rest) > 1 else rest[0]
+    return chosen, joins
 
 
 LIVELY_ROUNDS = 3  # 🎉 rounds among themselves before they wait for the user again
@@ -3701,13 +3743,26 @@ def generate_turn(user, thread, extra_instruction="", auto_check_in=False, among
                            "rolled": str(newest.get("id") or "")[:20], "cut": False, "writing": 0}
         save_thread_data(thread, data)
         return nothing()
-    if (thread.is_group or len(chars) > 1) and not auto_check_in and not among and len(chars) > 1:
+    speakers = None
+    lively = data.get("group_mode") == "lively"
+    if len(chars) > 1 and not auto_check_in and not among and not lively:
+        # 👥 Conversation: one (sometimes two) answer, picked by who you talked to; the rest stay quiet
+        picked = pick_speakers(data, chars, _rnd)
+        if picked:
+            answer, joins = picked
+            speakers = {c.slug for c in answer} | ({joins.slug} if joins else set())
+            names = " and ".join(c.name for c in answer)
+            extra_instruction = (extra_instruction + "\n" if extra_instruction else "") + (
+                f"THIS TURN: {names} answer{'s' if len(answer) == 1 else ''} the user"
+                + (f"; then {joins.name} replies to {'them' if len(answer) > 1 else answer[0].name} (not to the user): "
+                   "agrees, needles, corrects, or takes it somewhere else" if joins else "")
+                + ". Nobody else in the group writes this turn (a [REACT: ...] at most).")
+    elif len(chars) > 1 and not auto_check_in and not among:
         # 👥 models rarely let members answer each other unless asked: the app asks, this turn or not
-        lively = data.get("group_mode") == "lively"
-        if _rnd.random() < (0.75 if lively else 0.4):
+        if _rnd.random() < 0.75:
             extra_instruction = (extra_instruction + "\n" if extra_instruction else "") + (
                 "THIS TURN: after whoever answers, another member replies to THEM (not to the user): agrees, needles, "
-                "corrects, or takes it somewhere else." + (" Let it run a few bubbles between them." if lively else ""))
+                "corrects, or takes it somewhere else. Let it run a few bubbles between them.")
     if due:
         why = ("they saw the messages a while ago and chose not to answer right away (teasing, annoyed, petty, or "
                "needing a minute: whatever fits them and the moment)" if due["seen"] else
@@ -3734,6 +3789,9 @@ def generate_turn(user, thread, extra_instruction="", auto_check_in=False, among
         data["pending"] = None
     raw_reply = re.sub(r"\[\s*LATER\b[^\]]*\]", "", raw_reply, flags=re.I)
     parsed = parse_ai_reply(raw_reply, chars, is_group=thread.is_group)
+    if speakers and any(b.get("sender_slug") in speakers for b in parsed["bubbles"]):
+        # (the ones not picked stay quiet, even if the model voiced them; kept if it voiced nobody else)
+        parsed["bubbles"] = [b for b in parsed["bubbles"] if b.get("sender_slug") in speakers]
 
     # Apply reactions to the latest user message
     last_user_msg = next((m for m in reversed(data["messages"]) if m.get("role") == "user"), None)

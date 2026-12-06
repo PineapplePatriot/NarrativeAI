@@ -5997,6 +5997,19 @@ def messenger_api(request):
         messenger.relock_clock(thread)  # 🕰️ a clock locked to the last message follows the new last one
         return JsonResponse({"deleted": mid, "pinned_id": td["pinned_id"]})
 
+    if action == "drop_unseen":  # ✋ the user cut in: bubbles not shown yet are dropped (they stopped typing)
+        thread = MessengerThread.objects.filter(user=request.user, id=body.get("thread_id")).prefetch_related("characters").first()
+        if not thread:
+            return JsonResponse({"error": "Chat not found."}, status=404)
+        ids = {str(x) for x in (body.get("message_ids") or [])[:40]}
+        td = messenger.thread_data(thread)
+        gone = [m for m in td["messages"] if str(m.get("id")) in ids and m.get("role") == "assistant"]
+        if gone:
+            td["messages"] = [m for m in td["messages"] if m not in gone]
+            messenger.save_thread_data(thread, td)
+        return JsonResponse({"dropped": [m.get("id") for m in gone],
+                             "thread": messenger.serialize_thread_full(thread, request.user)})
+
     if action == "pin_message":
         tid = body.get("thread_id")
         mid = body.get("message_id")

@@ -153,3 +153,46 @@ class PersonaTests(GroupBase):
         self.assertIn("STYLE REFERENCE ONLY", prompt)
         self.assertIn("soft anime", prompt)
         self.assertTrue(r.json()["thread"]["persona"]["photo"].endswith("p.png"))
+
+
+class WhoAnswersTests(GroupBase):
+    """👥 Conversation groups: one (sometimes two) answer, picked for free by who you talked to."""
+
+    def setUp(self):
+        super().setUp()
+        self.sol = Character.objects.create(author=self.user, name="Sol", slug="gc-sol", description="Barista.")
+        self.chars = [self.mira, self.ivo, self.sol]
+
+    def pick(self, *texts, reply_to=None, roll=0.9):
+        import random
+        msgs = [{"id": "a0", "role": "assistant", "sender_slug": "gc-ivo", "text": "sup"}]
+        msgs += [{"id": f"u{i}", "role": "user", "text": t, **({"reply_to_id": reply_to} if reply_to else {})}
+                 for i, t in enumerate(texts)]
+        rnd = random.Random(1)
+        with patch.object(rnd, "random", return_value=roll):
+            answer, joins = messenger.pick_speakers({"messages": msgs}, self.chars, rnd)
+        return [c.name for c in answer], joins and joins.name
+
+    def test_whoever_you_name_or_reply_to_answers(self):
+        self.assertEqual(self.pick("sol, coffee later?"), (["Sol"], None))
+        self.assertEqual(self.pick("Mira and @gc_sol come here"), (["Mira", "Sol"], None))
+        self.assertEqual(self.pick("lol", reply_to="a0"), (["Ivo"], None))
+        self.assertNotIn("Sol", self.pick("solid plan", roll=0.3)[0])  # a word that starts with a name isn't the name
+
+    def test_otherwise_mostly_the_one_you_were_talking_with_and_sometimes_one_joins(self):
+        self.assertEqual(self.pick("haha true", roll=0.3)[0], ["Ivo"])  # (0.3 < 0.65: the one you talked with)
+        answer, joins = self.pick("haha true", roll=0.1)
+        self.assertEqual(answer, ["Ivo"])
+        self.assertIn(joins, ["Mira", "Sol"])  # someone else answers Ivo, not Ivo again
+        self.assertEqual(len(self.pick("hey guys, who's up?")[0]), 2)
+
+    def test_only_the_picked_ones_write(self):
+        thread = messenger.create_thread(self.user, self.chars)
+        data = messenger.thread_data(thread)
+        data["messages"] = [{"id": "u1", "role": "user", "text": "Sol, you there?", "ts": time.time()}]
+        messenger.save_thread_data(thread, data)
+        with patch("random.random", return_value=0.9), \
+             patch.object(ai_client, "complete", return_value="Sol: yeah |||BUBBLE||| Mira: she's here |||BUBBLE||| Sol: what's up") as model:
+            out = messenger.generate_turn(self.user, thread)
+        self.assertIn("THIS TURN: Sol answers the user", str(model.call_args))
+        self.assertEqual([b["sender_name"] for b in out["bubbles"]], [messenger.char_profile(self.sol)["display_name"]] * 2)

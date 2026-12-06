@@ -48,3 +48,16 @@ ideas only: no code copied.
    typing…" that the user can let play out, or interrupt by sending.
 
 Order of work: 1 → 2 → 3 (4 only if 3 still feels crowded). Each step is testable alone.
+
+## Status (December 2026)
+
+- **1 done.** A late reply is saved as "when and why" only; it's written when due (by the open page, or the
+  background poll when the page is closed). Each new message while waiting has a 35% chance (more if it asks,
+  insists or says their name) to bring it within 15-40 seconds. Also fixed: a message sent while a reply was being
+  written used to be overwritten by that reply's save.
+- **2 done.** Sending while bubbles play out (or while the reply is still being written) stops the typing; the
+  unshown bubbles are deleted and a new turn answers you. Applies to one-on-one chats too.
+- **3 done, the free version** (no extra model call): whoever you name or reply to; "guys"/"everyone" gets two;
+  otherwise mostly the one you were talking with (65%), and 35% of the time one more member answers *them*. Bubbles
+  from anyone else are dropped. Lively mode unchanged.
+- **4 not started**: only if groups still feel crowded.

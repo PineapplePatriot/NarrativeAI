@@ -1300,3 +1300,20 @@ class CanonSetupTests(MessengerActionTests):
         sent = str([c.args[1:] for c in ask.call_args_list]) + str(ai_client.complete.call_args)
         self.assertIn("already modern", sent)
         self.assertIn("go with it", sent)
+
+
+class CutInTests(MessengerActionTests):
+    """✋ Texting while their bubbles still play out: what they hadn't sent yet is dropped."""
+    test_the_page_opens = test_uploads_answer_json = test_texting_and_message_actions = None
+    test_group_chats_profiles_and_settings = None
+
+    def test_unshown_bubbles_are_dropped_and_only_theirs(self):
+        tid = self.thread()
+        t = MessengerThread.objects.get(id=tid)
+        t.data = {**(t.data or {}), "messages": [
+            {"id": "u1", "role": "user", "text": "pizza?"}, {"id": "a1", "role": "assistant", "text": "yes"},
+            {"id": "a2", "role": "assistant", "text": "and also"}, {"id": "u2", "role": "user", "text": "wait"}]}
+        t.save()
+        out = self.post(action="drop_unseen", thread_id=tid, message_ids=["a2", "u2"]).json()
+        self.assertEqual(out["dropped"], ["a2"])  # never the user's own
+        self.assertEqual([m["id"] for m in out["thread"]["messages"]], ["u1", "a1", "u2"])

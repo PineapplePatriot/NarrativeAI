@@ -65,6 +65,12 @@ profile, and **?** (a tour of the page, or "What's this?": click anything to hav
     Sweet, 😏 Playful, 🌹 Flirty, 🔥 Bold with mature content on), theme, background, 🧠 memory, how many recent
     messages are read, leave on read, the chat's own clock (🌙 Continue where we left off stays locked to the last
     message), who you are in this chat.
+  - Replies: you can send several messages in a row; they answer once you pause. Texting while their bubbles are
+    still coming makes them stop typing: what they hadn't sent is dropped and they answer what you just said. Left
+    on read (when the chat allows it), their reply is written only when they "get back to the phone", so it answers
+    everything you sent meanwhile; texting again may bring them back sooner.
+  - Groups: 💬 Conversation (default): whoever you name, reply to, or were talking with answers, sometimes with one
+    more joining in ("guys"/"everyone" gets two); the rest stay quiet. 🎉 Lively: they talk among themselves too.
   - The character panel: their texting profile, 🖼️ profile picture, picture style (✨ Anime realism and others, or
     🥔 Match their pictures), references, 📚 worldbook, how often they post stories, voice.
 - **🍅 Tomato Pit** (in the menu once found): throw tomatoes at slow replies, here or while waiting in a chat. The
