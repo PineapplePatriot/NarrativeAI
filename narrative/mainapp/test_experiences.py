@@ -335,7 +335,7 @@ class PresetUpgradeTests(TestCase):
         self.conn.model = 'google/gemini-4-neon'  # no style of its own: it borrows its relative's, named as itself
         self.conn.save()
         hint = preset_upgrade.pending(self.user)
-        self.assertEqual((hint['to'], hint['style']), ('Gemini 4 Neon', 'Gemini 3.8 Flash'))
+        self.assertEqual((hint['to'], hint['style']), ('Gemini 4 Neon', 'Gemini 4 Argon'))
         self.conn.model = 'anthropic/claude-opus-5-5'
         self.conn.save()
         obj = preset_upgrade.rebuild(self.user)

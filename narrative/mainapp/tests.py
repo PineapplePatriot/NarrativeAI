@@ -637,6 +637,18 @@ class TaskRoutingTests(TestCase):
         TaskSetting.objects.create(user=self.user, task="summary", profile=self.cheap)  # another connection: its own
         self.assertEqual(resolve(self.user, "summary"), (self.cheap, "small/model"))
 
+    def test_bulba_reads_each_model_by_its_own_name(self):
+        """A model missing from our list (Gemini 4 Neon) is named as itself, not as its nearest relative."""
+        from mainapp.bulba import connections
+        from mainapp.models import BulbaSession
+        self.main.model = "google/gemini-4-neon"
+        self.main.save()
+        result, _ = connections.tool_read_connections(BulbaSession.objects.create(user=self.user, mode="chat"), {})
+        self.assertEqual(result["jobs"]["summary"]["model_name"], "Gemini 4 Neon")
+        self.assertEqual(result["connections"][0]["model_name"], "Gemini 4 Neon")
+        from mainapp import model_profiles
+        self.assertEqual(model_profiles.for_style("google/gemini-4-neon")["id"], "gemini-4-argon")
+
     def test_task_with_own_profile_and_override(self):
         from mainapp.ai_client import resolve
         from users.models import TaskSetting
