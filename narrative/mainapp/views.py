@@ -5327,8 +5327,13 @@ def messenger_api(request):
 
             total_unread = 0
             latest_unread = spawned
+            ringing = None
             for t in threads:
                 td = messenger.thread_data(t)
+                for m in (td.get("messages") or [])[-3:]:  # 📞 a call ringing right now (the last minute)
+                    ring = m.get("call_ring") if isinstance(m, dict) else None
+                    if isinstance(ring, dict) and time.time() - float(ring.get("at") or 0) < 60:
+                        ringing = {"thread_id": t.id, "id": m.get("id"), "slug": ring.get("slug"), "about": ring.get("about") or ""}
                 u_cnt = int(td.get("unread") or 0)
                 total_unread += u_cnt
                 if u_cnt > 0 and latest_unread is None and td.get("messages"):
@@ -5344,6 +5349,7 @@ def messenger_api(request):
                 "latest_unread": latest_unread,
                 "subtext_unread": subtext.unread(subtext_state) if subtext_state else 0,
                 "mail_unread": mail_unread,
+                "ringing": ringing,
                 "subtext_latest": next((n for n in (subtext_state or {}).get("notes") or [] if not n.get("seen")), None),
                 "in_app_toasts": u_prof.get("in_app_toasts", True),
                 "browser_notifications": u_prof.get("browser_notifications", False),

@@ -48,7 +48,11 @@ def clean(kind, raw):
         scope = raw.get("scope", "private")
         if scope not in ("private", "shared"):
             raise ValueError("Choose private or shared with this chat.")
-        return {"scope": scope}
+        out = {"scope": scope}
+        for k in ("from_message", "from"):  # 📎 imported from a chat file: keep where it came from
+            if isinstance(raw.get(k), str) and raw[k]:
+                out[k] = raw[k][:120]
+        return out
     if kind == "mail":
         messages = raw.get("messages", [])
         if not isinstance(messages, list) or messages:

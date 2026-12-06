@@ -352,6 +352,8 @@
         : '<span class="tg-mode-pill">🏰 Canon</span>';
       hdrTitle.innerHTML = esc(t.title) + " " + badge;
     }
+    var callBtn = document.getElementById("hdrCallBtn");  // 📞 one-on-one calls only
+    if (callBtn) callBtn.style.display = t.is_group ? "none" : "";
     if (hdrSub) {
       var rt = t.real_time || {};
       var subParts = [];
@@ -414,6 +416,12 @@
           ? '<button type="button" class="tg-fmt-btn" onclick="ScreenHome.openPulse(' + Number(m.pulse_event_id) + ',' + Number(t.id) + ')">View plan</button>' : '';
         if (Number.isSafeInteger(Number(m.mail_id)) && Number(m.mail_id) > 0)  // ✉️ an email came: open it in Mail
           pulseLink += '<button type="button" class="tg-fmt-btn" onclick="MAIL.openConversation(' + Number(m.mail_id) + ')">Read it</button>';
+        if (m.call_ring && m.call_ring.slug && msgs.indexOf(m) >= msgs.length - 3 && Date.now() / 1000 - Number(m.call_ring.at || 0) < 600)  // 📞 ringing: answer it here
+          pulseLink += '<button type="button" class="tg-fmt-btn tg-call-answer" onclick="CALL.start({thread_id:' + Number(t.id) + ',slug:' + esc(JSON.stringify(m.call_ring.slug)) + ',about:' + esc(JSON.stringify(m.call_ring.about || "")) + ',incoming:true})">📞 Answer</button>' +
+            '<button type="button" class="tg-fmt-btn" onclick="CALL.ringing={thread_id:' + Number(t.id) + ',slug:' + esc(JSON.stringify(m.call_ring.slug)) + ',about:\'\'};CALL.act(\'decline\')">Decline</button>';
+        else if (m.call_ring) pulseLink += '<span class="tg-call-missed">missed</span>';
+        if (m.call_log && Number(m.call_log.id) > 0)  // 📞 the call that happened: its transcript is in Desk
+          pulseLink += '<button type="button" class="tg-fmt-btn" onclick="DESK.init(\'calls\');DESK.openCall=' + Number(m.call_log.id) + ';DESK.thread=' + Number(t.id) + ';TG.switchApp(\'desk\')">Transcript</button>';
         out.push('<div class="tg-sys-pill" id="msg-' + esc(m.id) + '">' + esc(m.text) +
           (m.image_url ? '<img src="' + esc(m.image_url) + '" alt="" onclick="TG.viewImage(this.src)">' : "") + pulseLink + "</div>");
         return;

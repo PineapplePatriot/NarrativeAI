@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="{% static 'mainapp/css/cutout.css' %}?v=2">
   <link rel="stylesheet" href="{% static 'mainapp/css/screen_home.css' %}?v=4">
   <link rel="stylesheet" href="{% static 'mainapp/css/screen_mail.css' %}?v=3">
+  <link rel="stylesheet" href="{% static 'mainapp/css/desk.css' %}?v=2">
   <link rel="stylesheet" href="{% static 'css/base.css' %}?v=1">
 </head>
 <body class="tg-screen-body">
@@ -50,12 +51,11 @@
         <span class="dock-ico">🖼️</span>
         <span>Gallery</span>
       </button>
-      <button type="button" class="dock-app-btn" data-app="files" onclick="TG.switchApp('files')" title="Shared Files & Personal Notes">
+      <button type="button" class="dock-app-btn" data-app="desk" onclick="TG.switchApp('desk')" title="Desk: calendar, documents you write together, calls">
         <span class="dock-ico">🗂️</span>
-        <span>Drive</span>
+        <span>Desk</span>
       </button>
       <button type="button" class="dock-app-btn" data-app="mail" onclick="TG.switchApp('mail')" title="Mail"><span class="dock-ico">✉</span><span>Mail</span><span class="dock-badge" id="mailDockBadge" style="display:none">0</span></button>
-      <button type="button" class="dock-app-btn" data-app="pulse" onclick="TG.switchApp('pulse')" title="Pulse calendar"><span class="dock-ico">▦</span><span>Pulse</span></button>
       <button type="button" class="dock-app-btn" data-app="wave" onclick="TG.switchApp('wave')" title="Wave playlist and voice archive"><span class="dock-ico">♫</span><span>Wave</span></button>
       <div class="dock-spacer"></div>
       <button type="button" class="dock-app-btn" onclick="TG.openDrawer('me')" title="My Telegram Profile & Notification Settings">
@@ -103,6 +103,9 @@
             </div>
           </div>
           <div class="tg-header-actions">
+            <button type="button" class="tg-hdr-btn" id="hdrCallBtn" onclick="var t=TG.state.active_thread; if (t && t.members && t.members[0]) CALL.start({thread_id: t.id, slug: t.members[0].slug})" title="Call them: a short voice call, cameras off. Share a document and work on it together.">
+              📞 <span>Call</span>
+            </button>
             <button type="button" class="tg-hdr-btn" style="background:linear-gradient(135deg,rgba(219,39,119,0.25),rgba(124,58,237,0.25)); border-color:rgba(236,72,153,0.45); color:#fbcfe8;" onclick="VN_SCENES.openLaunchModalFromChat()" title="Trigger a Visual Novel Meet-Up Scene with central character sprites, music, and Finale Event CG">
               🎬 <span>Meet-Up</span>
             </button>
@@ -275,7 +278,10 @@
       </div>
     </section>
 
-    <!-- Drive -->
+    <!-- 🗂️ Desk: Calendar · Drive · Calls -->
+    <section class="screen-app-view" id="app-desk" aria-label="Desk"><div id="screenDeskRoot" class="dk-root"></div></section>
+
+    <!-- Drive (the earlier one: chat archive and old notes) -->
     <section class="screen-app-view" id="app-files">
       <div id="screenDriveRoot" class="screen-mini-root"></div>
     </section>
@@ -435,7 +441,7 @@
     };
   </script>
   <script src="{% static 'users/js/persona_parts.js' %}?v=2"></script>
-  <script src="{% static 'mainapp/js/messenger.js' %}?v=58"></script>
+  <script src="{% static 'mainapp/js/messenger.js' %}?v=59"></script>
   <script src="{% static 'mainapp/js/screen_drafts.js' %}?v=1"></script>
   <script src="{% static 'mainapp/js/screen_lore.js' %}?v=3"></script>
   <script src="{% static 'mainapp/js/subtext.js' %}?v=8"></script>
@@ -463,7 +469,9 @@
     })();
   </script>
   <script src="{% static 'mainapp/js/pulse.js' %}?v=1"></script>
-  <script src="{% static 'mainapp/js/screen_home.js' %}?v=7"></script>
+  <script src="{% static 'mainapp/js/screen_home.js' %}?v=8"></script>
   <script src="{% static 'mainapp/js/screen_mail.js' %}?v=1"></script>
+  <script src="{% static 'mainapp/js/desk.js' %}?v=1"></script>
+  <script src="{% static 'mainapp/js/call.js' %}?v=2"></script>
 </body>
 </html>
