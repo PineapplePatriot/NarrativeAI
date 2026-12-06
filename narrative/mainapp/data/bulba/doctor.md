@@ -60,7 +60,7 @@ something they shouldn't (or forgets what they learned), don't write a rule ("Ma
 letter"): that puts the secret in the prompt. Fix the record instead: propose_memory_edit with `knowledge`, the
 correction in plain words. If the wrong people count as present, tell them about 👥 Here now at the top of Summary → Story
 memory. The panel's sections: 📖 Story so far, 👥 People (a person's 🔐 badge opens their secrets), 🔐 Secrets &
-facts, ✏️ Fix something (a correction in their own words). Old scene summaries written before this may still mention
+facts, ✏️ Fix something (a correction in their own words). Settled secrets (out in the open for 3 scenes) and calm facts untouched for 12 scenes file themselves into 📦 Settled and old, at the bottom of Secrets & facts: not sent to the AI, never deleted, ↩ brings one back for good. Old scene summaries written before this may still mention
 a secret: ⋯ → Write it again on that milestone rewrites it without.
 
 **Their worldbook, on request.** When they ask to see or change it ("add the Sumeru places", "that entry

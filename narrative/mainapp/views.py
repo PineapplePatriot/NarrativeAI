@@ -729,7 +729,7 @@ def _chat(request, slug):
                 chat_state["tracker_history"] = data.get("tracker_history") or []
                 chat_state["summary_paused"] = bool(data.get("summary_paused"))
                 chat_state["out_of_view"] = int(data.get("out_of_view") or 0)
-                chat_state["memory"] = data.get("memory") if isinstance(data.get("memory"), dict) else {}
+                chat_state["memory"] = story_memory.tidy(data.get("memory")) if isinstance(data.get("memory"), dict) else {}
                 chat_state["linked"] = [x for x in (data.get("linked") or []) if isinstance(x, dict) and x.get("text")][:LINKED_CHATS]
                 chat_state["favourites"] = [x for x in (data.get("favourites") or []) if isinstance(x, dict) and x.get("text")][-FAVOURITES:]
                 chat_state["summary_mode"] = data.get("summary_mode") if data.get("summary_mode") in ("memory", "manual") else ""

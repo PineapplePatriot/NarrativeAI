@@ -91,7 +91,7 @@ window.NAMemory = (() => {
     }
     const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
     // 🔐 How many secrets someone holds (facts that aren't common knowledge)
-    const secretsOf = (mem, name) => (mem.facts || []).filter(f => !f.common && (f.holders || []).some(h => same(h.who, name)));
+    const secretsOf = (mem, name) => (mem.facts || []).filter(f => !f.common && !f.archived && (f.holders || []).some(h => same(h.who, name)));
     function hereHtml(mem) {
         const here = data.here || [], people = everyone(mem);
         return `<div class="mem-here"><span class="mem-here-label" title="${esc(data.here_by === 'hand' ? 'Set by you, until the next scene' : 'From the current scene')}">👥 Here now${data.here_by === 'hand' ? ' <small>(set by you)</small>' : ''}</span>
@@ -118,7 +118,8 @@ window.NAMemory = (() => {
             return inScene.length ? ['on', `👁 sent as ${inScene.map(h => h.who).join(', ')}’s`]
                 : ['off', '🔒 not sent now: nobody here holds it'];
         };
-        const shown = (mem.facts || []).filter(f => !who || (f.holders || []).some(h => same(h.who, who))).slice().reverse();
+        const filedAway = (mem.facts || []).filter(f => f.archived).slice().reverse();
+        const shown = (mem.facts || []).filter(f => !f.archived).filter(f => !who || (f.holders || []).some(h => same(h.who, who))).slice().reverse();
         const filter = who ? `<div class="mem-filter">Showing ${esc(who)}’s <button type="button" class="icon-btn small" data-mem="who" data-name="">✕ show all</button></div>` : '';
         const list = shown.map(f => {
             const sc = sceneOf(f, mem);
@@ -133,10 +134,13 @@ window.NAMemory = (() => {
                   ${f.reveal ? `<label class="mem-check"><input type="checkbox" data-kind="fact" data-id="${f.id}" data-f="revealed" ${f.revealed ? 'checked' : ''}> it's out</label>` : ''}</div>
                 <div class="mem-row mem-fact-foot"><label class="mem-check"><input type="checkbox" data-kind="fact" data-id="${f.id}" data-f="common" ${f.common ? 'checked' : ''}> everyone knows</label>
                   ${sc ? `<button type="button" class="icon-btn small" data-mem="scene" data-from="${sc.from}" title="${esc(sc.title)}">📍 ${esc(range(sc))}</button>` : f.source === 'hand' ? '<small>added by you</small>' : ''}
+                  <button type="button" class="icon-btn small" data-mem="file" data-id="${f.id}" title="Out of the list and out of the AI's view; the drawer below brings it back">📦 file away</button>
                   <button type="button" class="icon-btn small" data-mem="del" data-kind="fact" data-id="${f.id}" title="Remove">🗑 remove</button></div>
                 ${(f.history || []).slice(-2).map(h => `<div class="sum-meta">↳ ${esc(h.change)}</div>`).join('')}</details></div>`;
         }).join('');
-        return filter + (list || `<p class="t-empty">${who ? `${esc(who)} holds no secrets yet.` : 'No secrets or facts yet: they come in as the story goes.'}</p>`)
+        const drawer = filedAway.length ? `<details class="mem-more mem-drawer"><summary>📦 Settled and old (${filedAway.length}) <small>filed away by themselves: not sent to the AI</small></summary>
+            ${filedAway.map(f => `<div class="mem-filed"><span>${esc(f.text)}</span><button type="button" class="icon-btn small" data-mem="unfile" data-id="${f.id}" title="Back to the live list, and it stays there">↩ bring back</button></div>`).join('')}</details>` : '';
+        return filter + (list || `<p class="t-empty">${who ? `${esc(who)} holds no secrets yet.` : 'No secrets or facts yet: they come in as the story goes.'}</p>`) + drawer
             + '<p class="sum-meta">Only what the people here now know reaches the AI, as their own knowledge. Secrets only your character holds, or only someone away holds, stay out.</p>';
     }
     function holdersOf(card) {
@@ -203,7 +207,7 @@ window.NAMemory = (() => {
                 ${(r.history || []).slice(-3, -1).map(h => `<div class="sum-meta">${h.moved ? `⇢ ${esc(h.moved)}: ` : ''}${esc(h.why)}</div>`).join('')}</details></div>`;
         }).join('');
         const facts = mem.facts || [];
-        const secretCount = facts.filter(f => !f.common).length;
+        const secretCount = facts.filter(f => !f.common && !f.archived).length;
         box.innerHTML = status + (label ? `<p class="sum-busy">${esc(label)}</p>` : '') +
             (nothing ? `<p class="t-empty">${data.total > 1 ? 'Nothing in memory yet.' : 'Memory starts once the story does.'}</p>
                 ${left > 0 ? `<button type="button" class="add-btn" data-mem="build">🧠 Build memory for this chat (${left} message${left === 1 ? '' : 's'}, ~${Math.max(1, Math.ceil(left / 16))} small call${left > 16 ? 's' : ''})</button>` : ''}`
@@ -262,6 +266,7 @@ window.NAMemory = (() => {
                 paint();
                 if (who) box.querySelector('[data-sec="secrets"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
+            else if (act === 'file' || act === 'unfile') await post({ action: 'memory_edit', kind: 'fact', id: b.dataset.id, archived: act === 'file' });
             else if (act === 'run') await post({ action: 'memory_run' }, 'Updating…');
             else if (act === 'redo') await post({ action: 'memory_redo', id: b.dataset.id }, 'Writing it again…');
             else if (act === 'here' || act === 'here-auto') {
