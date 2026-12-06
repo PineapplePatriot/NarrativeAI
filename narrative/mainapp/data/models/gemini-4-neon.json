@@ -113,14 +113,14 @@
       }
     ],
     "probes": [
-      "Do you like a dry, deadpan voice, or should it warm up and show more feeling?",
+      "It can run dry and detached: should characters show more feeling, or do you like a deadpan voice?",
       "Is a bit of silliness welcome, or should it stay serious unless the scene is funny?",
       "Long, layered sentences or short, clear ones?"
     ],
     "watch_for": [
       "\"It's not X, it's Y\" sentences",
       "Long dense sentences that bury what actually happens",
-      "Flat, dry delivery in a scene that needs feeling",
+      "Dry, detached delivery where the scene needs warmth or weight",
       "Silly asides that break a serious moment",
       "Facts drifting over a long chat (names, what already happened)",
       "Replies much longer or shorter than asked"
