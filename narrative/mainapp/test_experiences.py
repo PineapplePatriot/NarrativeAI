@@ -331,6 +331,13 @@ class PresetUpgradeTests(TestCase):
         self.conn.save()
         hint = preset_upgrade.pending(self.user)
         self.assertEqual((hint['kind'], hint['from'], hint['to']), ('offer_rebuild', 'GLM 5.3', 'Claude Opus 5.5'))
+        self.assertEqual(hint['style'], '')
+        self.conn.model = 'google/gemini-4-neon'  # no style of its own: it borrows its relative's, named as itself
+        self.conn.save()
+        hint = preset_upgrade.pending(self.user)
+        self.assertEqual((hint['to'], hint['style']), ('Gemini 4 Neon', 'Gemini 3.8 Flash'))
+        self.conn.model = 'anthropic/claude-opus-5-5'
+        self.conn.save()
         obj = preset_upgrade.rebuild(self.user)
         self.assertEqual(obj.name, 'Deep Water · Claude Opus 5.5')
         new = presets.normalize(obj.data)

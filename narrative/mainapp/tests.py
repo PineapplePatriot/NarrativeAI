@@ -626,6 +626,17 @@ class TaskRoutingTests(TestCase):
         TaskSetting.objects.create(user=self.user, task="chat", profile=self.main, model="big/other")
         self.assertEqual(resolve(self.user, "summary"), (self.main, "big/other"))
 
+    def test_main_connection_picked_again_still_follows_the_chat_override(self):
+        """The model box says "Same as main chat": picking the main chat's own connection with the box empty
+        keeps the main chat's model (it used to fall back to the connection's own model)."""
+        from mainapp.ai_client import resolve
+        from users.models import TaskSetting
+        TaskSetting.objects.create(user=self.user, task="chat", profile=self.main, model="big/other")
+        TaskSetting.objects.create(user=self.user, task="trackers", profile=self.main)
+        self.assertEqual(resolve(self.user, "trackers"), (self.main, "big/other"))
+        TaskSetting.objects.create(user=self.user, task="summary", profile=self.cheap)  # another connection: its own
+        self.assertEqual(resolve(self.user, "summary"), (self.cheap, "small/model"))
+
     def test_task_with_own_profile_and_override(self):
         from mainapp.ai_client import resolve
         from users.models import TaskSetting

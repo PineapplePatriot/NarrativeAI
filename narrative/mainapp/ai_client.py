@@ -261,8 +261,10 @@ def resolve(user, task):
         model = setting.model
     elif task == "translation" and setting.profile is None and _hosted(profile):
         model = TRANSLATION_MODEL
-    elif setting.profile is None and chat_setting.model:
-        model = chat_setting.model  # follows the main chat's model override
+    elif chat_setting.model and (setting.profile is None or setting.profile_id == getattr(main_profile(user), "pk", None)):
+        # follows the main chat's model override: with no connection of its own, or with the main chat's own
+        # connection picked again and the model left empty (the box says "Same as main chat")
+        model = chat_setting.model
     else:
         model = profile.model
     if not model:
