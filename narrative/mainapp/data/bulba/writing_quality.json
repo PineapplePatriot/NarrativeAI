@@ -226,6 +226,11 @@
       "pace",
       "traits",
       "knowledge"
+    ],
+    "gemini-4-neon": [
+      "rhythm",
+      "knowledge",
+      "traits"
     ]
   },
   "default_counters": {
@@ -239,7 +244,8 @@
     "gemini-4-argon": "Preserve the tone and relationship established immediately before this reply, including teasing, concern and unresolved hurt. Do not replace them with generic villainous confrontation. Ordinary kindness or cooperation does not erase boundaries. Do not repeatedly display signature features, carry one incidental detail through every paragraph, or infer unsupported precision. Rich narration does not require escalation, a scene change or a new event. Don't use these words in any form: breath hitching or catching, husky, throaty, guttural, pupils blown or dilated, predatory, shivers down the spine, finding purchase, velvet, vise or vice (grip), structural integrity, furnace, calloused, slick, unadulterated, musk, 'barely above a whisper', 'a beat', 'a pause', the jaw doing anything; pick a plain word instead (texture as a hand would report it: coarse, fine, stiff, warm).",
     "glm-5-3": "Answer from the speaker's concrete purpose rather than recurring assent-and-reframe language, professional metaphors or aphorisms. Distinguish knowledge from suspicion; do not invent clues or player disclosures to make a deduction correct. Under pressure a character either says the specific thing on their mind or stays silent: no one-word filler said to themselves to steady up or signal that a decision is loading, and never that word run two or three times. A word that actually answers someone else stands, once. Keep thinking short and forward: one quick pass over what matters for this reply, no drafting the reply inside the thinking, no 'wait, let me reconsider' loops, then write.",
     "deepseek-v4-pro": "Continue through responses and consequences without repeatedly reintroducing unchanged clothing, rooms and completed actions. Avoid interchangeable binary character verdicts and compulsory challenge questions. Preserve deliberate long narration and meaningful callbacks. Keep thinking short and forward: one quick pass over what matters for this reply, no drafting the reply inside the thinking, no 'wait, let me reconsider' loops, then write.",
-    "deepseek-v4-flash": "Keep biography, injuries, possessions and knowledge attached to the correct character. Respond without echoing the player or restaging the same gesture sequence. Rich detail does not make character attributes interchangeable. Keep thinking short and forward: one quick pass over what matters for this reply, no drafting the reply inside the thinking, no 'wait, let me reconsider' loops, then write."
+    "deepseek-v4-flash": "Keep biography, injuries, possessions and knowledge attached to the correct character. Respond without echoing the player or restaging the same gesture sequence. Rich detail does not make character attributes interchangeable. Keep thinking short and forward: one quick pass over what matters for this reply, no drafting the reply inside the thinking, no 'wait, let me reconsider' loops, then write.",
+    "gemini-4-neon": "Say what something is directly: no \"it's not X, it's Y\" or \"not X but Y\" sentences unless correcting a real misunderstanding. Keep sentences clear enough that the action and who does it are never buried; mix long and short. Keep names, facts and what already happened consistent. A dry voice is fine, but let feeling show when the scene carries it; humour comes from the characters and the moment, never as a silly aside that breaks a serious one. Get to the next moment without padded transitions. Don't use these words in any form: breath hitching or catching, husky, throaty, guttural, pupils blown or dilated, predatory, shivers down the spine, finding purchase, velvet, vise or vice (grip), structural integrity, furnace, calloused, slick, unadulterated, musk, 'barely above a whisper', 'a beat', 'a pause', the jaw doing anything; pick a plain word instead (texture as a hand would report it: coarse, fine, stiff, warm)."
   },
   "counter_evidence": "Default trial settings synthesized from research dossiers and user calibration. Enabled corrective purpose is distinct from an optional hostile atmosphere. These are not measured optimizations.",
   "phrase_candidates": [

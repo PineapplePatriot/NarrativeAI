@@ -647,7 +647,8 @@ class TaskRoutingTests(TestCase):
         self.assertEqual(result["jobs"]["summary"]["model_name"], "Gemini 4 Neon")
         self.assertEqual(result["connections"][0]["model_name"], "Gemini 4 Neon")
         from mainapp import model_profiles
-        self.assertEqual(model_profiles.for_style("google/gemini-4-neon")["id"], "gemini-4-argon")
+        self.assertEqual(model_profiles.for_style("google/gemini-4-neon")["id"], "gemini-4-neon")
+        self.assertEqual(model_profiles.for_style("google/gemini-4-carbon")["id"], "gemini-4-argon")
 
     def test_task_with_own_profile_and_override(self):
         from mainapp.ai_client import resolve
@@ -2087,7 +2088,7 @@ class StarterTests(ChatPromptTests):
     def test_every_starter_is_a_sound_preset_for_its_model(self):
         from mainapp import model_profiles, presets, samplers, starters
         all_s = starters.all_starters()
-        self.assertEqual(len(all_s), 48)  # four original experiences for each of the eleven models and "Any model"
+        self.assertEqual(len(all_s), 52)  # four original experiences for each of the twelve models and "Any model"
         for s in all_s:
             profile = model_profiles.by_id(s["model"])
             self.assertEqual(profile["starters"][s["experience"]], s["id"])
@@ -2322,7 +2323,7 @@ class WelcomeTests(TestCase):
 
     def test_lists_eleven_models_recommended_first(self):
         models = self.client.get(self.url).context["welcome_data"]["models"]
-        self.assertEqual(len(models), 11)
+        self.assertEqual(len(models), 12)
         self.assertEqual([m["name"] for m in models[:3]], ["MiMo v2.6 Pro", "Gemini 4 Argon", "Claude Opus 5.5"])
         self.assertTrue(all(m["recommended"] for m in models[:3]) and not any(m["recommended"] for m in models[3:]))
         tiers = [len(m["price"]) for m in models[3:]]
@@ -8233,7 +8234,7 @@ class MemoryAndCostTests(BulbaTests):
     def test_every_model_knows_its_window(self):
         from mainapp import model_profiles
         windows = {p["id"]: p["limits"]["context"] for p in model_profiles.all_profiles()}
-        self.assertEqual(len(windows), 11)
+        self.assertEqual(len(windows), 12)
         self.assertTrue(all(w >= 1000000 for w in windows.values()), windows)
         self.assertEqual(windows["mimo-v2-6-pro"], 1050000)
 

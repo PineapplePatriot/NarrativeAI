@@ -6,7 +6,7 @@ from mainapp.bulba import agent, control
 
 class ExperienceTests(SimpleTestCase):
     def test_catalog_has_three_original_experiences_per_model(self):
-        self.assertEqual(len(starters.all_starters()), 48)  # four styles for eleven models and "Any model"
+        self.assertEqual(len(starters.all_starters()), 52)  # four styles for twelve models and "Any model"
         for s in starters.all_starters():
             self.assertIn(s['experience'], experiences.EXPERIENCES)
             self.assertEqual(s['based_on'], [])
@@ -332,10 +332,14 @@ class PresetUpgradeTests(TestCase):
         hint = preset_upgrade.pending(self.user)
         self.assertEqual((hint['kind'], hint['from'], hint['to']), ('offer_rebuild', 'GLM 5.3', 'Claude Opus 5.5'))
         self.assertEqual(hint['style'], '')
-        self.conn.model = 'google/gemini-4-neon'  # no style of its own: it borrows its relative's, named as itself
+        self.conn.model = 'google/gemini-4-carbon'  # no style of its own: it borrows its relative's, named as itself
         self.conn.save()
         hint = preset_upgrade.pending(self.user)
-        self.assertEqual((hint['to'], hint['style']), ('Gemini 4 Neon', 'Gemini 4 Argon'))
+        self.assertEqual((hint['to'], hint['style']), ('Gemini 4 Carbon', 'Gemini 4 Argon'))
+        self.conn.model = 'google/gemini-4-neon'  # its own style now
+        self.conn.save()
+        hint = preset_upgrade.pending(self.user)
+        self.assertEqual((hint['to'], hint['style']), ('Gemini 4 Neon', ''))
         self.conn.model = 'anthropic/claude-opus-5-5'
         self.conn.save()
         obj = preset_upgrade.rebuild(self.user)
