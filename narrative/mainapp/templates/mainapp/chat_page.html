@@ -8,7 +8,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Narrative AI - Chat with {{character.name}}</title>
-    <link rel="stylesheet" href="{% static 'mainapp/css/chat_page.css' %}?v=52">
+    <link rel="stylesheet" href="{% static 'mainapp/css/chat_page.css' %}?v=54">
     <link rel="stylesheet" href="{% static 'mainapp/css/tracker_looks.css' %}?v=4">
     <link rel="stylesheet" href="{% static 'mainapp/css/chat_skins.css' %}?v=5">
     {% if look %}{% if look_fonts %}<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="{{ look_fonts }}">{% endif %}
@@ -448,7 +448,7 @@
                     <span class="persona-hint-btns"><button type="button" data-preset-hint="switch">Switch</button>
                         <button type="button" class="ghost" data-preset-hint="keep">Keep mine</button></span>
                     {% else %}
-                    <span>🔁 <b>New model, same style?</b> “{{ preset_hint.preset }}” was made for {{ preset_hint.from }}; you now chat with {{ preset_hint.to }}. Rebuild it for {{ preset_hint.to }}? Your onboarding answers, taste, modules, reply length and adult setting come along{% if preset_hint.changes %}, and so do Bulba's {{ preset_hint.changes|length }} change{{ preset_hint.changes|length|pluralize }} ({{ preset_hint.changes|join:"; " }}){% endif %}. Model settings like temperature start from the new model's own.</span>
+                    <span>🔁 <b>New model, same style?</b> “{{ preset_hint.preset }}” was made for {{ preset_hint.from }}; you now chat with {{ preset_hint.to }}. Rebuild it for {{ preset_hint.to }}?{% if preset_hint.style %} (We don't have a style made for {{ preset_hint.to }} yet, so it uses its closest relative's: {{ preset_hint.style }}.){% endif %} Your onboarding answers, taste, modules, reply length and adult setting come along{% if preset_hint.changes %}, and so do Bulba's {{ preset_hint.changes|length }} change{{ preset_hint.changes|length|pluralize }} ({{ preset_hint.changes|join:"; " }}){% endif %}. Model settings like temperature start from the new model's own.</span>
                     <span class="persona-hint-btns"><button type="button" data-preset-hint="rebuild">Rebuild it</button>
                         <button type="button" class="ghost" data-preset-hint="keep">Keep as is</button></span>
                     {% endif %}

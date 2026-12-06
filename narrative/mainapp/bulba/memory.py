@@ -98,13 +98,25 @@ def tool_propose_memory_edit(session, args):
                       ["Before:", piece["text"], "After:", text, "Why:", why],
                       {"what": "summary", "piece": piece["piece"], "from": piece["from"], "to": piece["to"],
                        "before": piece["text"], "text": text})
+    elif str(args.get("knowledge") or "").strip():  # 🔐 who knows what, in plain words (mainapp/knowledge.py)
+        from mainapp import knowledge, story_memory
+        data = chats.read(session.chat)
+        memory = story_memory.clean(data.get("memory"))
+        try:
+            change = knowledge.correction(session.user, memory, str(args["knowledge"]))
+        except Exception as e:
+            return {"error": f"Couldn't read that correction: {e}"}, []
+        if not change["lines"]:
+            return {"error": "That didn't match anything in memory: name the person and the fact."}, []
+        p = _proposal(session, "memory_edit", "Who knows what", ["Changes:", *change["lines"], "Why:", why],
+                      {"what": "knowledge", "fix": change, "before": memory["facts"], "text": ""})
     elif "pinned_note" in args:
         text = str(args.get("pinned_note") or "").strip()[:4000]
         p = _proposal(session, "memory_edit", "Pinned note",
                       ["Before:", saw["pinned_note"] or "(none)", "After:", text or "(none)", "Why:", why],
                       {"what": "pinned", "before": saw["pinned_note"], "text": text})
     else:
-        return {"error": "Give summary_piece and text, or pinned_note."}, []
+        return {"error": "Give summary_piece and text, pinned_note, or knowledge."}, []
     return {"proposal": p["id"], "status": "waiting for Apply"}, [{"type": "proposal", "id": p["id"]}]
 
 
@@ -127,14 +139,31 @@ def _write(session, what, text, expect, piece=None, span=None):
     chats.write(session.chat, data)
 
 
+def _knowledge(session, d, undo=False):
+    from mainapp import knowledge, story_memory
+    data = chats.read(session.chat)
+    memory = story_memory.clean(data.get("memory"))
+    if undo:
+        memory["facts"] = knowledge.clean_all(d["before"])
+    elif not knowledge.apply_correction(memory, knowledge.preview(memory["facts"], d["fix"])):
+        raise ValueError("Nothing to change any more: memory moved on. Ask me again.")
+    data["memory"] = memory
+    chats.write(session.chat, data)
+
+
 def apply(session, p):
     d = p["payload"]
+    if d["what"] == "knowledge":
+        _knowledge(session, d)
+        return "Saved: the next reply uses it."
     _write(session, d["what"], d["text"], d["before"], d.get("piece"), (d.get("from"), d.get("to")))
     return "Saved: the next reply uses it."
 
 
 def undo(session, p):
     d = p["payload"]
+    if d["what"] == "knowledge":
+        return _knowledge(session, d, undo=True)
     _write(session, d["what"], d["before"], d["text"], d.get("piece"), (d.get("from"), d.get("to")))
 
 
@@ -148,8 +177,9 @@ def tool_defs(fn, STR):
         fn("read_memory", "The chat's memory as the AI gets it: every story summary piece (numbered, with the messages "
            "it covers), the pinned note, the trackers, and the lore that fired for the last reply.", {}),
         fn("propose_memory_edit", "Fix the chat's memory: one summary piece (summary_piece + text: the whole corrected "
-           "piece) or the pinned note (pinned_note: the whole new note, '' to clear it). They see before and after "
-           "and press Apply. Use when the summary got something wrong or left out something that matters, or the "
+           "piece), the pinned note (pinned_note: the whole new note, '' to clear it), or who knows what "
+           "(knowledge: the correction in plain words, e.g. \"Mara doesn't know who sent the letter; she only "
+           "suspects Ilya\"; story memory chats). They see the change and press Apply. Use when the summary got something wrong or left out something that matters, or the "
            "pinned note is stale or fights the story.",
-           {"summary_piece": {"type": "integer"}, "text": STR, "pinned_note": STR, "why": STR}, ["why"]),
+           {"summary_piece": {"type": "integer"}, "text": STR, "pinned_note": STR, "knowledge": STR, "why": STR}, ["why"]),
     ]

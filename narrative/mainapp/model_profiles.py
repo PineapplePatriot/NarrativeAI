@@ -94,7 +94,7 @@ FAMILIES = (
     (r"deepseek", "deepseek-v4-pro"),
     (r"mimo|xiaomi", "mimo-v2-6-pro"),
     (r"claude|anthropic", "claude-opus-5-5"),
-    (r"gemini.*(pro|ultra|argon)", "gemini-4-argon"),
+    (r"gemini.*(pro|ultra|argon|carbon|neon)", "gemini-4-argon"),  # Neon: Argon and Carbon's cheaper sibling
     (r"gemini|gemma", "gemini-3-8-flash"),
 )
 

@@ -49,6 +49,7 @@
     "deepseek-v4-pro": "structured",
     "gemini-3-8-flash": "narrative",
     "gemini-4-argon": "narrative",
+    "gemini-4-neon": "narrative",
     "glm-5-3": "structured",
     "kimi-k3": "structured",
     "mimo-v2-6-pro": "narrative"

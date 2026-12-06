@@ -15,6 +15,12 @@ class EngineTests(SimpleTestCase):
     def v(self, a="Mara", b="Ana"):
         return R.values(self.s["pairs"][R.key(a, b)])
 
+    def known(self, a="Mara", b="Ana"):
+        """A pair past its first replies (first impressions move faster; see FirstImpressionTests)."""
+        pair = R.ensure_pair(self.s, a, b)
+        pair["since"], pair["settled"] = -100, True
+        return pair
+
     def test_every_event_in_the_list_is_valid(self):
         cat = R.catalog()
         self.assertGreaterEqual(len(cat["events"]), 60)
@@ -30,10 +36,14 @@ class EngineTests(SimpleTestCase):
         self.assertEqual(v["Ec"], 9)
 
     def test_one_reply_moves_at_most_two_up(self):
+        R.apply_events(self.s, [ev("kept_promise", "Bo"), ev("showed_up", "Bo"), ev("sacrifice", "Bo"), ev("chose_them", "Bo")])
+        self.assertLessEqual(self.v("Bo")["Pr"], 3 + R.UP_CAP + 1)  # three while they're new
+        self.known()
         R.apply_events(self.s, [ev("kept_promise"), ev("showed_up"), ev("sacrifice"), ev("chose_them")])
         self.assertLessEqual(self.v()["Pr"], 3 + R.UP_CAP)
 
     def test_closer_than_the_stage_counts_half_but_harm_counts_in_full(self):
+        self.known()
         R.apply_events(self.s, [ev("first_kiss")])   # level close, strangers: half
         R.apply_events(self.s, [ev("betrayal")])     # harm: full
         v = self.v()
@@ -44,8 +54,8 @@ class EngineTests(SimpleTestCase):
         for _ in range(4):
             R.apply_events(self.s, [ev("routine_together")])
             R.apply_events(self.s, [ev("shared_meal", "Bo", "Ana")])
-        self.assertEqual(self.v()["Sg"], 5)            # half a step a reply
-        self.assertEqual(self.v("Bo", "Ana")["Sg"], 7)  # a full step a reply
+        self.assertEqual(self.v()["Sg"], 5)            # half a step a reply (a little more while they're new)
+        self.assertEqual(self.v("Bo", "Ana")["Sg"], 8)  # a full step a reply (more while they're new)
 
     def test_drift_back_when_left_alone(self):
         for _ in range(3):
@@ -117,3 +127,72 @@ class EngineTests(SimpleTestCase):
         R.set_hand(self.s, "Mara→Ana", "Ph", 15)
         R.apply_events(self.s, [ev("insult")])
         self.assertEqual(self.v()["Ph"], 15)
+
+
+class FirstImpressionTests(SimpleTestCase):
+    def setUp(self):
+        self.s = R.empty()
+
+    def v(self, a="Mara", b="Ana"):
+        return R.values(self.s["pairs"][R.key(a, b)])
+
+    def test_early_replies_count_more_then_the_first_impression_sticks(self):
+        R.apply_events(self.s, [ev("argument")])
+        R.apply_events(self.s, [ev("argument")])
+        early = self.v()["Er"]
+        for _ in range(R.FIRST_TURNS):
+            R.apply_events(self.s, [])
+        pair = self.s["pairs"][R.key("Mara", "Ana")]
+        self.assertTrue(pair["settled"])
+        self.assertGreater(pair["base"]["Er"], 3)  # drift now pulls back to the first impression, not to the start
+        late = R.empty()
+        late["turn"] = 50
+        R.ensure_pair(late, "Mara", "Ana")["settled"] = True
+        late["pairs"][R.key("Mara", "Ana")]["since"] = 0
+        R.apply_events(late, [ev("argument")])
+        R.apply_events(late, [ev("argument")])
+        self.assertGreater(early, R.values(late["pairs"][R.key("Mara", "Ana")])["Er"])  # the same rows count more early
+
+    def test_a_deep_feeling_takes_more_to_undo(self):
+        pair = R.ensure_pair(self.s, "Mara", "Ana")
+        pair["axes"]["Ph"]["v"] = 14
+        pair["base"]["Ph"] = 14
+        self.s["turn"] = 20
+        R.apply_events(self.s, [ev("betrayal")])
+        R.apply_events(self.s, [ev("betrayal")])
+        self.assertGreaterEqual(self.v()["Ph"], 14 - 3)  # half of what it would take from a shallow one
+
+    def test_impressions_need_a_quote_and_change_slowly(self):
+        text = "Mara: You came back. Ana: I always pay my debts."
+        raw = {"impressions": [{"who": "Mara", "of": "Ana", "text": "keeps her word", "quote": "I always pay my debts"},
+                               {"who": "Mara", "of": "Ana", "text": "made up", "quote": "not in the text"}]}
+        found = R.check_impressions(raw, ["Mara", "Ana"], text)
+        self.assertEqual(len(found), 1)
+        R.apply_events(self.s, [])
+        changed = R.apply_impressions(self.s, found)
+        self.assertEqual(changed[0]["impression"], ["", "keeps her word"])
+        self.assertIn("sees Ana as: keeps her word", R.pair_words(self.s, "Mara", "Ana"))
+        self.assertEqual(self.s["last"]["changes"][0]["impression"], ["", "keeps her word"])
+        R.apply_events(self.s, [])
+        later = [{"who": "Mara", "of": "Ana", "text": "a liar", "quote": "x"}]
+        self.assertEqual(R.apply_impressions(self.s, later), [])  # too soon to change her mind
+        self.s["turn"] += R.IMPRESSION_GAP
+        self.assertEqual(len(R.apply_impressions(self.s, later)), 1)
+
+    def test_an_impression_set_by_hand_holds(self):
+        R.set_impression(self.s, R.key("Mara", "Ana"), "secretly kind")
+        self.s["turn"] += 50
+        R.apply_impressions(self.s, [{"who": "Mara", "of": "Ana", "text": "cruel", "quote": "x"}])
+        imp = self.s["pairs"][R.key("Mara", "Ana")]["impression"]
+        self.assertEqual((imp["text"], imp["hand"]), ("secretly kind", True))
+        R.set_impression(self.s, R.key("Mara", "Ana"), "")  # back to the story
+        self.assertFalse(self.s["pairs"][R.key("Mara", "Ana")]["impression"]["hand"])
+        again = R.normalize(self.s)
+        self.assertEqual(again["pairs"][R.key("Mara", "Ana")]["impression"]["text"], "secretly kind")
+
+    def test_hidden_pairs_hide_the_impression_and_names_are_plain(self):
+        R.set_impression(self.s, R.key("Mara", "Ana"), "secretly kind")
+        page = R.public(self.s, "player", "Ana")
+        self.assertIsNone(page["pairs"][0]["impression"])
+        self.assertEqual(page["axes"]["E"]["plain"], "Desire")
+        self.assertEqual(R.public(self.s, "director", "Ana")["pairs"][0]["impression"]["text"], "secretly kind")

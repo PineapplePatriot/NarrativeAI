@@ -328,7 +328,8 @@ def _story_text(user, chat_state, count):
     """What the model reads as the story so far: story memory or the manual summary (the chat's mode), after what
     the chats linked to this one remember (🔗, oldest first)."""
     own = story_memory.story_text(user, {"summary_mode": chat_state.get("summary_mode"), "memory": chat_state.get("memory"),
-                                         "summary_parts": chat_state.get("summary_parts"), "summary": chat_state.get("summary")},
+                                         "summary_parts": chat_state.get("summary_parts"), "summary": chat_state.get("summary"),
+                                         "relations": chat_state.get("relations")},
                                   chat_state.get("summary") or "", count)
     linked = [x for x in linked_now(user, chat_state.get("linked")) if x.get("text")]
     if not linked:
@@ -1590,7 +1591,7 @@ def _chat(request, slug):
                                  "label": story_direction.label_of(now), "choices": story_direction.choices()})
 
         # --- 💞 The relationship matrix (mainapp/relations.py) ---
-        elif action in ("relations", "update_relations", "relations_settings", "relations_hand"):
+        elif action in ("relations", "update_relations", "relations_settings", "relations_hand", "relations_impression"):
             rel_settings = relations.settings_of(request.user)
             if action == "relations_settings":
                 rel_settings = relations.save_settings(request.user, data.get("scope"), data.get("view"))
@@ -1600,6 +1601,13 @@ def _chat(request, slug):
             if action == "relations_hand":
                 try:
                     relations.set_hand(state, str(data.get("pair") or ""), str(data.get("axis") or ""), data.get("value"))
+                except ValueError as e:
+                    return JsonResponse({"success": False, "error": str(e)}, status=400)
+                chat_state["relations"] = state
+                save_messages(messages)
+            elif action == "relations_impression":
+                try:
+                    relations.set_impression(state, str(data.get("pair") or ""), data.get("text"))
                 except ValueError as e:
                     return JsonResponse({"success": False, "error": str(e)}, status=400)
                 chat_state["relations"] = state
@@ -1621,6 +1629,10 @@ def _chat(request, slug):
                     if rel_settings["scope"] == "mine":  # only the user's own relationships
                         found = [e for e in found if user_name in (e["feeler"], e["other"])]
                     relations.apply_events(state, found, cast)
+                    seen = relations.check_impressions(raw, people, exchange)
+                    if rel_settings["scope"] == "mine":
+                        seen = [i for i in seen if user_name in (i["who"], i["of"])]
+                    relations.apply_impressions(state, [i for i in seen if i["who"] != user_name], cast)
                     chat_state["relations"] = state
                     chat_state["relation_history"] = relations.snapshot(chat_state["relation_history"], state, len(messages))
                     save_messages(messages)
@@ -1628,7 +1640,8 @@ def _chat(request, slug):
                                  **relations.public(state, rel_settings["view"], user_name)})
 
         # --- Summary: pieces that each cover a range of messages ---
-        elif action in ("memory", "memory_mode", "memory_run", "memory_edit", "memory_redo", "memory_settings"):
+        elif action in ("memory", "memory_mode", "memory_run", "memory_edit", "memory_redo", "memory_settings",
+                        "memory_fix", "memory_fix_apply"):
             # Story memory (mainapp/story_memory.py): the Summary panel's Story memory tab
             names = prompt_names(request.user, character, chat_state["persona"])
             try:
@@ -1657,6 +1670,25 @@ def _chat(request, slug):
                     chat_state["memory"] = memory
                 elif action == "memory_edit":
                     chat_state["memory"] = story_memory.edit(chat_state["memory"], data)
+                elif action == "memory_fix":  # 🔐 a correction in plain words: a preview, nothing saved yet
+                    from mainapp import knowledge
+                    said = str(data.get("text") or "").strip()
+                    if not said:
+                        raise ValueError("Say what's wrong, e.g. “She doesn't know who sent the letter.”")
+                    try:
+                        change = knowledge.correction(request.user, story_memory.clean(chat_state["memory"]), said)
+                    except ai_client.AIError as e:
+                        raise ValueError(str(e))
+                    if not change["lines"]:
+                        raise ValueError("I couldn't match that to anything in memory. Try naming the person and the fact.")
+                    return JsonResponse({"success": True, "fix": change})
+                elif action == "memory_fix_apply":
+                    from mainapp import knowledge
+                    memory = story_memory.clean(chat_state["memory"])
+                    change = knowledge.preview(memory["facts"], data.get("fix") or {})  # checked again
+                    if not knowledge.apply_correction(memory, change):
+                        raise ValueError("Nothing to change any more.")
+                    chat_state["memory"] = memory
                 elif action == "memory_redo":
                     try:
                         chat_state["memory"] = story_memory.redo_milestone(request.user, chat_state["memory"], messages,

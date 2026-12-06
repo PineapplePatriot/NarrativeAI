@@ -46,6 +46,22 @@ ROUTE_SEEDS = {
 # Replies a pair must have known each other before a label can show (feelings take time)
 MIN_AGE = {"slow-burn": 6, "lovers": 40, "committed": 90, "physical": 8}
 MAX_HISTORY = 30
+# Plain names for the page (the Greek ones stay as hover text) and the words for how strong a feeling is
+PLAIN = {"E": "Desire", "L": "Flirting", "Ph": "Friendship", "Pr": "Commitment", "Sg": "Fondness", "Ag": "Devotion",
+         "M": "Hatred", "Er": "Conflict", "Ec": "Hostility", "St": "Stuck", "Ad": "Indifference", "Pt": "Jealousy"}
+GATE_WORDS = {"dormant": "hasn't noticed it", "attentive": "starting to notice", "aware": "knows they feel it",
+              "longing": "longing", "open": "open about it"}
+FILTER_WORDS = {"Social": "social position", "Values": "values", "Compatibility": "compatibility",
+                "State": "circumstances"}
+# First impressions: the first few replies of a pair count more, and where the pair stands after them becomes
+# what feelings drift back to (the per-reply cap is one higher while they're new). Later, lowering a deep feeling (10 or more) counts half: it takes more to undo.
+FIRST_TURNS = 5
+FIRST_BOOST = 1.5
+DEEP = 10
+# Impressions (what A thinks B is like, in words): the first one comes at once, after that one can change only
+# every IMPRESSION_GAP replies; one set by hand holds until cleared.
+IMPRESSION_GAP = 6
+IMPRESSION_LEN = 160
 
 
 @lru_cache(maxsize=1)
@@ -55,7 +71,7 @@ def catalog():
 
 
 def axis_meta():
-    return catalog()["axes"]
+    return {a: {**m, "plain": PLAIN.get(a, m["name"])} for a, m in catalog()["axes"].items()}
 
 
 # --- state ---------------------------------------------------------------------------------------------------------
@@ -84,7 +100,14 @@ def new_pair(route="basic", pace="steady", start_values=None, turn=0):
             "base": dict(values), "pace": pace if pace in PACE else "steady", "since": turn,
             "dam": {"E": "sealed", "L": "sealed", "gate": 0, "filters": {f: 0 for f in FILTERS}, "debt": False,
                     "intent": ""},
-            "history": [], "hand": {}}
+            "history": [], "hand": {}, "impression": _impression(), "settled": False}
+
+
+def _impression(raw=None):
+    raw = raw if isinstance(raw, dict) else {}
+    return {"text": str(raw.get("text") or "").strip()[:IMPRESSION_LEN], "hand": bool(raw.get("hand")),
+            "turn": int(raw.get("turn") or 0), "quote": str(raw.get("quote") or "")[:200],
+            "before": str(raw.get("before") or "")[:IMPRESSION_LEN]}
 
 
 def _clamp(v):
@@ -119,6 +142,8 @@ def normalize(raw):
                         "debt": bool(dam.get("debt")), "intent": str(dam.get("intent") or "")[:200]}
         fresh["history"] = [h for h in p.get("history") or [] if isinstance(h, dict)][-MAX_HISTORY:]
         fresh["hand"] = {a: _clamp(v) for a, v in (p.get("hand") or {}).items() if a in AXES}
+        fresh["impression"] = _impression(p.get("impression"))
+        fresh["settled"] = bool(p.get("settled"))
         state["pairs"][k] = fresh
     return state
 
@@ -224,9 +249,14 @@ def apply_events(state, events, temperaments=None, quotes_ok=True):
     for k, pair in state["pairs"].items():
         before = values(pair)
         old_gate, old_mode = pair["dam"]["gate"], mode(pair, state["pairs"].get(key(*reversed(split_key(k)))), turn - 1)
+        young = turn - pair.get("since", 0) <= FIRST_TURNS
         for axis, total in (sums.get(k) or {}).items():
-            total = max(-DOWN_CAP, min(UP_CAP, total))
             ax = pair["axes"][axis]
+            if young:  # first impressions form fast
+                total *= FIRST_BOOST
+            elif total < 0 and ax["v"] >= DEEP:  # a deep feeling takes more to undo
+                total *= 0.5
+            total = max(-DOWN_CAP, min(UP_CAP + (1 if young else 0), total))
             ax["acc"] += total
             step = int(ax["acc"]) if abs(ax["acc"]) >= 1 else 0
             if step:
@@ -248,6 +278,10 @@ def apply_events(state, events, temperaments=None, quotes_ok=True):
                 dam["intent"] = str(ev["intent"])[:200]
             if e["id"] == "confessed_feelings":
                 dam["L"] = "open"
+        if not young and not pair.get("settled"):  # the first impression sticks: feelings drift back to it
+            now = values(pair)
+            pair["base"] = {a: max(pair["base"].get(a, START), now[a]) for a in AXES}
+            pair["settled"] = True
         _drift(pair, turn)
         _channels(pair)
         for axis, v in pair.get("hand", {}).items():  # a value they set by hand holds against the arithmetic
@@ -341,6 +375,8 @@ def pair_words(state, a, b):
         parts.append(f"there's an unpaid debt between them")
     if dam["intent"]:
         parts.append(f"wants: {dam['intent']}")
+    if pair["impression"]["text"]:
+        parts.append(f"sees {b} as: {pair['impression']['text'].rstrip('. ')}")
     m = mode(pair, state["pairs"].get(key(b, a)), state["turn"])
     return f"{a} → {b} ({MODE_WORDS.get(m, m)}): " + "; ".join(parts) + "."
 
@@ -374,11 +410,16 @@ from the exchange that shows it. Report only what clearly happened in this excha
 Most exchanges have 0 to 3 events; ordinary chatter has none. "feeler" is the one the event happened to (whose \
 feelings it moves); for events marked (both) the order doesn't matter. Names must be from: {names}.
 Optionally, "intent": in a few words, what the feeler now wants from the other, if the exchange makes it plain.
+Optionally, "impressions": only when this exchange clearly shapes what one person thinks the other is LIKE (a \
+first meeting, or something that changes their read of them): "who" thinks it, "of" whom, "text" in one short \
+line in plain words ("a charming liar who wants something", "kinder than she lets on"), and an exact "quote" that \
+shows why. Most exchanges have none.
 
 Events:
 {events}
 
-Answer with JSON only: {{"events": [{{"feeler": "", "other": "", "event": "", "quote": "", "intent": ""}}]}}"""
+Answer with JSON only: {{"events": [{{"feeler": "", "other": "", "event": "", "quote": "", "intent": ""}}], \
+"impressions": [{{"who": "", "of": "", "text": "", "quote": ""}}]}}"""
 
 
 def sensor_messages(names, exchange_text):
@@ -413,6 +454,71 @@ def check_events(raw, names, exchange_text):
     return out[:8]
 
 
+def check_impressions(raw, names, exchange_text):
+    """The model's impressions, kept only with known names and a quote actually in the exchange."""
+    try:
+        data = json.loads(raw) if isinstance(raw, str) else raw
+    except ValueError:
+        return []
+    text = _norm(exchange_text)
+    known = {n.lower(): n for n in names}
+    out = []
+    for i in (data or {}).get("impressions") or [] if isinstance(data, dict) else []:
+        if not isinstance(i, dict):
+            continue
+        a, b = known.get(str(i.get("who") or "").strip().lower()), known.get(str(i.get("of") or "").strip().lower())
+        words = re.sub(r"\s+", " ", str(i.get("text") or "")).strip()
+        quote = _norm(i.get("quote"))
+        if not a or not b or a == b or len(words) < 3 or len(quote) < 4 or quote not in text:
+            continue
+        out.append({"who": a, "of": b, "text": words[:IMPRESSION_LEN], "quote": str(i.get("quote"))[:200]})
+    return out[:4]
+
+
+def apply_impressions(state, found, temperaments=None):
+    """Impressions change slowly: the first comes at once, later ones only every IMPRESSION_GAP replies, and one set
+    by hand holds. Adds what changed to the strip (state["last"]). Call after apply_events (same turn)."""
+    turn = state["turn"]
+    changed = []
+    for i in found:
+        pair = ensure_pair(state, i["who"], i["of"], (temperaments or {}).get(i["who"]))
+        imp = pair["impression"]
+        if imp["hand"] or (imp["text"] and turn - imp["turn"] < IMPRESSION_GAP) or _norm(imp["text"]) == _norm(i["text"]):
+            continue
+        pair["impression"] = {"text": i["text"], "hand": False, "turn": turn, "quote": i["quote"], "before": imp["text"]}
+        changed.append({"pair": key(i["who"], i["of"]), "impression": [imp["text"], i["text"]], "quote": i["quote"]})
+    if changed:
+        last = state.get("last") or {"turn": turn, "changes": []}
+        by_pair = {c["pair"]: c for c in last["changes"]}
+        for c in changed:
+            if c["pair"] in by_pair:
+                by_pair[c["pair"]]["impression"] = c["impression"]
+            else:
+                last["changes"].append({"pair": c["pair"], "moved": {}, "events": [], "impression": c["impression"]})
+            pair = state["pairs"][c["pair"]]
+            pair["history"] = (pair["history"] + [{"turn": turn, "pair": c["pair"], "moved": {}, "events": [],
+                                                   "impression": c["impression"], "quote": c["quote"]}])[-MAX_HISTORY:]
+        state["last"] = last
+    return changed
+
+
+def set_impression(state, pair_key, text):
+    """What A thinks B is like, set by hand: it holds until cleared (empty text hands it back to the story)."""
+    pair = state["pairs"].get(pair_key)
+    if not pair:
+        a, b = split_key(pair_key)
+        if not a or not b or a == b:
+            raise ValueError("Which pair?")
+        pair = ensure_pair(state, a, b)
+    words = re.sub(r"\s+", " ", str(text or "")).strip()[:IMPRESSION_LEN]
+    imp = pair["impression"]
+    if words:
+        pair["impression"] = {**imp, "text": words, "hand": True, "turn": state["turn"]}
+    else:
+        pair["impression"] = {**imp, "hand": False}
+    return state
+
+
 # --- the page ---------------------------------------------------------------------------------------------------------
 
 def public(state, view="player", user_name=""):
@@ -430,13 +536,15 @@ def public(state, view="player", user_name=""):
                                                 "filters": {f: FILTER_STEPS[n] for f, n in pair["dam"]["filters"].items()}},
                     "history": pair["history"][-8:] if not hidden else
                     [{"turn": h["turn"], "events": h.get("events") or []} for h in pair["history"][-8:]],
-                    "hand": sorted(pair.get("hand") or {})})
+                    "hand": sorted(pair.get("hand") or {}),
+                    "impression": None if hidden else pair["impression"]})
     last = state.get("last")
     if last and view == "player":
         hidden_pairs = {p["pair"] for p in out if p["hidden"]}
         last = {"turn": last["turn"], "changes": [
-            {**c, "moved": {}, "gate": None, "mode": None} if c["pair"] in hidden_pairs else c for c in last["changes"]]}
-    return {"pairs": out, "last": last, "turn": state["turn"], "axes": axis_meta(), "view": view}
+            {**c, "moved": {}, "gate": None, "mode": None, "impression": None} if c["pair"] in hidden_pairs else c for c in last["changes"]]}
+    return {"pairs": out, "last": last, "turn": state["turn"], "axes": axis_meta(), "view": view, "user": user_name,
+            "words": {"gates": GATE_WORDS, "filters": FILTER_WORDS}}
 
 
 def set_hand(state, pair_key, axis, value):

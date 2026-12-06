@@ -626,6 +626,30 @@ class TaskRoutingTests(TestCase):
         TaskSetting.objects.create(user=self.user, task="chat", profile=self.main, model="big/other")
         self.assertEqual(resolve(self.user, "summary"), (self.main, "big/other"))
 
+    def test_main_connection_picked_again_still_follows_the_chat_override(self):
+        """The model box says "Same as main chat": picking the main chat's own connection with the box empty
+        keeps the main chat's model (it used to fall back to the connection's own model)."""
+        from mainapp.ai_client import resolve
+        from users.models import TaskSetting
+        TaskSetting.objects.create(user=self.user, task="chat", profile=self.main, model="big/other")
+        TaskSetting.objects.create(user=self.user, task="trackers", profile=self.main)
+        self.assertEqual(resolve(self.user, "trackers"), (self.main, "big/other"))
+        TaskSetting.objects.create(user=self.user, task="summary", profile=self.cheap)  # another connection: its own
+        self.assertEqual(resolve(self.user, "summary"), (self.cheap, "small/model"))
+
+    def test_bulba_reads_each_model_by_its_own_name(self):
+        """A model missing from our list (Gemini 4 Neon) is named as itself, not as its nearest relative."""
+        from mainapp.bulba import connections
+        from mainapp.models import BulbaSession
+        self.main.model = "google/gemini-4-neon"
+        self.main.save()
+        result, _ = connections.tool_read_connections(BulbaSession.objects.create(user=self.user, mode="chat"), {})
+        self.assertEqual(result["jobs"]["summary"]["model_name"], "Gemini 4 Neon")
+        self.assertEqual(result["connections"][0]["model_name"], "Gemini 4 Neon")
+        from mainapp import model_profiles
+        self.assertEqual(model_profiles.for_style("google/gemini-4-neon")["id"], "gemini-4-neon")
+        self.assertEqual(model_profiles.for_style("google/gemini-4-carbon")["id"], "gemini-4-argon")
+
     def test_task_with_own_profile_and_override(self):
         from mainapp.ai_client import resolve
         from users.models import TaskSetting
@@ -2064,7 +2088,7 @@ class StarterTests(ChatPromptTests):
     def test_every_starter_is_a_sound_preset_for_its_model(self):
         from mainapp import model_profiles, presets, samplers, starters
         all_s = starters.all_starters()
-        self.assertEqual(len(all_s), 48)  # four original experiences for each of the eleven models and "Any model"
+        self.assertEqual(len(all_s), 52)  # four original experiences for each of the twelve models and "Any model"
         for s in all_s:
             profile = model_profiles.by_id(s["model"])
             self.assertEqual(profile["starters"][s["experience"]], s["id"])
@@ -2299,7 +2323,7 @@ class WelcomeTests(TestCase):
 
     def test_lists_eleven_models_recommended_first(self):
         models = self.client.get(self.url).context["welcome_data"]["models"]
-        self.assertEqual(len(models), 11)
+        self.assertEqual(len(models), 12)
         self.assertEqual([m["name"] for m in models[:3]], ["MiMo v2.6 Pro", "Gemini 4 Argon", "Claude Opus 5.5"])
         self.assertTrue(all(m["recommended"] for m in models[:3]) and not any(m["recommended"] for m in models[3:]))
         tiers = [len(m["price"]) for m in models[3:]]
@@ -8210,7 +8234,7 @@ class MemoryAndCostTests(BulbaTests):
     def test_every_model_knows_its_window(self):
         from mainapp import model_profiles
         windows = {p["id"]: p["limits"]["context"] for p in model_profiles.all_profiles()}
-        self.assertEqual(len(windows), 11)
+        self.assertEqual(len(windows), 12)
         self.assertTrue(all(w >= 1000000 for w in windows.values()), windows)
         self.assertEqual(windows["mimo-v2-6-pro"], 1050000)
 
@@ -9735,7 +9759,8 @@ class StoryMemoryTests(ChatPromptTests):
         system = "\n".join(x["content"] for x in self.sent[-1]["messages"] if x["role"] == "system")
         self.assertIn("[Story memory]", system)
         self.assertIn("Rose met Ivan, Dottore's new guard", system)
-        self.assertIn("NOT known to Ivan", system)
+        self.assertIn("Rose knows: Rose carries a forged pass", system)  # 🔐 as the holder's own knowledge
+        self.assertNotIn("NOT known to", system)  # never a list of who doesn't know (that's what leaks it)
         # The panel switches this chat to the manual summary: memory isn't sent any more
         self.post({"action": "memory_mode", "mode": "manual"})
         self.post({"action": "chat", "message": "Later."})
