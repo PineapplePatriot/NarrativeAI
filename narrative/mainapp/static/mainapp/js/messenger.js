@@ -2545,12 +2545,12 @@
       var full = res.thread, fresh = (full.messages || []).filter(function (m) { return m.role !== "user" && oldIds.indexOf(m.id) === -1; });
       if (res.threads) STATE.threads = res.threads;
       clearTimeout(TG._waitTimer);
-      if (full.waiting) {  // 🙈 left on read: their reply arrives on its own (we look again when it's due)
+      if (full.waiting) {  // 🙈 left on read: when it's due, their reply is written (from the chat as it is then)
         var tid = full.id;
         TG._waitTimer = setTimeout(function () {
           if (!STATE.active_thread || STATE.active_thread.id !== tid) return;
-          var before = (STATE.active_thread.messages || []).map(function (m) { return m.id; });
-          apiPost({ action: "load_thread", thread_id: tid }).then(function (r) { TG.showTurn(r, before); });
+          if (TG._busy) { TG._replyAfter = true; return; }
+          TG._dueNow = true; TG.triggerAiTurn();
         }, full.waiting * 1000 + 500);
       }
       var calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -2686,13 +2686,15 @@
         TG._busy = false;
         if (TG._replyAfter && STATE.active_thread && STATE.active_thread.id === tid) { TG._replyAfter = false; TG.replySoon(); }
       };
-      var typRow = document.getElementById("tgTypingRow");
+      // 🙈 while they're ignoring you, sending again doesn't make them type (it may only bring their reply sooner)
+      var quiet = t.waiting && !TG._dueNow; TG._dueNow = false;
+      var typRow = quiet ? null : document.getElementById("tgTypingRow");
       var typTxt = document.getElementById("tgTypingText");
       if (typRow) {
         typTxt.textContent = TG.whoTyping(t) + "…";
         typRow.classList.add("visible");
       }
-      TG.setTyping("✍️ typing…");
+      if (!quiet) TG.setTyping("✍️ typing…");
       var oldIds = (t.messages || []).map(function (m) { return m.id; });
       TG._turnStart = Date.now();
       clearTimeout(TG._reactTimer);

@@ -5443,6 +5443,16 @@ def messenger_api(request):
                 except Exception as e:
                     log.info("messenger: reminder failed: %s", e)
 
+            # 🙈 a reply left on read that's due, in a chat that isn't open (an open page writes it on time itself)
+            for t in threads:
+                pend = messenger.thread_data(t).get("pending")
+                if pend and pend["at"] + 20 < time.time():
+                    try:
+                        messenger.generate_turn(request.user, t, due_only=True)
+                    except Exception as e:  # noqa: BLE001 - the poll must answer
+                        log.info("messenger: late reply skipped: %s", e)
+                    break
+
             # ✨ now and then a character posts a status of their own (one per poll at most)
             if u_prof.get("auto_statuses", True) and threads:
                 from django.core.cache import cache
