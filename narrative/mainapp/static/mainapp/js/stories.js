@@ -55,8 +55,13 @@
       const root = this.root();
       if (!root) return;
       const body = this.view === "new" ? this.newSheet() : this.view === "story" ? this.storyPage() : this.listPage();
+      // the page stays where you are when it redraws (asking Bulba, showing the plan…), unless it's a different page
+      const same = this._drawn === this.view + ":" + (this.story?.id || "");
+      const scrolled = same ? [root, root.parentElement, ...root.querySelectorAll(".ep-stage, .cast-sheet")].map((el) => el && el.scrollTop) : null;
       root.innerHTML = `<div class="ep-stage cast-stage story-stage"><div class="cast-backdrop"></div>
         <div class="cast-sheet story-sheet">${this.error ? `<div class="cast-bulba cast-error" role="alert">${esc(this.error)}</div>` : ""}${body}</div></div>`;
+      if (scrolled) [root, root.parentElement, ...root.querySelectorAll(".ep-stage, .cast-sheet")].forEach((el, i) => {if (el && scrolled[i]) el.scrollTop = scrolled[i];});
+      this._drawn = this.view + ":" + (this.story?.id || "");
     },
 
     /* ---------- the list ---------- */
@@ -127,14 +132,14 @@
           <p class="cast-muted">Tell Bulba what you'd like. It proposes the story; you change anything before it's kept.</p>
         </header>
         <section class="cast-part">
-          <label class="cast-field">What do you want from this story? <span class="cast-muted">(a premise, a genre, a wish, or nothing)</span>
+          <label class="cast-field"><span>What do you want from this story? <span class="cast-muted">(a premise, a genre, a wish, or nothing)</span></span>
             <textarea class="ep-input" data-st="wishes" rows="3" placeholder="A slow mystery in a flooded city; we're rivals who end up working together…">${esc(d.wishes)}</textarea></label>
           <h3 class="cast-sub">The cast <span class="cast-muted">(up to 6; Bulba can add side characters)</span></h3>
           <div class="cast-chips">${chars.map((c) => `<button type="button" class="cast-chip ${d.cast.includes(c.slug) ? "is-on" : ""}" aria-pressed="${d.cast.includes(c.slug)}"
             onclick="STORIES.toggleCast('${esc(c.slug)}')">${esc(c.name)}</button>`).join("") || `<span class="cast-muted">You have no characters yet.</span>`}</div>
           <div class="cast-grid">
             <label class="cast-field">Setting<select class="tg-select" data-st="setting">${SETTINGS.map(([v, l]) => `<option value="${v}" ${d.setting === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-            <label class="cast-field">Tone <span class="cast-muted">(optional)</span><input class="ep-input" data-st="tone" value="${esc(d.tone)}" placeholder="slow burn, dry humour…"></label>
+            <label class="cast-field"><span>Tone <span class="cast-muted">(optional)</span></span><input class="ep-input" data-st="tone" value="${esc(d.tone)}" placeholder="slow burn, dry humour…"></label>
           </div>
           <h3 class="cast-sub">How you play it</h3>
           <label class="cast-check"><input type="radio" name="stMode" data-st="mode" value="episodes" ${d.mode !== "roleplay" ? "checked" : ""}> Episodes: each scene is cast with Bulba first; short turns, choices if you like</label>
@@ -161,8 +166,8 @@
           <label class="cast-field">How it opens<textarea class="ep-input" data-st="opening" rows="2">${esc(s.opening)}</textarea></label></section>
         ${list("world", "The world", "Facts every scene keeps true, one per line.")}
         <section class="cast-part"><h3>Side characters <span class="cast-badge is-bulba">Bulba</span></h3>
-          <p class="cast-muted">Made for this story only: they never show up in your library or on the phone. Their first look is drawn from the appearance written here.</p>
-          ${(s.side_characters || []).map((c, i) => `<div class="cast-outfit">
+          <p class="cast-muted">Made for this story only: they never show up in your library or on the phone. Their first look is drawn from the appearance written here, or from a picture if you add one.</p>
+          ${(s.side_characters || []).map((c, i) => `<div class="cast-outfit">${this.pictureSlot(c.picture, `STORIES.sidePicture(${i}, this)`, `STORIES.sidePicture(${i}, null)`)}
             <div class="cast-grid"><input class="ep-input" data-side="${i}" data-field="name" value="${esc(c.name)}" aria-label="Name">
               <input class="ep-input" data-side="${i}" data-field="role" value="${esc(c.role)}" aria-label="Role"></div>
             <textarea class="ep-input" data-side="${i}" data-field="appearance" rows="2" aria-label="Appearance">${esc(c.appearance)}</textarea>
@@ -289,13 +294,45 @@
           <label class="cast-field">How they look<textarea class="ep-input" data-f="appearance" rows="2">${esc(p.appearance)}</textarea></label>
           ${p.you ? "" : `<label class="cast-field">Who they are<textarea class="ep-input" data-f="personality" rows="2">${esc(p.personality)}</textarea></label>
           <label class="cast-field">How they talk<input class="ep-input" data-f="speech" value="${esc(p.speech)}"></label>`}
-          <p class="cast-muted">Looks they already have stay as they are; a new look follows the new description.</p>
+          ${this.pictureSlot(p.picture, `STORIES.editPicture('${esc(p.slug)}', this)`, `STORIES.editPicture('${esc(p.slug)}', null)`)}
+          <p class="cast-muted">Looks they already have stay as they are; a new look follows the new description${p.you ? "" : " and the picture"}.</p>
           <div class="cast-actions"><button type="button" class="ep-btn ep-btn-primary" onclick="STORIES.saveSide('${esc(p.slug)}', this)">Save</button>
             <button type="button" class="ep-btn ep-btn-quiet" onclick="STORIES.editing = null; STORIES.render()">Cancel</button></div></div>`
-        : `<div class="cast-outfit"><b>${esc(p.name)}${p.you ? " (you)" : ""}</b> <span class="cast-muted">${esc(p.you ? "who you play in this story" : p.role)}</span>
+        : `<div class="cast-outfit">${p.picture ? `<img class="story-side-pic" src="${esc(p.picture)}" alt="" onclick="TG.viewImage(this.src)">` : ""}<b>${esc(p.name)}${p.you ? " (you)" : ""}</b> <span class="cast-muted">${esc(p.you ? "who you play in this story" : p.role)}</span>
           <span>${esc(p.appearance)}</span>
           <div class="cast-actions"><button type="button" class="ep-btn ep-btn-quiet" onclick="STORIES.editing = '${esc(p.slug)}'; STORIES.render()">Edit</button></div></div>`;
       return `<section class="cast-part"><h3>This story's people</h3>${people.map(card).join("")}</section>`;
+    },
+
+    /* 🖼️ a picture for a story's own character: their looks are drawn from it */
+    pictureSlot(url, onPick, onDrop) {
+      return `<div class="story-pic-slot">${url ? `<img class="story-side-pic" src="${esc(url)}" alt="">` : `<span class="story-side-pic is-empty" aria-hidden="true">🖼️</span>`}
+        <label class="ep-btn ep-btn-quiet story-pic-btn">${url ? "Change picture" : "Add a picture"}<input type="file" accept="image/*" hidden onchange="${onPick}"></label>
+        ${url ? `<button type="button" class="ep-btn ep-btn-quiet" onclick="${onDrop}">Remove</button>` : `<span class="cast-muted">optional: their looks are drawn from it</span>`}</div>`;
+    },
+    async upload(input) {
+      const file = input.files && input.files[0];
+      if (!file) return "";
+      if (file.size > 15 * 1024 * 1024) throw new Error("That picture is over 15 MB.");
+      const fd = new FormData(); fd.append("kind", "image"); fd.append("file", file);
+      input.closest("label").firstChild.textContent = "Uploading…";
+      const r = await fetch(TG_CFG.api, {method: "POST", headers: {"X-CSRFToken": TG_CFG.csrf}, body: fd});
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || !data.url) throw new Error(data.error || "The picture didn't upload. Try again.");
+      return data.url;
+    },
+    async sidePicture(i, input) {
+      this.keep();
+      const side = this.draft.setup.side_characters[i];
+      try {side.picture = input ? await this.upload(input) : ""; this.draft.error = "";}
+      catch (e) {this.draft.error = e.message;}
+      this.render();
+    },
+    async editPicture(slug, input) {
+      try {
+        const picture = input ? await this.upload(input) : "-";
+        await this.update({action: "story_side_edit", story_id: this.story.id, slug, picture});
+      } catch (e) {this.error = e.message; this.render();}
     },
 
     async saveSide(slug, btn) {

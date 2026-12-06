@@ -6551,7 +6551,7 @@ def vn_scenes_api(request):
                     the_story.cast.filter(side_story=the_story, slug=str(body.get("slug") or "")).first()
                 if person is None:
                     return JsonResponse({"error": "That isn't one of this story's own characters."}, status=400)
-                stories.edit_side(person, {k: body.get(k) for k, _ in stories.SIDE_FIELDS})
+                stories.edit_side(person, {**{k: body.get(k) for k, _ in stories.SIDE_FIELDS}, "picture": body.get("picture")})
                 if person == the_story.player:  # their story persona follows the card
                     the_story.persona = {**(the_story.persona or {}), "name": person.name,
                                          "description": str(body.get("appearance") or the_story.persona.get("description") or "")[:1500]}

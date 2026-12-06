@@ -98,8 +98,11 @@ def clean_setup(raw):
     sides = []
     for s in (raw.get("side_characters") or [])[:MAX_SIDE] if isinstance(raw.get("side_characters"), list) else []:
         if isinstance(s, dict) and _text(s.get("name"), 80):
-            sides.append({k: _text(s.get(k), n) for k, n in (("name", 80), ("role", 300), ("personality", 600),
-                                                               ("appearance", 600), ("speech", 300))})
+            side = {k: _text(s.get(k), n) for k, n in (("name", 80), ("role", 300), ("personality", 600),
+                                                        ("appearance", 600), ("speech", 300))}
+            if _text(s.get("picture"), 300):
+                side["picture"] = _text(s.get("picture"), 300)
+            sides.append(side)
     return {"title": _text(raw.get("title"), 160) or "Untitled story", "premise": _text(raw.get("premise"), 1500),
             "tone": _text(raw.get("tone"), 200), "world": _list(raw.get("world"), 12),
             "side_characters": sides, "relations": _list(raw.get("relations"), 10), "threads": _list(raw.get("threads"), 8),
@@ -134,16 +137,28 @@ def create(user, setup, cast, setting="canon", persona=None, style=None, mode="e
 
 
 def add_side(story, side):
-    """A side character of this story from Bulba's (or the user's) description."""
-    side = {k: _text(side.get(k), n) for k, n in SIDE_FIELDS}
+    """A side character of this story from Bulba's (or the user's) description (and a picture, if one was added)."""
+    side = {**{k: _text(side.get(k), n) for k, n in SIDE_FIELDS}, "picture": side.get("picture") or ""}
     person = Character.objects.create(author=story.author, name=side["name"] or "Someone", slug=_slug(side["name"]),
                                       side_story=story)
     edit_side(person, side)
     return person
 
 
+def own_picture(user, url):
+    """🖼️ A picture the user uploaded themselves (the chat's upload), or nothing."""
+    url = str(url or "").strip()
+    marker = f"messenger/uploads/{user.id}-"
+    rel = url.split("/media/", 1)[1] if "/media/" in url else ""
+    if not rel.startswith(marker) or ".." in rel or not messenger._read_storage_image(url):
+        return ""
+    return url
+
+
 def edit_side(person, side):
-    """Write a side character's card from the story's fields (name, role, appearance, personality, speech)."""
+    """Write a side character's card from the story's fields (name, role, appearance, personality, speech), and their
+    picture: what their looks are drawn from (a reference), instead of the words alone. picture "-" removes it."""
+    picture = side.get("picture")
     side = {k: _text(side.get(k), n) for k, n in SIDE_FIELDS}
     prof = messenger.char_profile(person)
     now = {"name": person.name, "role": person.scenario.replace("Role in the story: ", "", 1),
@@ -155,14 +170,20 @@ def edit_side(person, side):
     person.personality, person.example_dialogue = new["personality"], new["speech"]
     person.scenario = f"Role in the story: {new['role']}"
     person.save()
-    messenger.save_char_profile(person, {"appearance_notes": new["appearance"], "display_name": new["name"]})
+    changes = {"appearance_notes": new["appearance"], "display_name": new["name"]}
+    if picture == "-":
+        changes.update(neutral_url="", avatar_url="")
+    elif picture and own_picture(person.author, picture):
+        changes.update(neutral_url=picture, avatar_url=picture)
+    messenger.save_char_profile(person, changes)
     return person
 
 
 def side_card(person):
     prof = messenger.char_profile(person)
     return {"slug": person.slug, "name": prof["display_name"], "role": person.scenario.replace("Role in the story: ", "", 1),
-            "appearance": prof.get("appearance_notes") or "", "personality": person.personality, "speech": person.example_dialogue}
+            "appearance": prof.get("appearance_notes") or "", "personality": person.personality, "speech": person.example_dialogue,
+            "picture": prof.get("neutral_url") or ""}
 
 
 def sync_player(story):

@@ -190,6 +190,25 @@ class StoryPeopleTests(StoryBase):
         self.assertEqual(data["sides"][0]["speech"], "short sentences")  # untouched fields stay
         self.assertEqual(self.api(action="story_side_edit", story_id=story.pk, slug=self.mira.slug, name="X").status_code, 400)
 
+    def test_side_characters_can_have_a_picture(self):
+        import io
+        from PIL import Image
+        buf = io.BytesIO(); Image.new("RGB", (8, 8), "red").save(buf, "PNG")
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        url = self.client.post(reverse("messenger_api"), {"kind": "image", "file": SimpleUploadedFile("oren.png", buf.getvalue())}).json()["url"]
+        setup = {**SETUP, "side_characters": [{**SETUP["side_characters"][0], "picture": url}]}
+        story = stories.create(self.user, setup, [self.mira])
+        oren = Character.objects.get(side_story=story)
+        self.assertEqual(messenger.char_profile(oren)["neutral_url"], url)
+        r = self.api(action="episode_looks", story_id=story.pk, character_slugs=[oren.slug])
+        self.assertTrue(r.json()["cast"][0]["has_reference"])  # drawn from the picture
+        data = self.api(action="story_side_edit", story_id=story.pk, slug=oren.slug, picture="-").json()["story"]
+        self.assertEqual(data["sides"][0]["picture"], "")
+        self.assertEqual(data["sides"][0]["name"], "Oren Vale")  # the rest stays
+        for bad in ("/media/messenger/uploads/999-x.png", "https://example.com/a.png", url.replace("uploads/", "uploads/../")):
+            data = self.api(action="story_side_edit", story_id=story.pk, slug=oren.slug, picture=bad).json()["story"]
+            self.assertEqual(data["sides"][0]["picture"], "")  # only your own uploads
+
     def test_new_people_bulba_noticed_are_offered_once(self):
         story = self.make()
         keeper = {"summary": "They met Kade.", "new_people": [{"name": "Kade", "role": "a smuggler", "appearance": "scar"},

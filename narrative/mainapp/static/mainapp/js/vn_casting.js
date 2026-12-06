@@ -93,7 +93,7 @@
               <h2>Casting</h2>
               <p class="cast-muted">Who's there, the place, what they wear and what stays true. What you apply here stays fixed for the whole episode.</p>
               ${pulse ? `<div class="cast-plan"><strong>Pulse plan: ${esc(pulse.title)}</strong><span>${esc(pulse.when_label)} · ${esc(pulse.location)}</span><span>${esc(pulse.purpose)}</span></div>` : ""}
-              <label class="cast-field">Anything you want from this episode? <span class="cast-muted">(optional, Bulba reads it)</span>
+              <label class="cast-field"><span>Anything you want from this episode? <span class="cast-muted">(optional, Bulba reads it)</span></span>
                 <textarea class="ep-input cast-short" id="vnLocationHintInput" data-screen-field="location" rows="2" placeholder="Where you meet, what should happen, a mood…"></textarea>
               </label>
               <div class="cast-ask">
