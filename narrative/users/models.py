@@ -47,6 +47,7 @@ class ApiConfig(models.Model):
         related_name="api_config"
     )
     eleven_key = EncryptedCharField(max_length=512, blank=True)  # stored encrypted (users/secret_fields.py)
+    youtube_key = EncryptedCharField(max_length=512, blank=True)  # 🎵 YouTube Data API: song search in Wave (optional)
 
     def __str__(self):
         return f"API config for {self.user.username}"

@@ -8,13 +8,13 @@
     ['moments','Moments','✧','#9b778f'],
     ['gallery','Gallery','▧','#64869e'],
   ];
-  const roots = {files:'screenDriveRoot', pulse:'screenPulseRoot', wave:'screenWaveRoot'};  // ✉️ Mail is its own app (screen_mail.js)
+  const roots = {files:'screenDriveRoot', pulse:'screenPulseRoot'};  // ✉️ Mail, 🗂️ Desk and 🎵 Wave are their own apps
   const kinds = {files:'document',mail:'mail',pulse:'event',wave:'track'};
   const descriptions = {
     files:'Documents, private scratchpads, and an archive of what was actually shared in this chat.',
     mail:'Longer correspondence with the participants of this chat. Draft, review, then deliver.',
     pulse:'Plan meetings, invite your chat cast, and prepare VN scenes. Confirmed plans can deliver free chat reminders.',
-    wave:'A shared playlist and the voice notes already sent in this chat. Playback starts only when you press play.',
+    wave:'Your playlist and theirs. Show someone a song, or listen to one together.',
   };
   const S = {app:'home',thread:null,cache:new Map(),epochs:new Map(),selection:new Map(),dirtyThreads:new Set(),busy:false,errors:new Map(),tab:'documents',overview:null};
   const icons = {

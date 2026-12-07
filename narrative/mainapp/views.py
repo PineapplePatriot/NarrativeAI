@@ -5788,7 +5788,14 @@ def messenger_api(request):
         file_obj = body.get("file") if isinstance(body.get("file"), dict) else None
         photo_obj = body.get("photo") if isinstance(body.get("photo"), dict) else None
         voice_obj = body.get("voice") if isinstance(body.get("voice"), dict) else None
-        if not (text or sticker or file_obj or photo_obj or voice_obj):
+        song_obj = None
+        if isinstance(body.get("song"), dict):  # 🎵 a song you show them (from Wave)
+            from . import music
+            try:
+                song_obj = music.clean_track(body["song"])
+            except ValueError as e:
+                return JsonResponse({"error": str(e)}, status=400)
+        if not (text or sticker or file_obj or photo_obj or voice_obj or song_obj):
             return JsonResponse({"error": "Write a message or attach something first."}, status=400)
 
         now_hm = timezone.localtime(timezone.now()).strftime("%H:%M")
@@ -5819,6 +5826,8 @@ def messenger_api(request):
             msg["photo"] = photo_obj
         if voice_obj:
             msg["voice"] = voice_obj
+        if song_obj:
+            msg["song"] = song_obj
 
         td["messages"].append(msg)
         td["unread"] = 0

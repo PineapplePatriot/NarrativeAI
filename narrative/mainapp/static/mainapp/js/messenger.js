@@ -420,6 +420,10 @@
           pulseLink += '<button type="button" class="tg-fmt-btn tg-call-answer" onclick="CALL.start({thread_id:' + Number(t.id) + ',slug:' + esc(JSON.stringify(m.call_ring.slug)) + ',about:' + esc(JSON.stringify(m.call_ring.about || "")) + ',incoming:true})">📞 Answer</button>' +
             '<button type="button" class="tg-fmt-btn" onclick="CALL.ringing={thread_id:' + Number(t.id) + ',slug:' + esc(JSON.stringify(m.call_ring.slug)) + ',about:\'\'};CALL.act(\'decline\')">Decline</button>';
         else if (m.call_ring) pulseLink += '<span class="tg-call-missed">missed</span>';
+        if (m.listen_log && m.song && m.song.title) {  // 🎧 a song listened to together: play it again
+          TG._songs = TG._songs || {}; TG._songs[m.id] = m.song;
+          pulseLink += '<button type="button" class="tg-fmt-btn" onclick="WAVE.playSong(TG._songs[\'' + esc(m.id) + '\'])">▶ Play it</button>';
+        }
         if (m.call_log && Number(m.call_log.id) > 0)  // 📞 the call that happened: its transcript is in Desk
           pulseLink += '<button type="button" class="tg-fmt-btn" onclick="DESK.init(\'calls\');DESK.openCall=' + Number(m.call_log.id) + ';DESK.thread=' + Number(t.id) + ';TG.switchApp(\'desk\')">Transcript</button>';
         out.push('<div class="tg-sys-pill" id="msg-' + esc(m.id) + '">' + esc(m.text) +
@@ -500,6 +504,22 @@
             "</div>"
           );
         }
+      }
+
+      // 🎵 a song: play it (the player floats over everything), or listen to it together
+      if (m.song && m.song.title) {
+        var sg = m.song, mates = (t.members || []);
+        TG._songs = TG._songs || {}; TG._songs[m.id] = sg;
+        var withSlug = isUser ? (mates[0] && mates[0].slug) : m.sender_slug;
+        inner.push(
+          '<div class="tg-song-card">' +
+            (sg.art ? '<img class="tg-song-art" src="' + esc(sg.art) + '" alt="">' : '<span class="tg-song-art tg-song-none">♪</span>') +
+            '<div class="tg-song-info"><div class="tg-song-title">' + esc(sg.title) + '</div><div class="tg-song-artist">' + esc(sg.artist || "") + '</div>' +
+            (!isUser && sg.why && !m.text ? '<div class="tg-song-why">' + esc(sg.why) + '</div>' : '') + '</div>' +
+            '<div class="tg-song-acts"><button type="button" class="tg-song-btn" title="Play" aria-label="Play" onclick="WAVE.playSong(TG._songs[\'' + esc(m.id) + '\'])">▶</button>' +
+            (withSlug && !t.is_group ? '<button type="button" class="tg-song-btn" title="Listen together" aria-label="Listen together" onclick="WAVE.listenTo(TG._songs[\'' + esc(m.id) + '\'], \'' + esc(withSlug) + '\', ' + (isUser ? 'true' : 'false') + ')">🎧</button>' : '') +
+            '</div></div>'
+        );
       }
 
       // File Attachment
@@ -1743,14 +1763,14 @@
         },
         extraPayload || {}
       );
-      if (!payload.text && !payload.sticker && !payload.file && !payload.photo && !payload.voice) return;
+      if (!payload.text && !payload.sticker && !payload.file && !payload.photo && !payload.voice && !payload.song) return;
       if (inp && !extraPayload) inp.value = "";
       TG.clearReplyTo();
       TG.toggleStickerTray(false);
 
       clearTimeout(TG._replyTimer);
       var now = new Date(), local = { id: "local-" + now.getTime(), role: "user", local: true, pending: true, text: payload.text || "",
-        sticker: payload.sticker || null, time: ("0" + now.getHours()).slice(-2) + ":" + ("0" + now.getMinutes()).slice(-2) };
+        sticker: payload.sticker || null, song: payload.song || null, time: ("0" + now.getHours()).slice(-2) + ":" + ("0" + now.getMinutes()).slice(-2) };
       var box = { thread: t.id, msg: local, at: now.getTime() / 1000 };
       if (!payload.file && !payload.photo && !payload.voice) {  // (a file shows once it's uploaded)
         outbox.push(box);
