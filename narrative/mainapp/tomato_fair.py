@@ -13,6 +13,7 @@
   plants) scores +FINE_BONUS; bouquets with real flowers, and a mix of them, score higher.
 - The judges' tastes show as far as they're known: what giving has taught, one more like at 3 hearts, all at 6. A
   friend judges a little kinder (+0.1 a heart).
+- ❤️ Judges who liked an entry warm to you (+1 heart each, once a week); a blue ribbon, +1 with every judge.
 - 🧺 The stall (a cottage-quest unlock): one pantry dish a day sold for tomatoes (STALL_PRICE).
 Kept in TomatoScore.garden["fair"]: {"week", "entries" {contest: entry}, "results" {week, contests}, "trophies" [...],
 "seen", "sold" (day), "sales"}.
@@ -156,6 +157,7 @@ def judge(g, m, week, rng=None):
     panel = judges(week)
     out = {}
     firsts = 0
+    warmed = set()  # ❤️ a judge who liked an entry warms to you (+1 heart, once a week); a blue ribbon, every judge
     for contest, entry in f["entries"].items():
         c = CONTESTS[contest]
         r = random.Random(f"rivals {week} {contest}")
@@ -170,6 +172,8 @@ def judge(g, m, week, rng=None):
         for who in panel:
             p, verdict = _judge(week, contest, entry, who, V._village(g)["hearts"].get(who, 0))
             pts += p
+            if verdict == "likes":
+                warmed.add(who)
             notes.append(f"{V.NEIGHBOURS[who]['emoji']} {V.NEIGHBOURS[who]['name']} {LINES[verdict]}")
         rivals = [{"who": name, "score": round(r.uniform(5, 10.5) + sum(r.uniform(0, 2) for _ in panel), 1)}
                   for name in r.sample(c["rivals"], 3)]
@@ -177,6 +181,8 @@ def judge(g, m, week, rng=None):
                        key=lambda x: -x["score"])
         place = next(i for i, x in enumerate(board, 1) if x.get("you"))
         firsts += place == 1
+        if place == 1:
+            warmed.update(panel)
         m["earned"] = int(m.get("earned") or 0) + PRIZE[place]
         if place <= 3:
             f["trophies"].append({"week": week, "contest": contest, "place": place, "what": entry["what"]})
@@ -184,6 +190,10 @@ def judge(g, m, week, rng=None):
                         "prize": PRIZE[place], "ribbon": RIBBON[place], "what": entry["what"]}
         G._log(g, f"🎪 The fair, {c['name'].lower()}: {RIBBON[place].lower()} for {entry['what']}. "
                   f"🍅 +{PRIZE[place]} tomatoes toward your next spin.")
+    for who in sorted(warmed):
+        V._heart(g, m, who, 1)
+    if warmed:
+        G._log(g, "❤️ The fair made friends: " + ", ".join(V.NEIGHBOURS[w]["name"] for w in sorted(warmed)) + " (+1 heart each).")
     best = None
     if out and firsts == len(CONTESTS):  # first in all three: Best in show, and a rare seed
         from mainapp import tomato_machine as M

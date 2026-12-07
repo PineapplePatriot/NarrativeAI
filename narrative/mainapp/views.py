@@ -5489,11 +5489,23 @@ def messenger_api(request):
                 subtext_state = subtext.load(request.user)
             except Exception as e:  # noqa: BLE001 - the poll must answer
                 log.info("subtext: background step skipped: %s", e)
+            mail_unread = 0
+            try:  # ✉️ replies that are due, and letters on their own where a chat said yes
+                from . import mail
+                mail.tick(request.user, threads)
+                mail_unread = mail.unread_count(request.user)
+            except Exception as e:  # noqa: BLE001 - the poll must answer
+                log.info("mail: background step skipped: %s", e)
 
             total_unread = 0
             latest_unread = spawned
+            ringing = None
             for t in threads:
                 td = messenger.thread_data(t)
+                for m in (td.get("messages") or [])[-3:]:  # 📞 a call ringing right now (the last minute)
+                    ring = m.get("call_ring") if isinstance(m, dict) else None
+                    if isinstance(ring, dict) and time.time() - float(ring.get("at") or 0) < 60:
+                        ringing = {"thread_id": t.id, "id": m.get("id"), "slug": ring.get("slug"), "about": ring.get("about") or ""}
                 u_cnt = int(td.get("unread") or 0)
                 total_unread += u_cnt
                 if u_cnt > 0 and latest_unread is None and td.get("messages"):
@@ -5508,6 +5520,8 @@ def messenger_api(request):
                 "total_unread": total_unread,
                 "latest_unread": latest_unread,
                 "subtext_unread": subtext.unread(subtext_state) if subtext_state else 0,
+                "mail_unread": mail_unread,
+                "ringing": ringing,
                 "subtext_latest": next((n for n in (subtext_state or {}).get("notes") or [] if not n.get("seen")), None),
                 "in_app_toasts": u_prof.get("in_app_toasts", True),
                 "browser_notifications": u_prof.get("browser_notifications", False),
@@ -6035,6 +6049,10 @@ def messenger_api(request):
             td["scenario_override"] = str(body.get("scenario_override") or "").strip()[:3000]
         if "share_memory" in body:
             td["share_memory"] = bool(body["share_memory"])
+        if isinstance(body.get("memory_from"), dict):  # 🧠 which roleplay chat each one remembers (their own chats only)
+            own = {c.slug: c for c in thread.characters.all()}
+            td["memory_from"] = {slug: int(cid) for slug, cid in body["memory_from"].items()
+                                 if slug in own and str(cid).isdigit() and own[slug].chats.filter(id=int(cid)).exists()}
         if "leave_on_read" in body:  # 🙈 per chat: they may answer up to 5 minutes later, when it fits
             td["leave_on_read"] = bool(body["leave_on_read"])
         for field in ("subtext_live", "subtext_talk"):  # 🌐 they post on their own / text about posts
@@ -6046,7 +6064,10 @@ def messenger_api(request):
             td["group_mode"] = body["group_mode"]
         if isinstance(body.get("persona"), dict):  # 🎭 who they are in this chat ({} = their usual persona)
             photo = "" if body["persona"].get("photo") == "" else (td.get("persona") or {}).get("photo", "")
+            style = str(body["persona"].get("style") if "style" in body["persona"] else (td.get("persona") or {}).get("style") or "").strip()[:2000]
             td["persona"] = {k: str(body["persona"].get(k) or "").strip() for k in ("name", "description")}
+            if style:
+                td["persona"]["style"] = style  # ✍️ how they text in this chat (else their usual way)
             if photo and (td["persona"]["name"] or td["persona"]["description"]):
                 td["persona"]["photo"] = photo  # 🖼️ their picture stays with the persona while its words change
         if body.get("clock"):  # 🕰️ the chat's own clock (real, resume, or a date and time)
@@ -6211,7 +6232,7 @@ def messenger_api(request):
         thread = MessengerThread.objects.filter(user=request.user, id=body.get("thread_id")).prefetch_related("characters").first()
         if not thread:
             return JsonResponse({"error": "Chat not found."}, status=404)
-        what = body.get("what") if body.get("what") in ("reply", "my_picture", "their_picture", "reminders", "status", "bio", "persona", "scenario") else "reply"
+        what = body.get("what") if body.get("what") in ("reply", "write", "my_picture", "their_picture", "reminders", "status", "bio", "persona", "scenario") else "reply"
         try:
             ideas = messenger.suggest(request.user, thread, what, body.get("hint") or "")
         except ai_client.AIError as e:
@@ -6536,7 +6557,8 @@ def subtext_api(request):
             elif action == "set_main_followers":  # everyone, or only these
                 subtext.set_main_followers(state, owner, body.get("everyone", True), body.get("followers") or [], valid)
             else:  # how they use Subtext
-                subtext.set_profile(state, owner, pace=body.get("pace"), burner=body.get("burner"), how=body.get("how"))
+                subtext.set_profile(state, owner, pace=body.get("pace"), burner=body.get("burner"), how=body.get("how"),
+                                    reach=body.get("reach"))
             subtext.save(request.user, state)
             return done(state)
         if action == "notes_seen":  # 🔔 opened: everything read
@@ -6714,7 +6736,7 @@ def vn_scenes_api(request):
                     the_story.cast.filter(side_story=the_story, slug=str(body.get("slug") or "")).first()
                 if person is None:
                     return JsonResponse({"error": "That isn't one of this story's own characters."}, status=400)
-                stories.edit_side(person, {k: body.get(k) for k, _ in stories.SIDE_FIELDS})
+                stories.edit_side(person, {**{k: body.get(k) for k, _ in stories.SIDE_FIELDS}, "picture": body.get("picture")})
                 if person == the_story.player:  # their story persona follows the card
                     the_story.persona = {**(the_story.persona or {}), "name": person.name,
                                          "description": str(body.get("appearance") or the_story.persona.get("description") or "")[:1500]}

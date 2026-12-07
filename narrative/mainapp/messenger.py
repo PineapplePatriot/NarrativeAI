@@ -133,6 +133,7 @@ def user_profile(user):
         "stories": [s for s in (raw.get("stories") or []) if isinstance(s, dict)][:30],
         "custom_stickers": [s for s in (raw.get("custom_stickers") or []) if isinstance(s, dict) and s.get("url")][-200:],
         "tz": str(raw.get("tz") or "")[:64],  # 🌍 the browser's time zone
+        "texting_style": str(raw.get("texting_style") or "").strip()[:2000],  # ✍️ how the user texts (Bulba writes like it)
         "notes": [n for n in (raw.get("notes") or []) if isinstance(n, dict)][:100],
         "browser_notifications": bool(raw.get("browser_notifications", False)),
         "in_app_toasts": bool(raw.get("in_app_toasts", True)),
@@ -151,7 +152,8 @@ def save_user_profile(user, updates):
     current = user_profile(user)
     if not isinstance(updates, dict):
         return current
-    for str_key, limit in (("display_name", 80), ("handle", 32), ("bio", 240), ("status_emoji", 12), ("avatar_url", 500), ("tz", 64)):
+    for str_key, limit in (("display_name", 80), ("handle", 32), ("bio", 240), ("status_emoji", 12), ("avatar_url", 500), ("tz", 64),
+                            ("texting_style", 2000)):
         if str_key in updates and updates[str_key] is not None:
             val = str(updates[str_key]).strip()[:limit]
             if str_key == "handle" and val and not val.startswith("@"):
@@ -900,6 +902,9 @@ def thread_data(thread):
         "events": [e for e in (raw.get("events") or []) if isinstance(e, dict)],
         "scenario_override": str(raw.get("scenario_override") or "").strip()[:3000],
         "share_memory": raw.get("share_memory", True) is not False,
+        # 🧠 which roleplay chat each character remembers (slug → chat id; none: their latest)
+        "memory_from": {str(k)[:80]: int(v) for k, v in (raw.get("memory_from") or {}).items()
+                        if str(v).isdigit()} if isinstance(raw.get("memory_from"), dict) else {},
         "last_auto_at": raw.get("last_auto_at"),
         "leave_on_read": bool(raw.get("leave_on_read", False)),
         # 🌐 Subtext, asked when the chat starts: they post on their own after it, they text about posts
@@ -907,6 +912,10 @@ def thread_data(thread):
         "subtext_talk": bool(raw.get("subtext_talk", False)),
         "subtext_mark": int(raw.get("subtext_mark") or 0),
         "subtext_after_episode": str(raw.get("subtext_after_episode") or "")[:600],
+        # ✉️ Mail: letters on their own from this chat (asked in Mail), counted from mail_mark
+        "mail_live": bool(raw.get("mail_live", False)),
+        "mail_mark": int(raw.get("mail_mark") or 0),
+        "mail_after_episode": str(raw.get("mail_after_episode") or "")[:600],
         # 👥 a group's way of talking: "conversation" (they answer you, and each other now and then) or "lively"
         "group_mode": raw.get("group_mode") if raw.get("group_mode") in GROUP_MODES else "conversation",
         # 🖼️ a group's own picture (they set it, or a member did); none: the members' pictures side by side
@@ -914,8 +923,8 @@ def thread_data(thread):
         "group_avatar_changed": float(raw.get("group_avatar_changed") or 0),  # 🙈 per chat: they may answer up to 5 minutes later
         # 🧭 the "Before you start" card was answered; 🎭 who the user is in this chat only (else their usual persona)
         "started": bool(raw.get("started", False)),
-        "persona": {k: str((raw.get("persona") or {}).get(k) or "").strip()[:{"name": 80, "description": 8000, "photo": 500}[k]]
-                    for k in ("name", "description", "photo") if (raw.get("persona") or {}).get(k)}
+        "persona": {k: str((raw.get("persona") or {}).get(k) or "").strip()[:{"name": 80, "description": 8000, "photo": 500, "style": 2000}[k]]
+                    for k in ("name", "description", "photo", "style") if (raw.get("persona") or {}).get(k)}
                    if isinstance(raw.get("persona"), dict) else {},
         # 🧠 the chat's memory: a running summary of what fell out of view, and how many recent messages are read
         "memory": str(raw.get("memory") or "")[:6000],
@@ -1039,7 +1048,20 @@ def send_reminders(user, thread):
         return 0
     for e in due:
         e["done"] = True
+    calls = [e for e in due if e.get("call")]
+    for e in calls:  # 📞 a call at this time: they ring (no text, no model call)
+        who = next((c for c in thread.characters.all() if c.name == e.get("by") or char_profile(c)["display_name"] == e.get("by")),
+                   None) or thread.characters.first()
+        if who is not None:
+            data["messages"].append({"id": uuid.uuid4().hex[:10], "role": "system", "ts": time.time(),
+                                     "time": timezone.localtime().strftime("%H:%M"),
+                                     "text": f"📞 {char_profile(who)['display_name']} is calling" + (f": {e.get('title')}" if e.get("title") else ""),
+                                     "call_ring": {"slug": who.slug, "about": e.get("notes") or e.get("title") or "", "at": time.time()}})
+            data["unread"] = int(data.get("unread") or 0) + 1
+    due = [e for e in due if not e.get("call")]
     save_thread_data(thread, data)  # first: a slow or failed reply never sends the same reminder twice
+    if not due:
+        return len(calls)
     titles = "; ".join(f"{e.get('title')}" + (f" ({e['notes']})" if e.get("notes") else "") for e in due)
     try:
         generate_turn(user, thread, extra_instruction=(
@@ -1547,7 +1569,9 @@ TEXTING_SAFEGUARDS = """MESSENGER MEDIUM & FRANKENSTEIN DIALOGUE SAFEGUARDS:
    - When {user} edited a message (marked "edited"), you may notice it if it matters (they softened something, took something back): real people do.
    - Very rarely (a new haircut, a big change in their life, a mood that lasts), change their profile picture: `[AVATAR: what the new picture shows]`. Most people do this every few months; only when it truly fits.
    - Update their own Telegram bio or post a status story when something changes: `[BIO: new bio text]` or `[STATUS: 🧪 | short status update]`, with a picture if it fits: `[STATUS: 🧪 | short text | PHOTO: what the picture shows]`.
-   - Schedule a real-time event/reminder: `[EVENT: Title at HH:MM | short note]`."""
+   - Schedule a real-time event/reminder: `[EVENT: Title at HH:MM | short note]`.
+   - Call {user} (a voice call, rarely: when talking beats texting, or {user} asked): `[CALL: now | what about]`, or set one for later: `[CALL: 20:00 | what about]`. Their phone rings then.
+   - Send {user} an email (only when something really belongs in an email: details, a list, a long apology, a document, or they said they'd email it): `[EMAIL: subject | what it's about]`. The email itself arrives in Mail a few minutes later; the text bubble can say so ("sending it now", "check your mail") or say nothing."""
 
 
 def active_model_texting_rules(user):
@@ -1614,7 +1638,12 @@ def active_model_texting_rules(user):
     }
 
 
-def _character_block(character, user, u_name=None, share=None, card_limit=3500):
+def remembered_chat(character, chat_id=None):
+    """The roleplay chat a texting chat remembers: the one picked for it, else the latest."""
+    return (character.chats.filter(id=chat_id).first() if chat_id else None) or character.chats.first()
+
+
+def _character_block(character, user, u_name=None, share=None, card_limit=3500, memory_chat=None):
     from mainapp.cards import fill_names, user_name
     u_name = u_name or user_name(user)
     prof = char_profile(character)
@@ -1638,7 +1667,7 @@ def _character_block(character, user, u_name=None, share=None, card_limit=3500):
     if prof["scenario"]:
         lines.append(f"Scenario: {fill_names(prof['scenario'], character.name, u_name)}")
     if (prof["share_memory"] if share is None else share):  # the chat's own choice wins (asked when it starts)
-        latest_chat = character.chats.first()
+        latest_chat = remembered_chat(character, memory_chat)
         if latest_chat:
             try:
                 c_data = chats.read(latest_chat)
@@ -1679,7 +1708,8 @@ def build_messenger_prompt(user, thread, extra_instruction=""):
     )
     taste_block = "" if model_info.get("compact") else writing_quality.helper_taste(user, habits=True)
 
-    char_blocks = "\n\n".join(_character_block(c, user, u_name=u_name, share=data["share_memory"]) for c in chars)
+    char_blocks = "\n\n".join(_character_block(c, user, u_name=u_name, share=data["share_memory"],
+                                                memory_chat=data["memory_from"].get(c.slug)) for c in chars)
     user_persona = (chat_persona.get("description") or getattr(user, "persona_description", "") or "").strip()
     user_stories = u_prof.get("stories") or []
     latest_user_story = f" | Latest status post: \"{user_stories[0].get('text', '')}\"" if user_stories else ""
@@ -1755,11 +1785,25 @@ def build_messenger_prompt(user, thread, extra_instruction=""):
         sys_content += "\n\n" + linked
     try:  # 🌐 the Subtext posts these characters have seen
         from mainapp import subtext
-        seen = subtext.seen_block(user, chars)
+        seen = subtext.seen_block(user, chars, thread=thread)
     except Exception:
         seen = ""
     if seen:
         sys_content += "\n\n" + seen
+    try:  # ✉️ the emails in this chat's world
+        from mainapp import mail
+        letters_seen = mail.chat_block(thread)
+    except Exception:
+        letters_seen = ""
+    if letters_seen:
+        sys_content += "\n\n" + letters_seen.replace("{user}", u_name)
+    try:  # 📞 the last call: it happened, they remember it
+        from mainapp import calls
+        last_call = calls.chat_block(thread)
+    except Exception:
+        last_call = ""
+    if last_call:
+        sys_content += "\n\n" + last_call
     lore = lore_block(chars, delivered(data["messages"]))
     if lore:  # 📚 this setup's worldbook, the entries that apply now
         sys_content += "\n\n" + lore
@@ -1873,6 +1917,8 @@ RE_AVATAR = re.compile(r"\[\s*AVATAR\s*:\s*(.+?)\s*\]", re.I)
 RE_GROUP_AVATAR = re.compile(r"\[\s*GROUP[_ ]AVATAR\s*:\s*(.+?)\s*\]", re.I)
 AVATAR_EVERY = 5 * 86400  # 🖼️ a character changes their own profile picture at most once in 5 days
 RE_STATUS = re.compile(r"\[\s*STATUS\s*:\s*(?:([^|\]]+?)\s*\|\s*)?(.+?)\s*\]", re.I)
+RE_EMAIL = re.compile(r"\[\s*E-?MAIL\s*:\s*([^|\]]+?)(?:\s*\|\s*(.+?))?\s*\]", re.I)
+RE_CALL = re.compile(r"\[\s*CALL\s*:\s*([^|\]]+?)(?:\s*\|\s*(.+?))?\s*\]", re.I)
 RE_EVENT = re.compile(r"\[\s*EVENT\s*:\s*([^|\]]+?)(?:\s*\|\s*(.+?))?\s*\]", re.I)
 
 
@@ -2149,7 +2195,7 @@ def parse_ai_reply(raw_text, chars, is_group=False):
         if sp_match:
             candidate_name = sp_match.group(1).strip()
             # Ensure it's not a tag like [VOICE: ...] or http:
-            if candidate_name.upper() not in ("REACT", "STICKER", "VOICE", "PHOTO", "TEASE", "FILE", "BIO", "AVATAR", "STATUS", "EVENT", "HTTP", "HTTPS"):
+            if candidate_name.upper() not in ("REACT", "STICKER", "VOICE", "PHOTO", "TEASE", "FILE", "BIO", "AVATAR", "STATUS", "EVENT", "HTTP", "HTTPS", "EMAIL", "CALL"):
                 matched = _match_speaker(chars, candidate_name)
                 if matched:
                     current_char = matched
@@ -2189,6 +2235,11 @@ def parse_ai_reply(raw_text, chars, is_group=False):
                 profile_updates.append({"char": current_char, "kind": "status", "emoji": st_emo, "text": st_txt[:280],
                                         "photo_prompt": st_photo})
         chunk = RE_STATUS.sub("", chunk)
+        for m in RE_EMAIL.finditer(chunk):  # ✉️ "I'll email you": the email comes in Mail
+            if m.group(1).strip():
+                profile_updates.append({"char": current_char, "kind": "email", "text": m.group(1).strip()[:200],
+                                        "gist": (m.group(2) or "").strip()[:400]})
+        chunk = RE_EMAIL.sub("", chunk)
 
         # Extract scheduled events
         for m in RE_EVENT.finditer(chunk):
@@ -2198,6 +2249,14 @@ def parse_ai_reply(raw_text, chars, is_group=False):
                 new_events.append({"id": uuid.uuid4().hex[:8], "title": ev_title, "when": ev_title, "notes": ev_notes,
                                    "done": False, "by": current_char.name if current_char else ""})
         chunk = RE_EVENT.sub("", chunk)
+        for m in RE_CALL.finditer(chunk):  # 📞 "call me at 8" / "calling you now": a call on the calendar
+            when_txt = m.group(1).strip()[:120]
+            about = (m.group(2) or "").strip()[:240]
+            if when_txt:
+                new_events.append({"id": uuid.uuid4().hex[:8], "title": f"Call: {about}" if about else "Call",
+                                   "when": "in 0 minutes" if re.fullmatch(r"(?i)now|right now|сейчас", when_txt) else when_txt,
+                                   "notes": about, "done": False, "call": True, "by": current_char.name if current_char else ""})
+        chunk = RE_CALL.sub("", chunk)
 
         # Extract sticker
         sticker_data = None
@@ -3011,7 +3070,8 @@ def post_own_status(user, character, thread=None):
                            for m in msgs if m.get("text"))
     rt = real_time_context(thread) if thread is not None else {"clock": timezone.localtime(timezone.now()).strftime("%A %H:%M")}
     before = [f"- {s.get('emoji', '')} {s.get('text', '')}" + (f" [picture: {s['photo_prompt'][:80]}]" if s.get("photo_prompt") else "")
-              for s in (prof.get("stories") or [])[:8]]
+              for s in (prof.get("stories") or [])[:12]
+              if not s.get("thread_id") or thread is None or s.get("thread_id") == thread.id][:8]  # 🌍 this chat's world only
     here = scene_line(thread_data(thread), character.name) if thread is not None else ""
     import random as _rnd
     with_picture = _rnd.random() < 0.5  # 🖼️ the app decides (left to the model, it almost never adds one)
@@ -3186,10 +3246,16 @@ def _chat_brief(user, thread, last=20):
     me = persona.get("name") or (getattr(user, "persona_name", "") or "").strip() or user_name(user)
     who = (persona.get("description") or getattr(user, "persona_description", "") or "")[:800]
     lines = []
+    prev_day = None
     for m in delivered(data["messages"])[-last:]:
         if m.get("role") == "system":
             continue
         name = me if m.get("role") == "user" else (m.get("sender_name") or thread.title)
+        when = timezone.localtime(timezone.datetime.fromtimestamp(ts_of(m), tz=timezone.get_current_timezone())) if ts_of(m) else None
+        if when:  # 🕒 when each was sent, so ideas know how much time has passed
+            day = when.strftime("%A %d %B")
+            name = f"[{when.strftime('%H:%M') if day == prev_day else day + ', ' + when.strftime('%H:%M')}] {name}"
+            prev_day = day
         what = m.get("text") or (m.get("voice") or {}).get("transcript") or ""
         ph = m.get("photo") or {}
         if ph:
@@ -3197,7 +3263,17 @@ def _chat_brief(user, thread, last=20):
         if what.strip():
             lines.append(f"{name}: {what.strip()[:300]}")
     memory = data.get("memory") or ""
-    return me, who, ("Earlier (memory): " + memory[:1500] + "\n" if memory else "") + "\n".join(lines)
+    rt = real_time_context(thread)
+    now = (f"\nNOW: {rt.get('clock') or ''}" + (f" — the last message was {rt['elapsed_text']} ago" if rt.get("elapsed_text") and lines and "start" not in rt["elapsed_text"] else "")
+           + ". Time has passed accordingly: an idea for now fits now, not the moment of the last message.")
+    scen = (data.get("scenario_override") or "")[:600]
+    return me, who, (("Scenario: " + scen + "\n" if scen else "") + ("Earlier (memory): " + memory[:1500] + "\n" if memory else "")
+                     + "\n".join(lines) + now)
+
+
+def my_style(user, data):
+    """✍️ How the user texts: this chat's persona's own habits, else their profile's."""
+    return ((data.get("persona") or {}).get("style") or user_profile(user).get("texting_style") or "").strip()
 
 
 STYLE_PROMPT = ("Describe only the ART STYLE of this picture, for an image model that must draw new pictures in exactly "
@@ -3231,7 +3307,7 @@ def setup_ideas(user, character, mode="modern_au", hint=""):
               "sentences written as {me}'s directions: who " + character.name + " is there" + (" (a modern job that "
               "fits who they are)" if modern else "") + ", how they and " + me + " know each other and have each "
               "other's number, and what's going on as the chat starts. Keep their personality and what's central to "
-              "them; vary the relationship and the situation (one close to canon, one with tension, one surprising)."
+              "them; vary the relationship and the situation (one close to canon, one with tension, one less expected but still true to them)."
               + (f"\n{me} already said: {hint[:500]}" if hint else "")
               + '\n\nAnswer with JSON only: {"ideas": ["...", "...", "..."]}').replace("{me}", me)
     out = ask_json(user, prompt, need=("ideas",), max_tokens=900, task="summary", temperature=0.9)
@@ -3242,34 +3318,43 @@ def setup_ideas(user, character, mode="modern_au", hint=""):
 
 
 def suggest(user, thread, what, hint=""):
-    """🥔 Bulba's ideas when they're stuck: what = "reply" (3 texts they could send), "my_picture" (3 photos they
+    """🥔 Bulba's ideas when they're stuck: what = "reply" (3 texts they could send), "write" (their draft in `hint`
+    made into a proper text, or one from scratch: 2 versions), "my_picture" (3 photos they
     could send) or "their_picture" (a photo to ask a character for, read from the scene). Returns a list of strings."""
     me, who, chat = _chat_brief(user, thread)
     names = ", ".join(c.name for c in thread.characters.all()) or thread.title
-    hint = str(hint or "").strip()[:300]
+    hint = str(hint or "").strip()[:1500 if what == "write" else 300]
     if what == "reply":
-        task = (f"{me} is stuck on what to text back. Write 3 different texts {me} could send next, in {me}'s own "
-                "voice (short, like real texting; match how they've been writing, their language included), each "
-                "doing a different thing: one answers what was just said, plainly and honestly; one shares something "
-                f"concrete from {me}'s side (what they're doing, a feeling said simply, a small detail of their day); "
-                "one moves things somewhere (a real question, a plan, an invitation). Write them the way people "
-                "actually text, not like dialogue in a book: no clever comebacks or lines that top the other "
-                "person's, no aphorisms, no \"it's not X, it's Y\", no rules or principles announced. Keep "
+        task = (f"{me} is stuck on what to text back. Write 3 texts {me} could send next, in {me}'s own voice and "
+                "language. All three must fit THIS moment: what was just said, the time of day and how long it's been "
+                "(hours later or a new day: they pick it up from there, they don't answer as if it was a second ago; "
+                "nothing already answered is answered again). They can differ in tone, length or what they focus on, "
+                "but none is a random swerve or a forced twist: each is something a real person would plausibly send "
+                "right now. Write them the way people actually text, not like dialogue in a book: no clever comebacks, "
+                "no aphorisms, no \"it's not X, it's Y\", no rules announced. Keep "
                 f"{me}'s mood and boldness from their recent texts (if they've been flirting, keep flirting, "
                 "openly). Never write for the other characters.")
+    elif what == "write":  # ✍️ write for me: their draft made into a proper text, or one from scratch
+        task = ((f"{me} drafted this and wants it made into a proper text, keeping what they mean and how they feel "
+                 f"(not adding new ideas): «{hint}». " if hint else
+                 f"{me} wants Bulba to write their next text from scratch: the most natural thing for {me} to send "
+                 "right now, from the chat, the time and how long it's been. ")
+                + f"Write 2 versions in {me}'s own voice and language, as real texting (it may be split into 2-3 short "
+                "bubbles with line breaks, if that's how they text). Never write for the other characters.")
+        hint = ""
     elif what == "reminders":
         task = ("Find plans and promises in the chat that deserve a reminder (a meeting, a call, a deadline, "
                 "something one of them said they'd do at a time). For each, one line: the day and time first, then "
                 "what it is, e.g. \"Friday 20:00 — dinner at the pier\" or \"tomorrow 9am — call about the flat\". "
                 "Up to 3; only real plans from the chat, none invented.")
     elif what == "persona":
-        task = (f"Suggest 3 different people {me} could be in this chat, fitting what's set up (the scenario, how they "
-                f"know each other): each as \"Name — one or two sentences: who they are here and what they're to "
-                f"{names}\". Vary them (one close and familiar, one with some friction, one surprising).")
+        task = (f"Suggest 3 people {me} could be in this chat, each fitting what's set up (the scenario, how they "
+                f"know each other, the world {names} live in): each as \"Name — one or two sentences: who they are here "
+                f"and what they're to {names}\". They differ from each other, but every one belongs in this setup.")
     elif what == "scenario":  # 🥔 a new chat with someone already set up: what this chat is about
-        task = (f"Suggest 3 different scenarios for this new chat between {me} and {names}: each 1-2 sentences on how "
-                f"they know each other here and what's going on when the texting starts, true to who they are. Vary "
-                f"them (one easy and familiar, one with something unresolved, one that starts with a small event).")
+        task = (f"Suggest 3 scenarios for this new chat between {me} and {names}: each 1-2 sentences on how they know "
+                f"each other here and what's going on when the texting starts, true to who they are and their world "
+                f"(and to their roleplay history, if there is one). They differ from each other, but none is a stunt.")
     elif what == "status":
         task = (f"Suggest 3 statuses {me} could post on their messenger profile right now (one emoji, a space, then "
                 "a short line, like a real status), from what's going on in the chat and their day.")
@@ -3285,16 +3370,19 @@ def suggest(user, thread, what, hint=""):
         task = (f"{me} wants to ask {names} for a photo. Suggest 3 photos that fit this moment, from what was just "
                 "said and what they'd be doing now: each a concrete one-sentence description of what the photo shows, "
                 "including the camera angle. Vary them (a selfie, their surroundings, something from the chat).")
+    style = my_style(user, thread_data(thread))
     prompt = (f"You are Bulba, helping in a messenger chat between {me} and {names}.\n"
               + (f"Who {me} is here: {who}\n" if who else "")
+              + (f"How {me} texts (follow it): {style}\n" if style and what in ("reply", "write", "status", "bio") else "")
               + f"\nThe chat:\n{chat or '(nothing yet)'}\n\n{task}"
               + (f"\nTheir direction: {hint}" if hint else "")
-              + '\n\nAnswer with JSON only: {"ideas": ["...", "...", "..."]}')
-    out = ask_json(user, prompt, need=("ideas",), max_tokens=700, task="summary", temperature=0.9)
-    ideas = [str(x).strip()[:400] for x in (out.get("ideas") or []) if str(x).strip()]
+              + ('\n\nAnswer with JSON only: {"ideas": ["...", "..."]}' if what == "write"
+                 else '\n\nAnswer with JSON only: {"ideas": ["...", "...", "..."]}'))
+    out = ask_json(user, prompt, need=("ideas",), max_tokens=1600, task="summary", temperature=0.8)
+    ideas = [str(x).strip()[:1200 if what == "write" else 400] for x in (out.get("ideas") or []) if str(x).strip()]
     if not ideas:
         raise ai_client.AIError("Bulba came back with nothing. Try again.")
-    return ideas[:3]
+    return ideas[:2 if what == "write" else 3]
 
 
 PART_OF_THEM = re.compile(
@@ -3539,6 +3627,14 @@ BUSY_REASON = re.compile(r"busy|work|meeting|class|sleep|asleep|shift|lab|drivin
                          r"зайнят|робот|сплю|зайня|за кермом", re.I)
 
 
+
+
+def user_name_for(user, data):
+    """What the user is called in this chat (their chat-only persona, else their usual name)."""
+    from mainapp.cards import user_name
+    return ((data.get("persona") or {}).get("name") or user_name(user)).strip()
+
+
 def waiting_seen(data, now=None):
     """While a reply waits: did they read the message (left on read on purpose) or haven't they seen it yet (busy)?"""
     now = now or time.time()
@@ -3771,15 +3867,28 @@ def generate_turn(user, thread, extra_instruction="", auto_check_in=False, among
             + (" The user's repeated messages pulled them back sooner than they meant." if due["cut"] else "")
             + " They see everything sent meanwhile: answer ALL of it, the newest message most of all, as one natural "
             "reply. Mention the delay only if they really would. Start it with `[LATER: why]` (why = a word or two).")
+    seen_ids = {m.get("id") for m in (thread.data or {}).get("messages") or []}
+
+    def compose():
+        raw, model = _write_turn(user, thread, extra_instruction)
+        # ✉️ texted again while they were writing: what they write answers that too (once; saving keeps it either way)
+        late = [m for m in (MessengerThread.objects.filter(pk=thread.pk).values_list("data", flat=True).first() or {}).get("messages") or []
+                if isinstance(m, dict) and m.get("role") == "user" and m.get("id") not in seen_ids]
+        if late and not among:
+            thread.data = {**(thread.data or {}), "messages": list((thread.data or {}).get("messages") or []) + late}
+            data["messages"].extend(late)
+            raw, model = _write_turn(user, thread, extra_instruction)
+        return raw, model
+
     if due:
         try:
-            raw_reply, chat_model = _write_turn(user, thread, extra_instruction)
+            raw_reply, chat_model = compose()
         except Exception:
             data["pending"]["writing"] = 0  # failed: it's tried again on the next look
             save_thread_data(thread, data)
             raise
     else:
-        raw_reply, chat_model = _write_turn(user, thread, extra_instruction)
+        raw_reply, chat_model = compose()
     later, late_reason = 0, ""
     if due:  # 🙈 why they were late, in their words (kept, so it isn't used twice in a row)
         m_later = re.search(r"\[\s*LATER\b\s*:?\s*(?:\d+\s*(?:min\w*)?)?\s*,?\s*([^\]]*)\]", raw_reply, re.I)
@@ -3819,6 +3928,13 @@ def generate_turn(user, thread, extra_instruction="", auto_check_in=False, among
     for upd in parsed["profile_updates"]:
         c_obj = upd["char"]
         c_prof = char_profile(c_obj)
+        if upd["kind"] == "email":
+            try:
+                from mainapp import mail
+                mail.promise(user, thread, c_obj, upd["text"], upd.get("gist") or "")
+            except Exception as e:  # noqa: BLE001 - the chat goes on without it
+                log.info("messenger: no email promised: %s", e)
+            continue
         if upd["kind"] == "group_avatar":
             if time.time() - float(data.get("group_avatar_changed") or 0) < AVATAR_EVERY:
                 continue  # the group's picture changed lately
@@ -4052,6 +4168,9 @@ def serialize_thread_full(thread, user):
             "edit_url": reverse("character", args=[c.slug]),  # ✏️ their roleplay card, from the chat's people panel
             "card_people": card_people(c),  # ✂️ several people on one card: offered a split
             "has_lorebook": bool(c.worldbook_id),
+            # 🧠 their roleplay chats, to pick which one this chat remembers
+            "rp_chats": [{"id": ch.id, "title": ch.title, "when": ch.time_update.strftime("%d %b %Y")}
+                         for ch in c.chats.all()[:20]] if c.author_id == user.pk else [],
             **prof,
         })
         stickers.extend(character_stickers(c))
@@ -4083,6 +4202,7 @@ def serialize_thread_full(thread, user):
         "events": data["events"],
         "scenario_override": data["scenario_override"],
         "share_memory": data["share_memory"],
+        "memory_from": data["memory_from"],
         "started": data["started"],
         "persona": data["persona"],
         "usual_persona": (getattr(user, "persona_name", "") or "").strip(),

@@ -116,19 +116,43 @@ class LeaveOnReadTests(TestCase):
 
     def test_a_message_sent_while_a_reply_is_written_isnt_lost(self):
         from mainapp.models import MessengerThread
-        def model(*a, **k):  # the user texts again while the model writes
+        def model(*a, **k):  # the user texts again while the model writes (once)
             other = MessengerThread.objects.get(pk=self.thread.pk)
             d = messenger.thread_data(other)
-            d["messages"].append({"id": "u9", "role": "user", "text": "also, bring snacks", "ts": time.time()})
-            messenger.save_thread_data(other, d)
+            if not any(m.get("id") == "u9" for m in d["messages"]):
+                d["messages"].append({"id": "u9", "role": "user", "text": "also, bring snacks", "ts": time.time()})
+                messenger.save_thread_data(other, d)
             return "yes, tonight"
         with patch("random.random", return_value=0.99), patch.object(ai_client, "complete", side_effect=model):
             messenger.generate_turn(self.user, self.thread)
         self.thread.refresh_from_db()
         texts = [m.get("text") for m in messenger.thread_data(self.thread)["messages"]]
-        self.assertEqual(texts, ["are you free tonight?", "yes, tonight", "also, bring snacks"])
+        self.assertEqual(texts, ["are you free tonight?", "also, bring snacks", "yes, tonight"])  # rewritten to answer it too
 
     def test_a_new_chat_doesnt_answer_the_old_chats_unanswered_message(self):
         new = messenger.new_chat_like(self.user, self.thread)
         block = messenger.linked_block(self.user, new, messenger.thread_data(new))
         self.assertIn("still unanswered in that chat", block)
+
+    def test_a_message_sent_while_they_write_is_answered_and_kept(self):
+        """✉️ Texted again while the reply was being written: the reply is written again with it, and saving keeps it."""
+        from mainapp.models import MessengerThread
+        calls = []
+
+        def model(*a, **k):
+            calls.append(a)
+            if len(calls) == 1:  # while the first reply is being written, another message lands
+                t = MessengerThread.objects.get(pk=self.thread.pk)
+                d = t.data
+                d["messages"].append({"id": "mid", "role": "user", "text": "also, bring cake", "ts": time.time()})
+                t.data = d
+                t.save()
+                return "sure"
+            return "sure, and cake"
+        with patch("random.random", return_value=0.99), patch.object(ai_client, "complete", side_effect=model):
+            messenger.generate_turn(self.user, self.thread)
+        self.assertEqual(len(calls), 2)
+        self.assertIn("bring cake", str(calls[1]))
+        msgs = messenger.thread_data(MessengerThread.objects.get(pk=self.thread.pk))["messages"]
+        self.assertIn("mid", [m.get("id") for m in msgs])
+        self.assertEqual([m["text"] for m in msgs if m.get("role") == "assistant"][-1], "sure, and cake")

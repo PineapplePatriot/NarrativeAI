@@ -66,7 +66,8 @@ def prepare(user, scene, prompt, generation="normal"):
     cfg = presets.normalize(copy.deepcopy(obj.data))
     names = {"char": ", ".join(c.name for c in chars), "user": context["user_name"]}
     roster = "\n\n".join(messenger._character_block(c, user, u_name=names["user"],
-                         share=context.get("share_memory") if c.author_id == user.pk else False, card_limit=None) for c in chars)
+                         share=context.get("share_memory") if c.author_id == user.pk else False, card_limit=None,
+                         memory_chat=(context.get("memory_from") or {}).get(c.slug)) for c in chars)
     slots = {"char_description": roster, "char_personality": "\n".join(c.personality or "" for c in chars),
              "scenario": context.get("scenario", ""), "persona": context["persona"],
              "examples": "\n".join(c.example_dialogue or "" for c in chars),

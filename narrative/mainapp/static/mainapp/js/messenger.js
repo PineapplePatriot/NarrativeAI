@@ -25,6 +25,26 @@
     return d.innerHTML;
   }
 
+  // 🖋 Texting habits, ready to tap and then tweak
+  var TEXT_HABITS = [
+    { name: "🌙 lowercase drifter", text: "All lowercase, almost no punctuation; full stops only when upset. Sends thoughts in 2–4 short bubbles instead of one. Fond of lol and idk; a long hahaha only when really amused. Rarely uses emoji, but a lone 🙃 or 💀 now and then. Replies fast when interested, trails off with \"..\" when not." },
+    { name: "📜 Proper punctuation", text: "Full sentences, correct capitals and punctuation, even in a one-word reply (\"Yes.\"). One message at a time, rarely more than three sentences. No slang, no abbreviations; might use a semicolon. Emoji almost never; a :) at most. Comes across formal or dry, warmer only through word choice." },
+    { name: "✨ Emoji storm", text: "Bubbly and fast. Plenty of emoji, sometimes 2–3 in a row (😭😭✨). CAPS for excitement (\"NO WAY\"), stretched words (\"sooooo\", \"pleaseee\"), lots of exclamation marks. Sends many quick bubbles, reacts before reading everything, uses voice-note energy in text." },
+    { name: "🧊 Dry one-liner", text: "Short replies, often one word: \"k\", \"sure\", \"lol no\". Lowercase, no emoji except an occasional 👍 that may read as passive-aggressive. Deadpan humour, sarcasm without markers. Leaves gaps before answering; never double-texts. Only gets longer when something really matters to them." },
+    { name: "📚 Paragraph texter", text: "Writes long, thoughtful single messages with full stops and commas, sometimes with line breaks or a P.S. Answers every question in order, adds context nobody asked for. Uses \"haha\" to soften things. Few emoji, mostly 😊 or ❤️. Apologises for the length." },
+    { name: "⚡ Chaotic typo", text: "Types too fast: typos left in or fixed with *corrections in the next bubble. Abbreviations (u, rn, tbh, omg, wdym), random caps, keysmashes (asdfghj) when flustered. Double- and triple-texts, changes topic mid-thought, forgets to answer questions." },
+    { name: "🕰 Old-fashioned", text: "Texts like a letter or an email: greets (\"Hello,\"), signs off, or uses ellipses... between... thoughts. Proper spelling, occasional odd capitals. Unsure of emoji, uses the classic ones (:-) or 🙂) or one that's slightly wrong for the moment. Doesn't know current slang and asks what it means." },
+    { name: "😏 Flirty teaser", text: "Playful and confident. Teasing questions, winks (😉, 😏), trailing \"hm?\" and \"...\" to leave things hanging. Mostly lowercase, a few well-placed caps for emphasis. Takes their time replying on purpose; answers a question with a question." },
+    { name: "🫣 Anxious overthinker", text: "Writes, deletes and rewrites (visible as quick follow-ups: \"sorry\", \"wait that sounded weird\", \"ignore that\"). Lots of \"haha\" and \"lol\" to soften, many question marks, double-checks plans. Notices when they get a short reply and asks if everything's okay." }
+  ];
+
+  // 🌍 a status that grew out of one chat belongs to that chat's world: say which, when there's more than one with them
+  function storyChatTag(s) {
+    if (!s || !s.thread_id) return "";
+    var t = (STATE.threads || []).filter(function (x) { return x.id === s.thread_id; })[0];
+    return t ? ' <small style="opacity:.7">· from “' + esc(t.title) + '”</small>' : "";
+  }
+
   function apiPost(payload) {
     return fetch(window.TG_CFG.api, {
       method: "POST",
@@ -332,6 +352,8 @@
         : '<span class="tg-mode-pill">🏰 Canon</span>';
       hdrTitle.innerHTML = esc(t.title) + " " + badge;
     }
+    var callBtn = document.getElementById("hdrCallBtn");  // 📞 one-on-one calls only
+    if (callBtn) callBtn.style.display = t.is_group ? "none" : "";
     if (hdrSub) {
       var rt = t.real_time || {};
       var subParts = [];
@@ -392,6 +414,14 @@
       if (m.role === "system") {
         var pulseLink = Number.isSafeInteger(Number(m.pulse_event_id)) && Number(m.pulse_event_id) > 0
           ? '<button type="button" class="tg-fmt-btn" onclick="ScreenHome.openPulse(' + Number(m.pulse_event_id) + ',' + Number(t.id) + ')">View plan</button>' : '';
+        if (Number.isSafeInteger(Number(m.mail_id)) && Number(m.mail_id) > 0)  // ✉️ an email came: open it in Mail
+          pulseLink += '<button type="button" class="tg-fmt-btn" onclick="MAIL.openConversation(' + Number(m.mail_id) + ')">Read it</button>';
+        if (m.call_ring && m.call_ring.slug && msgs.indexOf(m) >= msgs.length - 3 && Date.now() / 1000 - Number(m.call_ring.at || 0) < 600)  // 📞 ringing: answer it here
+          pulseLink += '<button type="button" class="tg-fmt-btn tg-call-answer" onclick="CALL.start({thread_id:' + Number(t.id) + ',slug:' + esc(JSON.stringify(m.call_ring.slug)) + ',about:' + esc(JSON.stringify(m.call_ring.about || "")) + ',incoming:true})">📞 Answer</button>' +
+            '<button type="button" class="tg-fmt-btn" onclick="CALL.ringing={thread_id:' + Number(t.id) + ',slug:' + esc(JSON.stringify(m.call_ring.slug)) + ',about:\'\'};CALL.act(\'decline\')">Decline</button>';
+        else if (m.call_ring) pulseLink += '<span class="tg-call-missed">missed</span>';
+        if (m.call_log && Number(m.call_log.id) > 0)  // 📞 the call that happened: its transcript is in Desk
+          pulseLink += '<button type="button" class="tg-fmt-btn" onclick="DESK.init(\'calls\');DESK.openCall=' + Number(m.call_log.id) + ';DESK.thread=' + Number(t.id) + ';TG.switchApp(\'desk\')">Transcript</button>';
         out.push('<div class="tg-sys-pill" id="msg-' + esc(m.id) + '">' + esc(m.text) +
           (m.image_url ? '<img src="' + esc(m.image_url) + '" alt="" onclick="TG.viewImage(this.src)">' : "") + pulseLink + "</div>");
         return;
@@ -572,7 +602,7 @@
 
       var stickerOnly = m.sticker && !m.text && !m.voice && !m.photo && !m.file;
       out.push(
-        '<div class="tg-msg-row ' + (isUser ? "user" : "assistant") + '" id="msg-' + esc(m.id) + '">' +
+        '<div class="tg-msg-row ' + (isUser ? "user" : "assistant") + (m.pending ? " tg-sending" : "") + '" id="msg-' + esc(m.id) + '">' +
           (isUser ? avatarHtml(avUrl, senderName, "tg-msg-avatar")
                   : '<span class="tg-card-tap" onclick="TG.openCard(\'' + esc(m.sender_slug || "") + '\')" title="Their card">' + avatarHtml(avUrl, senderName, "tg-msg-avatar") + "</span>") +
           '<div class="tg-bubble ' + (stickerOnly ? "sticker-only" : "") + '">' +
@@ -872,6 +902,7 @@
         '<div class="tg-field-group">' +
           "<label>Texting Fingerprint & Habits (Frankenstein voice guard)</label>" +
           '<textarea class="tg-textarea" id="drwCharStyle" style="min-height:60px;" placeholder="How they punctuate, capitalize, emoji habits, reply length…">' + esc(cur.texting_style || "") + "</textarea>" +
+          TG.habitChips("drwCharStyle") +
         "</div>" +
         '<div class="tg-field-group">' +
           "<label>Texting Scenario</label>" +
@@ -966,6 +997,7 @@
           '<label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;cursor:pointer;margin-top:8px;">' +
             '<input type="checkbox" id="drwThreadShare" ' + (t.share_memory !== false ? "checked" : "") + ' style="margin-top:3px">' +
             "<span>🧠 <b>Share story memory with the roleplay chats</b></span></label>" +
+          '<div id="drwThreadMemFrom">' + memoryPicker(t, t.memory_from || {}) + "</div>" +
         "</div>" +
         '<div class="tg-field-group"><label>🕰️ The chat\'s clock</label>' +
           '<div style="font-size:13px;margin-bottom:6px;">' + (t.clock_offset ? "Set: it's <b>" + esc((t.real_time || {}).clock || "") + "</b> in this chat (it runs on from there)."
@@ -1018,12 +1050,10 @@
           "<label>🎭 Who you are in this chat (empty: your usual persona" + (t.usual_persona ? ", " + esc(t.usual_persona) : "") + ")</label>" +
           '<input type="text" class="tg-input" id="drwThreadPersonaName" placeholder="Name" value="' + esc((t.persona || {}).name || "") + '">' +
           '<textarea class="tg-textarea" id="drwThreadPersonaDesc" placeholder="Who you are here">' + esc((t.persona || {}).description || "") + "</textarea>" +
+          '<textarea class="tg-textarea" id="drwThreadPersonaStyle" style="min-height:54px;" placeholder="How you text here (empty: your usual way from 👤 My profile)">' + esc((t.persona || {}).style || "") + "</textarea>" +
+          TG.habitChips("drwThreadPersonaStyle") +
           '<div class="tg-setup-row"><button type="button" class="tg-setup-ghost" onclick="TG.pickKnownPersona(' + t.id + ', this)">🎭 Someone I\'ve played before</button></div>' +
-          '<div class="tg-persona-pic">' + ((t.persona || {}).photo ? '<img src="' + esc(t.persona.photo) + '" alt="" onclick="TG.viewImage(this.src)">' : '<span class="tg-persona-nopic">🎭</span>') +
-            '<div><b>Their picture in this chat</b><small>Used for photos of you here and in its episodes. Save the words first.</small>' +
-            '<div class="tg-setup-row"><button type="button" class="tg-setup-ghost" onclick="TG.personaPicture(\'chat\', this)">🥔 Draw it, in this chat\'s art style</button>' +
-            '<button type="button" class="tg-setup-ghost" onclick="TG.personaPicture(\'plain\', this)">🥔 Draw it from the words alone</button>' +
-            '<label class="tg-setup-ghost">📤 Upload<input type="file" accept="image/*" hidden onchange="TG.personaUpload(this.files[0])"></label></div></div></div>' +
+          '<small style="color:var(--tg-muted)">Their picture is in the 👤 My profile tab.</small>' +
         "</div>" +
         '<div class="tg-save-bar">' +
           '<button type="button" class="tg-send-btn" style="flex:1;justify-content:center;" onclick="TG.saving(this, TG.saveThreadSettings)">💾 Save Chat & Look</button>' +
@@ -1035,7 +1065,10 @@
 
     // Tab "me": User Profile & Notifications
     var u = STATE.user_profile || {};
+    var at = STATE.active_thread;
     body.innerHTML =
+      (at ? '<div class="tg-field-group"><label>🎭 You in “' + esc(at.title) + '”' + ((at.persona || {}).name ? " (" + esc(at.persona.name) + ")" : "") + "</label>" + personaPicBlock(at) + "</div>" +
+        "<hr style='border:none;border-top:1px solid var(--tg-border);width:100%;'>" : "") +
       '<div class="tg-field-group">' +
         "<label>Your Telegram Display Name</label>" +
         '<input type="text" class="tg-input" id="drwMeName" value="' + esc(u.display_name || "") + '">' +
@@ -1054,6 +1087,11 @@
         "<label>Your Bio / Status (characters see when you change this!)</label>" +
         '<input type="text" class="tg-input" id="drwMeBio" value="' + esc(u.bio || "") + '" placeholder="Coffee first, questions later.">' +
         (STATE.active_thread ? '<button type="button" class="tg-fmt-btn" style="align-self:flex-start;margin-top:4px" onclick="TG.suggestInto(\'bio\', this, function (x) { document.getElementById(\'drwMeBio\').value = x; })">🥔 Suggest a bio</button><div class="tg-suggest" data-suggest-for="bio"></div>' : "") +
+      "</div>" +
+      '<div class="tg-field-group">' +
+        "<label>✍️ How you text (Bulba writes your texts like this; a chat's own persona can override it)</label>" +
+        '<textarea class="tg-textarea" id="drwMeStyle" style="min-height:60px;" placeholder="lowercase, no full stops, lots of “lol”, double-texts when nervous…">' + esc(u.texting_style || "") + "</textarea>" +
+        TG.habitChips("drwMeStyle") +
       "</div>" +
       "<hr style='border:none;border-top:1px solid var(--tg-border);width:100%;'>" +
       '<div style="font-weight:700;font-size:13px;">🔔 Notifications & Rich Media</div>' +
@@ -1332,9 +1370,48 @@
     btn.classList.toggle("tg-thinking", !!on);
     btn.setAttribute("aria-busy", on ? "true" : "false");
   }
+  // 🧠 which roleplay chat each of them remembers (none picked: their latest one)
+  function memoryPicker(t, picked, onchange) {
+    return (t.members || []).filter(function (m) { return (m.rp_chats || []).length; }).map(function (m) {
+      return '<label class="tg-memfrom">' + (t.members.length > 1 ? "<b>" + esc(m.name) + "</b> remembers " : "Remembers ") +
+        '<select class="tg-select" data-memfrom="' + esc(m.slug) + '"' + (onchange ? ' onchange="' + onchange + '"' : "") + ">" +
+        '<option value="">their latest roleplay chat</option>' +
+        m.rp_chats.map(function (c) { return '<option value="' + c.id + '"' + (String(picked[m.slug] || "") === String(c.id) ? " selected" : "") + ">" + esc(c.title) + " · " + esc(c.when) + "</option>"; }).join("") +
+        "</select></label>";
+    }).join("");
+  }
+  function memoryPicked(root) {
+    var out = {};
+    (root || document).querySelectorAll("[data-memfrom]").forEach(function (el) { if (el.value) out[el.getAttribute("data-memfrom")] = Number(el.value); });
+    return out;
+  }
+  // 🎭 your picture in the open chat (for photos of you here and in its episodes): in the My profile tab
+  function personaPicBlock(t) {
+    return '<div class="tg-persona-pic">' + ((t.persona || {}).photo ? '<img src="' + esc(t.persona.photo) + '" alt="" onclick="TG.viewImage(this.src)">' : '<span class="tg-persona-nopic">🎭</span>') +
+            '<div><b>Your picture in this chat</b><small>Used for photos of you here and in its episodes. Drawn from who you are in this chat (⚙️ Chat settings), or your usual persona.</small>' +
+            '<div class="tg-setup-row"><button type="button" class="tg-setup-ghost" onclick="TG.personaPicture(\'chat\', this)">🥔 Draw it, in this chat\'s art style</button>' +
+            '<button type="button" class="tg-setup-ghost" onclick="TG.personaPicture(\'plain\', this)">🥔 Draw it from the words alone</button>' +
+            '<label class="tg-setup-ghost">📤 Upload<input type="file" accept="image/*" hidden onchange="TG.personaUpload(this.files[0])"></label></div></div></div>';
+  }
+  // ✉️ A copy of the chat from the server, plus what's been sent here that it doesn't have yet (a message still on
+  // its way, or one sent while a reply was arriving): so nothing you wrote blinks out and back in
+  var outbox = [];  // [{thread, msg}] sent, not yet confirmed
+  function adopt(server) {
+    if (!server) return server;
+    var cur = STATE.active_thread, ids = {};
+    (server.messages || []).forEach(function (m) { ids[m.id] = 1; });
+    var extra = [];
+    if (cur && cur.id === server.id) {
+      (cur.messages || []).forEach(function (m) { if (m.role === "user" && !ids[m.id] && !m.local) extra.push(m); });
+    }
+    outbox.forEach(function (o) {
+      if (o.thread === server.id && !(server.messages || []).some(function (m) { return m.role === "user" && m.text === o.msg.text && (m.ts || 0) >= o.at - 5; })) extra.push(o.msg);
+    });
+    return extra.length ? Object.assign({}, server, { messages: (server.messages || []).concat(extra) }) : server;
+  }
   var groupCardSlug = null;  // 👥 whose card the group panel shows
   function startCard(t) {
-    var st = startState[t.id] || (startState[t.id] = { share: t.share_memory !== false, lor: !!t.leave_on_read, mode: t.group_mode || "conversation",
+    var st = startState[t.id] || (startState[t.id] = { share: t.share_memory !== false, mf: Object.assign({}, t.memory_from || {}), lor: !!t.leave_on_read, mode: t.group_mode || "conversation",
       sl: !!t.subtext_live, stt: !!t.subtext_talk, scenario: t.scenario_override || "",
       own: !!(t.persona && (t.persona.name || t.persona.description)), name: (t.persona || {}).name || "", desc: (t.persona || {}).description || "" });
     var who = t.is_group ? "them" : esc((t.members && t.members[0] && t.members[0].name) || "them");
@@ -1358,8 +1435,9 @@
       '<textarea rows="2" placeholder="How you know each other here, what\'s going on when it starts…" oninput="TG.startSet(' + t.id + ', \'scenario\', this.value, true)">' + esc(st.scenario) + "</textarea>" +
       '<div class="tg-setup-row"><button type="button" class="tg-setup-ghost" onclick="TG.startIdeas(' + t.id + ', \'scenario\', this)">🥔 Ideas from Bulba</button></div>' +
       ideas(st.scenarioIdeas, "startUseScenario")) +
-      "<p><b>🧠 Memory.</b> Should " + who + " remember what happened in your roleplay chats?</p>" +
+      "<p><b>🧠 Memory.</b> Should " + (t.is_group ? "they" : who) + " remember what happened in your roleplay chats?</p>" +
       '<div class="tg-start-row">' + radio("share", "true", st.share, "Yes, share story memory") + radio("share", "false", !st.share, "No, texting stands apart") + "</div>" +
+      (st.share ? memoryPicker(t, st.mf, "TG.startMem(" + t.id + ", this)") : "") +
       (t.is_group ? "<p><b>👥 How should the group talk?</b></p>" +
         '<div class="tg-start-row">' + radio("mode", "'conversation'", st.mode !== "lively", "💬 Conversation: whoever I talk to answers (others join in when it concerns them)") +
         radio("mode", "'lively'", st.mode === "lively", "🎉 Lively: they talk among themselves as they like") + "</div>" : "") +
@@ -1570,7 +1648,7 @@
       if (!id) return Promise.resolve(false);
       return apiPost({action: "load_thread", thread_id: id}).then(function (res) {
         if (selection !== threadSelectionRequest || STATE.active_thread?.id !== id || !document.getElementById('app-messenger').classList.contains('active')) return false;
-        STATE.active_thread = res.thread;
+        STATE.active_thread = adopt(res.thread);
         STATE.threads = STATE.threads.map(function (t) { return t.id === id ? Object.assign({}, t, {unread: 0}) : t; });
         renderSidebar(); renderActiveThread(); return true;
       }).catch(function () { return false; });
@@ -1671,18 +1749,33 @@
       TG.toggleStickerTray(false);
 
       clearTimeout(TG._replyTimer);
+      var now = new Date(), local = { id: "local-" + now.getTime(), role: "user", local: true, pending: true, text: payload.text || "",
+        sticker: payload.sticker || null, time: ("0" + now.getHours()).slice(-2) + ":" + ("0" + now.getMinutes()).slice(-2) };
+      var box = { thread: t.id, msg: local, at: now.getTime() / 1000 };
+      if (!payload.file && !payload.photo && !payload.voice) {  // (a file shows once it's uploaded)
+        outbox.push(box);
+        t.messages = (t.messages || []).concat([local]);
+        renderActiveThread();
+      }
+      var drop = function () { outbox = outbox.filter(function (o) { return o !== box; }); };
       apiPost(payload)
         .then(function (res) {
-          if (TG._playing && TG._stopPlayback && STATE.active_thread && STATE.active_thread.id === res.thread.id) {
+          drop();
+          if (!STATE.active_thread || STATE.active_thread.id !== res.thread.id) return;
+          if (TG._playing && TG._stopPlayback) {
             STATE.active_thread.messages.push(res.user_message);  // ✋ cutting in: they stop, the rest is dropped
             TG._stopPlayback();
           } else {
-            STATE.active_thread = res.thread;
+            STATE.active_thread = adopt(res.thread);
             renderActiveThread();
           }
           TG.replySoon();
         })
         .catch(function (err) {
+          drop();
+          if (STATE.active_thread) STATE.active_thread.messages = (STATE.active_thread.messages || []).filter(function (m) { return m !== local; });
+          renderActiveThread();
+          if (inp && !inp.value) inp.value = payload.text || "";  // (what didn't send goes back to the box)
           alert(err.message);
         });
     },
@@ -1998,9 +2091,13 @@
       st.own = true; st.name = cut[0].trim().slice(0, 80); st.desc = (cut.slice(1).join(" — ") || x).trim();
       st.personaIdeas = null; renderActiveThread();
     },
+    startMem: function (id, el) {
+      var st = startState[id]; if (!st) return;
+      if (el.value) st.mf[el.getAttribute("data-memfrom")] = Number(el.value); else delete st.mf[el.getAttribute("data-memfrom")];
+    },
     startSave: function (id) {
       var st = startState[id]; if (!st) return;
-      apiPost({ action: "thread_settings", thread_id: id, started: true, share_memory: st.share, leave_on_read: st.lor,
+      apiPost({ action: "thread_settings", thread_id: id, started: true, share_memory: st.share, memory_from: st.mf || {}, leave_on_read: st.lor,
                 subtext_live: !!st.sl, subtext_talk: !!st.stt,
                 ...(st.scenario ? {scenario_override: st.scenario} : {}),  // (left empty: whatever the setup wrote stays)
                 group_mode: st.mode || "conversation",
@@ -2547,7 +2644,7 @@
       if (res.thread && res.thread.memory_due) {  // 🧠 quietly bring the chat's memory up to date
         apiPost({ action: "update_memory", thread_id: res.thread.id }).catch(function () { /* next time */ });
       }
-      var full = res.thread, fresh = (full.messages || []).filter(function (m) { return m.role !== "user" && oldIds.indexOf(m.id) === -1; });
+      var full = adopt(res.thread), fresh = (full.messages || []).filter(function (m) { return m.role !== "user" && oldIds.indexOf(m.id) === -1; });
       if (res.threads) STATE.threads = res.threads;
       clearTimeout(TG._waitTimer);
       if (full.waiting) {  // 🙈 left on read: when it's due, their reply is written (from the chat as it is then)
@@ -2589,7 +2686,7 @@
         if (sentDuring) return TG._stopPlayback();
         (function next() {
           if (!STATE.active_thread || STATE.active_thread.id !== full.id) { TG.setTyping(""); return finish(); }
-          if (i >= fresh.length) { TG.setTyping(""); if (typRow) typRow.classList.remove("visible"); STATE.active_thread = full; renderActiveThread(); return finish(); }
+          if (i >= fresh.length) { TG.setTyping(""); if (typRow) typRow.classList.remove("visible"); STATE.active_thread = adopt(full); renderActiveThread(); return finish(); }
           var m = fresh[i], len = ((m.voice && m.voice.transcript) || m.text || "").length;
           // ⌨️ how long typing this takes them: their own pace (from how they text), a little different each time;
           // the first one minus the time already spent waiting for the reply
@@ -2599,16 +2696,19 @@
           var typing = Math.min(7000, (500 + len * 45) * pace * (0.8 + Math.random() * 0.45));
           if (m.voice) typing = Math.min(8000, typing * 1.3);  // recording a voice note
           if (m.photo) typing = 1800;
-          if (i === 0) typing = Math.max(250, typing - (Date.now() - (TG._turnStart || Date.now())));
+          // (never instantly: reading what you sent and starting to type takes a moment, however slow the model was)
+          if (i === 0) typing = Math.max(1200 + Math.random() * 900, typing - (Date.now() - (TG._turnStart || Date.now())));
           if (typRow && typing > 300) { typTxt.textContent = (m.voice ? "🎤 recording a voice note…" : m.photo ? "📷 sending a photo…" : (m.sender_name ? m.sender_name + " is typing…" : TG.whoTyping(full) + "…")); typRow.classList.add("visible"); }
           TG.setTyping(m.voice ? "🎤 recording a voice note…" : m.photo ? "📷 sending a photo…" : "✍️ typing…");
           step = setTimeout(function () {
             if (typRow) typRow.classList.remove("visible");
             if (i === fresh.length - 1) TG.setTyping("");
-            STATE.active_thread.messages.push(m);
+            if (!(STATE.active_thread.messages || []).some(function (x) { return x.id === m.id; })) STATE.active_thread.messages.push(m);
             renderActiveThread();
             i += 1;
-            step = setTimeout(next, 350 + Math.random() * 500);  // a breath before the next one
+            var who = fresh[i] && fresh[i].sender_slug, prevWho = m.sender_slug;
+            // a breath before their next one; someone else answering takes longer (they read it first)
+            step = setTimeout(next, who && prevWho && who !== prevWho ? 1500 + Math.random() * 2500 : 350 + Math.random() * 500);
           }, typing);
         })();
       });
@@ -2662,12 +2762,14 @@
     },
 
     // 🥔 Stuck? Bulba's ideas, as chips: tap one to use it (it can still be changed before sending)
-    suggestInto: function (what, btn, use) {
+    suggestInto: function (what, btn, use, hint) {
       var t = STATE.active_thread; if (!t) return;
       var box = (btn.parentNode && btn.parentNode.querySelector('.tg-suggest[data-suggest-for="' + what + '"]')) || document.querySelector('.tg-suggest[data-suggest-for="' + what + '"]');
       var label = btn.innerHTML;
       thinking(btn, true);
-      apiPost({ action: "suggest", thread_id: t.id, what: what }).then(function (res) {
+      var ask = { action: "suggest", thread_id: t.id, what: what };
+      if (hint) ask.hint = hint;
+      apiPost(ask).then(function (res) {
         thinking(btn, false); btn.innerHTML = label;
         if (!box) return;
         box.innerHTML = res.ideas.map(function (x) { return '<button type="button">' + esc(x) + "</button>"; }).join("");
@@ -2683,8 +2785,36 @@
         row.setAttribute("data-suggest-for", "reply");
         var comp = document.querySelector(".tg-composer-row"); comp.parentNode.insertBefore(row, comp);
       }
-      if (row.innerHTML) { row.innerHTML = ""; return; }  // tap 🥔 again to hide them
+      row.setAttribute("data-suggest-for", "reply");
+      if (row.innerHTML && row.getAttribute("data-was") !== "write") { row.innerHTML = ""; return; }  // tap 🥔 again to hide them
+      row.setAttribute("data-was", "reply");
       TG.suggestInto("reply", btn, function (x) { var inp = document.getElementById("tgMessageInput"); inp.value = x; inp.focus(); });
+    },
+    // ✍️ Write for me: Bulba turns what's typed (a rough draft, or just "say no nicely") into a proper text, or writes one from scratch
+    writeForMe: function (btn) {
+      var row = document.getElementById("tgSuggestReply");
+      if (!row) {
+        row = document.createElement("div"); row.id = "tgSuggestReply"; row.className = "tg-suggest tg-suggest-reply";
+        var comp = document.querySelector(".tg-composer-row"); comp.parentNode.insertBefore(row, comp);
+      }
+      row.setAttribute("data-suggest-for", "write");
+      if (row.innerHTML && row.getAttribute("data-was") === "write") { row.innerHTML = ""; return; }
+      row.setAttribute("data-was", "write");
+      var inp = document.getElementById("tgMessageInput");
+      TG.suggestInto("write", btn, function (x) { inp.value = x; inp.focus(); }, inp.value.trim());
+    },
+    // 🖋 Texting habit presets: tap to fill (and then tweak) a "how they text" box
+    habitChips: function (id) {
+      return '<div class="tg-habit-chips">' + TEXT_HABITS.map(function (h, i) {
+        return '<button type="button" title="' + esc(h.text) + '" onclick="TG.useHabit(\'' + id + '\',' + i + ')">' + esc(h.name) + "</button>";
+      }).join("") + "</div>";
+    },
+    useHabit: function (id, i) {
+      var box = document.getElementById(id); if (!box) return;
+      var h = TEXT_HABITS[i];
+      if (box.value.trim() && !confirm("Replace what's written with “" + h.name + "”?\n(Cancel adds it underneath.)")) box.value = box.value.trim() + "\n" + h.text;
+      else box.value = h.text;
+      box.focus();
     },
 
     replySoon: function () {
@@ -3307,6 +3437,7 @@
         subtext_talk: !!(document.getElementById("drwThreadSubtextTalk") || {}).checked,
         group_mode: (document.getElementById("drwThreadGroupMode") || {}).value || undefined,
         share_memory: !!(document.getElementById("drwThreadShare") || {}).checked,
+        memory_from: memoryPicked(document.getElementById("drwThreadMemFrom")),
         memory: (document.getElementById("drwThreadMemory") || {}).value || "",
         context_size: parseInt((document.getElementById("drwThreadContext") || {}).value || "30", 10),
         theme: (document.getElementById("drwThreadTheme") || {}).value || "",
@@ -3326,7 +3457,8 @@
           var out = {}; rows.forEach(function (r) { out[r.getAttribute("data-place")] = r.value; }); return out;
         })(),
         persona: { name: (document.getElementById("drwThreadPersonaName") || {}).value || "",
-                   description: (document.getElementById("drwThreadPersonaDesc") || {}).value || "" },
+                   description: (document.getElementById("drwThreadPersonaDesc") || {}).value || "",
+                   style: (document.getElementById("drwThreadPersonaStyle") || {}).value || "" },
         events: t.events || [],
       }).then(function (res) {
         STATE.active_thread = res.thread;
@@ -3398,6 +3530,7 @@
         status_emoji: document.getElementById("drwMeEmoji").value,
         handle: document.getElementById("drwMeHandle").value,
         bio: document.getElementById("drwMeBio").value,
+        texting_style: (document.getElementById("drwMeStyle") || {}).value || "",
         in_app_toasts: document.getElementById("drwMeToast").checked,
         browser_notifications: document.getElementById("drwMeBrowserNotif").checked,
         spontaneous_texts: document.getElementById("drwMeSpontaneous").checked,
@@ -3604,7 +3737,7 @@
           return (
             '<div style="background:rgba(255,255,255,0.05);padding:10px 12px;border-radius:10px;font-size:13.5px;">' +
               '<div style="display:flex;justify-content:space-between;color:var(--tg-muted);font-size:11px;margin-bottom:4px;">' +
-                "<span>Status Update</span><span>" + esc(s.at || "") + "</span>" +
+                "<span>Status Update" + storyChatTag(s) + "</span><span>" + esc(s.at || "") + "</span>" +
               "</div>" +
               "<div>" + esc(s.emoji || "✨") + " " + formatMessageHtml(s.text || "") + "</div>" +
             "</div>"

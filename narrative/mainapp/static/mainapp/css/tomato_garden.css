@@ -191,7 +191,6 @@
 .g-theme { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; margin: 6px 0; border-radius: 10px; background: rgba(232,185,35,.12); border: 1px dashed rgba(168,130,15,.45); }
 .g-judges { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; margin: 6px 0 10px; }
 .g-judge { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: var(--na-surface-2, rgba(127,127,127,.08)); }
-.g-judge small:first-of-type { color: #d6463a; letter-spacing: 1px; }
 /* 🏅 earned badges, with progress */
 .g-badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .g-badge { display: flex; flex-direction: column; gap: 3px; padding: 10px; border-radius: 10px; background: var(--na-surface-2, rgba(127,127,127,.08)); opacity: .72; }
@@ -201,3 +200,52 @@
 .g-badge-bar { display: block; height: 5px; border-radius: 3px; background: rgba(127,127,127,.22); overflow: hidden; }
 .g-badge-bar i { display: block; height: 100%; background: #e8b923; }
 .g-badge-done { color: #3a9a4a; font-weight: 600; }
+/* 🛖 the shed: the crew as a row of faces, the rest resting inside a little drawn shed */
+.g-crewrow { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.g-crewrow > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.g-gchip { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; width: 58px; padding: 6px 2px 4px; border-radius: 10px;
+  border: 1px solid var(--border-color, rgba(148,163,184,.16)); background: var(--na-surface-2, rgba(127,127,127,.08)); color: inherit; font: inherit; cursor: pointer; }
+.g-gchip .e { font-size: 1.4rem; line-height: 1; }
+.g-gchip small { font-size: .66rem; max-width: 54px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-gchip.on { border-color: var(--accent-1, #7e3af2); box-shadow: 0 0 0 1px var(--accent-1, #7e3af2); }
+.g-gchip.resting { background: rgba(0,0,0,.22); border-color: rgba(0,0,0,.25); }
+.g-gchip.resting .e { filter: saturate(.7); }
+.g-shedhouse { position: relative; margin: 4px 0 8px; }
+.g-shedroof { height: 22px; margin: 0 -6px; background: #7a3b2a; clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  box-shadow: inset 0 -4px 0 rgba(0,0,0,.25); }
+.g-shedwall { display: flex; flex-wrap: wrap; gap: 6px; min-height: 64px; padding: 8px; border-radius: 0 0 6px 6px; align-items: center;
+  background: repeating-linear-gradient(90deg, #8a6440 0 14px, #7a5636 14px 15px); box-shadow: inset 0 -5px 0 rgba(0,0,0,.2); }
+.g-shedempty { margin: auto; color: rgba(255,240,220,.6); font-size: .75rem; font-style: italic; }
+.g-gpick { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 10px; font-size: .85rem;
+  background: var(--na-surface-2, rgba(127,127,127,.08)); }
+.g-gpick > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.g-gpick .g-crew { font-size: .78rem; padding: 4px 10px; min-height: 32px; }
+.g-hrow { display: inline-flex; gap: 1px; font-size: .8rem; letter-spacing: 0; vertical-align: middle; }
+.g-hrow i { font-style: normal; color: rgba(148,163,184,.35); }
+.g-hrow i.on { color: #e0446a; }
+/* 🎯 the timing mini-game (stirring the pot, tying a ribbon) */
+.g-mini-back { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: 16px; background: rgba(4, 6, 14, .7); }
+.g-mini { width: min(100%, 420px); box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 18px; border-radius: 16px;
+  background: var(--card-bg, #0e1222); color: var(--text-primary, #f1f5f9); border: 1px solid var(--border-color, rgba(255,255,255,.12));
+  box-shadow: 0 30px 70px rgba(0,0,0,.6); text-align: center; }
+.g-mini > b { font-size: 1.15rem; }
+.g-mini-dots { display: flex; justify-content: center; gap: 8px; }
+.g-mini-dots i { width: 12px; height: 12px; border-radius: 50%; background: rgba(148,163,184,.25); }
+.g-mini-dots i.hit { background: #e8b923; box-shadow: 0 0 8px rgba(232,185,35,.8); }
+.g-mini-dots i.miss { background: #6b7280; }
+.g-mini-track { position: relative; height: 54px; border-radius: 27px; cursor: pointer; touch-action: manipulation; user-select: none;
+  background: linear-gradient(#2a1f17, #3b2b1f); box-shadow: inset 0 3px 8px rgba(0,0,0,.5); overflow: hidden; }
+.g-mini.tie .g-mini-track { background: linear-gradient(#2c1a2e, #3e2440); }
+.g-mini-zone { position: absolute; top: 6px; bottom: 6px; border-radius: 20px; background: linear-gradient(#f5cf3a, #c99a12);
+  box-shadow: 0 0 14px rgba(245,207,58,.55); opacity: .9; transition: left .25s, width .25s; }
+.g-mini-mark { position: absolute; top: 50%; font-size: 28px; line-height: 1; transform: translate(-50%, -50%); pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+.g-mini-track.hit { animation: gMiniHit .45s ease-out; }
+.g-mini-track.miss { animation: gMiniMiss .35s ease-out; }
+@keyframes gMiniHit { 0% { box-shadow: inset 0 3px 8px rgba(0,0,0,.5), 0 0 0 0 rgba(245,207,58,.8); } 100% { box-shadow: inset 0 3px 8px rgba(0,0,0,.5), 0 0 0 14px rgba(245,207,58,0); } }
+@keyframes gMiniMiss { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.g-mini-say { min-height: 1.3em; font-weight: 700; color: #f5cf3a; }
+.g-mini-btns { display: flex; justify-content: space-between; gap: 8px; }
+.g-mini-btns .na-primary { flex: 1; }
+.g-perk { display: block; margin-top: 3px; color: var(--text-secondary, #94a3b8); }
+.g-perk.on { color: #3a9a4a; font-weight: 600; }

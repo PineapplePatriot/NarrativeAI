@@ -13,7 +13,9 @@ found the account): from then on that character counts as having seen it. Forwar
 The status updates (Moments) show here too, as a strip; they're still edited where they always were.
 State lives in the user's ChatSettings.appearance["subtext"]: {"posts": [...], "burners": {key: {"followers": [...]}}}.
 """
+import hashlib
 import logging
+import random
 import re
 import time
 from datetime import datetime
@@ -33,6 +35,28 @@ VERDICTS = ("NTA", "YTA", "ESH")
 MAX_POSTS = 150
 DAILY_CAP = 6  # posts and messages about posts that happen on their own, per day
 PACES = ("often", "sometimes", "rarely", "never")
+# 📣 How many strangers follow someone: how many of them write under a post (the rest only show up in the counts)
+REACHES = ("tiny", "small", "known", "famous")
+CROWD = {"tiny": {"write": (0, 1), "more": (0, 2), "likes": (0, 6)},
+         "small": {"write": (1, 2), "more": (1, 9), "likes": (3, 40)},
+         "known": {"write": (2, 3), "more": (15, 140), "likes": (80, 900)},
+         "famous": {"write": (3, 4), "more": (250, 2600), "likes": (2000, 40000)}}
+FAMOUS = re.compile(r"(?i)\b(famous|celebrit\w*|influencer|star|idol|singer|actor|actress|streamer|youtuber|model|"
+                    r"athlete|pop ?star|rock ?star|band|musician|tv|host|politician|ceo|royal|prince|princess|king|queen|"
+                    r"знаменит\w*|звезд\w*|блогер\w*)\b")
+# 🗯 What a post can be: a wave asks for a couple of these, so the feed isn't all "about the chat"
+KINDS = {
+    "hot take": "a hot take: a strong, arguable opinion about something in the world (food, a show, a habit, how people date, work)",
+    "vent": "venting: something annoying or hard in their day or life, said the way they'd say it in public",
+    "musing": "a musing about society, people or the times they live in, from their own view of the world",
+    "observation": "a small funny or strange thing they noticed today",
+    "question": "a question to their followers (a recommendation, a poll-like ask, 'is it just me or…')",
+    "brag": "showing off something they're proud of (subtle or not, as they would)",
+    "recommendation": "something they're into right now (a book, a place, a song, a dish) and why",
+    "shitpost": "a joke or an absurd post, in their sense of humour",
+    "memory": "a memory or nostalgia that something today brought back",
+    "about the chats": "a post that grows out of what's happening in the phone chats (vague or not, as they would)",
+}
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -131,7 +155,72 @@ def profile(state, key):
     """How someone uses Subtext: how often they post, whether they have a locked account, in their own words."""
     row = (state.get("profiles") or {}).get(key) or {}
     return {"pace": row.get("pace") if row.get("pace") in PACES else "sometimes", "burner": row.get("burner") is not False,
-            "how": str(row.get("how") or "")[:300]}
+            "how": str(row.get("how") or "")[:300], "reach": row.get("reach") if row.get("reach") in REACHES else ""}
+
+
+def guess_reach(character):
+    """📣 How well-known someone probably is, from who they are (until the user says otherwise)."""
+    if character is None:
+        return "small"
+    p = messenger.char_profile(character)
+    who = " ".join(str(x or "") for x in (p.get("modern_persona"), p.get("bio"), character.personality, (character.description or "")[:800]))
+    if FAMOUS.search(who):
+        return "known"
+    return ("tiny", "small", "small")[int(hashlib.md5(character.slug.encode()).hexdigest(), 16) % 3]
+
+
+def reach_of(state, key, character=None):
+    return profile(state, key)["reach"] or ("small" if key == "user" else guess_reach(character))
+
+
+def crowd_numbers(post, reach, rng=random):
+    """The strangers' likes and the replies that aren't written out, for a new post (none on a locked account)."""
+    if post.get("account") == "burner":
+        return
+    c = CROWD.get(reach) or CROWD["small"]
+    post["likes"] = int(post.get("likes") or 0) + rng.randint(*c["likes"])
+    post["crowd_more"] = int(post.get("crowd_more") or 0) + rng.randint(*c["more"])
+    if post.get("account") == "aita":  # strangers vote on AITA threads, a lot
+        votes = post.setdefault("votes", {"nta": 0, "yta": 0, "esh": 0})
+        lean = rng.choice(("nta", "nta", "yta", "esh"))
+        n = post["crowd_more"] + rng.randint(*c["likes"]) // 3
+        for k in votes:
+            share = .6 if k == lean else .2
+            votes[k] = int(votes.get(k) or 0) + int(n * share * rng.uniform(.6, 1.2))
+
+
+def strangers_to_write(post, reach):
+    return 0 if post.get("account") == "burner" else random.randint(*(CROWD.get(reach) or CROWD["small"])["write"])
+
+
+HANDLE = re.compile(r"[^a-z0-9_.]")
+
+
+def stranger_reply(post, raw):
+    """💬 A comment from someone who isn't a character: a random account with a handle."""
+    if not isinstance(raw, dict):
+        return None
+    text = _clean_text(raw.get("text"), 400)
+    handle = HANDLE.sub("", str(raw.get("handle") or "").lower().lstrip("@"))[:24]
+    if not text or not handle:
+        return None
+    verdict = str(raw.get("verdict") or "").strip().upper()
+    verdict = verdict if post.get("account") == "aita" and verdict in VERDICTS else ""
+    return {"id": "stc_" + uuid.uuid4().hex[:8], "author": "crowd", "handle": "@" + handle, "account": "main",
+            "verdict": verdict, "text": text, "ts": time.time()}
+
+
+def pick_kinds(state, n=2, rng=random):
+    """🗯 Kinds of post for a wave, avoiding what the feed has had most lately."""
+    lately = [p.get("kind") for p in state["posts"][:8] if p.get("kind")]
+    pool = [k for k in KINDS if k not in lately[:3]] or list(KINDS)
+    weights = [1 if k == "about the chats" and "about the chats" in lately else 2 for k in pool]
+    out = []
+    while pool and len(out) < n:
+        k = rng.choices(pool, weights=weights)[0]
+        i = pool.index(k); pool.pop(i); weights.pop(i)
+        out.append(k)
+    return out
 
 
 def _sees_directly(state, post, key):
@@ -192,6 +281,8 @@ def notify_for(state, post, added, ppl):
     """Notes for the user about new replies: on their post, after their reply, or mentioning them."""
     user_involved = post.get("author") == "user" or any(c.get("author") == "user" for c in post.get("comments") or [])
     for c in added:
+        if c.get("author") == "crowd":
+            continue  # strangers only add up in the counts
         if "user" in mentioned(c.get("text"), ppl):
             note(state, "mention", post, c["author"], c["text"])
         elif user_involved:
@@ -330,7 +421,7 @@ def statuses(user, chars):
         p = messenger.char_profile(c)
         for s in p.get("stories") or []:
             out.append({"key": c.slug, "text": s.get("text") or "", "emoji": s.get("emoji") or p.get("status_emoji") or "",
-                        "image": s.get("image_url") or "", "ts": s.get("ts") or 0})
+                        "image": s.get("image_url") or "", "ts": s.get("ts") or 0, "chat": s.get("thread_id")})
     out.sort(key=lambda s: s["ts"] or 0, reverse=True)
     return [{**s, "when": _when(s["ts"])} for s in out[:24]]
 
@@ -349,10 +440,18 @@ def payload(user, chars, state=None):
         p["you_see"] = can_see(state, p, "user")
         posts.append(p)
     everyone = ["user", *keys]
-    return {"posts": posts, "people": people(user, chars), "statuses": statuses(user, chars),
+    titles = {t.id: t.title for t in MessengerThread.objects.filter(user=user, characters__slug__in=keys).distinct()
+              .prefetch_related("characters")}
+    for p in posts:
+        if p.get("chat"):
+            p["chat_title"] = titles.get(p["chat"]) or "a chat that's gone"
+    homes = home_chats(user, chars, state)
+    chats = [{"id": t.id, "title": t.title, "members": [c.slug for c in t.characters.all()]}
+             for t in MessengerThread.objects.filter(user=user, id__in=titles).prefetch_related("characters").order_by("-updated")]
+    return {"posts": posts, "chats": chats, "homes": {k: (t.id if t else None) for k, t in homes.items()}, "people": people(user, chars), "statuses": statuses(user, chars),
             "burners": {k: {"followers": followers(state, k)} for k in everyone},
             "follows": {k: main_followers(state, k) for k in everyone},
-            "profiles": {k: profile(state, k) for k in everyone},
+            "profiles": {k: {**profile(state, k), "reach": reach_of(state, k, next((c for c in chars if c.slug == k), None))} for k in everyone},
             "bios": {c.slug: messenger.char_profile(c).get("bio") or "" for c in chars},
             "notes": state.get("notes") or [], "unread": unread(state),
             "daily": {"cap": state.get("cap", DAILY_CAP), "today": _today_count(state)}, "reactions": REACTIONS}
@@ -367,7 +466,7 @@ def get_subtext_state(user, characters=None):
 # What the cast has seen, for the phone chats
 # ---------------------------------------------------------------------------------------------------------------
 
-def seen_block(user, chars, limit=8):
+def seen_block(user, chars, limit=8, thread=None):
     """SUBTEXT lately, for a phone chat: the recent posts its characters could have seen, each marked with who saw it,
     so nobody brings up a post they never saw."""
     if not chars:
@@ -377,6 +476,8 @@ def seen_block(user, chars, limit=8):
     keys = [c.slug for c in chars]
     lines = []
     for p in state["posts"][:40]:
+        if not post_fits(p, getattr(thread, "id", None)):
+            continue  # 🌍 another chat's world
         who = seen_by(state, p, keys)
         if not who:
             continue
@@ -389,8 +490,10 @@ def seen_block(user, chars, limit=8):
             if in_on:
                 where += f" (written by {author['name']}; only {', '.join(in_on)} know that)"
         text = (p.get("title") + ": " if p.get("title") else "") + str(p.get("text") or "")
-        replies = "; ".join(f"{ppl.get(c.get('author'), {}).get('name', 'someone')}: {str(c.get('text'))[:120]}"
-                            for c in (p.get("comments") or [])[-3:])
+        replies = "; ".join(f"{c.get('handle') or ppl.get(c.get('author'), {}).get('name', 'someone')}: {str(c.get('text'))[:120]}"
+                            for c in [c for c in (p.get("comments") or []) if c.get("author") != "crowd"][-3:])
+        if p.get("likes") or p.get("crowd_more"):
+            replies += f" (strangers: {p.get('likes') or 0} likes, {len(p.get('comments') or []) + (p.get('crowd_more') or 0)} replies)"
         gone = " (later deleted; whoever saw it before still remembers it)" if p.get("deleted") else ""
         lines.append(f"- {_when(p.get('ts'))}, {where}: \"{text[:280]}\"{gone}" + (f" Replies: {replies}" if replies else "")
                      + f" [seen by: {', '.join(ppl[k]['name'] for k in who if k in ppl)}]")
@@ -432,17 +535,24 @@ RECENT POSTS (with who has seen each):
 
 What to write: {mode}
 {topic}
+Kinds of post this time (one post each, in its author's own voice and world): {kinds}.
+A post is NOT a vague reference to a chat plus an opinion: unless its kind is "about the chats", it's about their own
+life, opinions and the world they live in, and could stand on its own for a stranger reading it.
 
 Write 1 or 2 new posts, each with 0 to 3 replies. Replies come only from people who can see the post: for a
 burner post, only its followers ({followers_note}). Respect how often each person posts ("never": they don't;
 "rarely": only if something really got to them) and only use a locked account someone has. A post may quote one of
 the recent posts its author has seen ("quote": its id), or @mention someone by handle. Someone may delete one of
 their own recent posts they regret ("deletions"); people who saw it still remember it.
+Strangers (not the people above: random accounts who follow them) also comment on main and aita posts: as many
+as listed after each person ("strangers"), each with a believable handle and a short, real-internet comment
+(agreeing, arguing, joking, off-topic, a fan, a hater). Strangers know ONLY the post, nothing from the chats.
 Return ONLY JSON:
-{{"posts": [{{"author": "slug", "account": "main" | "burner" | "aita", "title": "'AITA for …' for aita, else ''",
+{{"posts": [{{"author": "slug", "kind": "which kind it is", "account": "main" | "burner" | "aita", "title": "'AITA for …' for aita, else ''",
              "text": "the post, 1 to 4 sentences", "photo": "if they'd attach a photo they took: what's in it, else ''",
              "quote": "id of a recent post they quote, else ''",
-             "replies": [{{"author": "slug", "verdict": "NTA|YTA|ESH for aita, else ''", "text": "1-2 sentences"}}]}}],
+             "replies": [{{"author": "slug", "verdict": "NTA|YTA|ESH for aita, else ''", "text": "1-2 sentences"}}],
+             "strangers": [{{"handle": "@something", "verdict": "for aita", "text": "one line"}}]}}],
  "deletions": [{{"post": "id of their own recent post", "why": "one line"}}]}}
 {steer}"""
 
@@ -463,7 +573,9 @@ Replies so far:
 {thread}
 
 Write 1 to 3 new replies{to_user}. For an aita thread each reply has a verdict.
+{strangers}
 Return ONLY JSON: {{"replies": [{{"author": "slug", "verdict": "NTA|YTA|ESH or ''", "text": "1-2 sentences"}}],
+                    "strangers": [{{"handle": "@something", "verdict": "for aita", "text": "one line"}}],
                     "reactions": [{{"author": "slug", "emoji": "one of {reactions}"}}]}}
 {steer}"""
 
@@ -489,21 +601,44 @@ def _roster(user, chars, state):
         habit = profile(state, c.slug)
         locked = (f"locked account {burner_handle_for(c)}, followed by: {', '.join(fol) or 'nobody yet'}" if habit["burner"]
                   else "no locked account")
-        lines.append(f"- {p['display_name']} (slug `{c.slug}`; main {p.get('handle')}; {locked}; posts {habit['pace']})\n"
+        reach = reach_of(state, c.slug, c)
+        lines.append(f"- {p['display_name']} (slug `{c.slug}`; main {p.get('handle')}; {locked}; posts {habit['pace']}; "
+                     f"{reach} following, strangers per post: {CROWD[reach]['write'][1]})\n"
                      f"  Who they are: {str(who)[:400]}\n"
                      f"  How they write: {str(p.get('texting_style') or 'their own voice')[:250]}"
                      + (f"\n  How they use Subtext: {habit['how']}" if habit["how"] else ""))
     return "\n".join(lines)
 
 
-def chats_digest(user, chars):
-    """The last messages of the phone chats these characters are in, each chat with who's in it."""
-    slugs = {c.slug for c in chars}
+EVERGREEN = {k for k in KINDS if k != "about the chats"}  # 🌍 posts that fit every chat's world
+
+
+def home_chats(user, chars, state=None):
+    """🌍 {slug: thread}: the chat each character's posts follow. Several chats with the same character are separate
+    worlds; their public posts follow the one most recently active (older posts keep their own chat's tag)."""
+    state = state or load(user)
+    slugs = [c.slug for c in chars]
+    threads = list(MessengerThread.objects.filter(user=user, characters__slug__in=slugs).distinct()
+                   .order_by("-updated").prefetch_related("characters"))
+    out = {}
+    for slug in slugs:
+        theirs = [t for t in threads if slug in {c.slug for c in t.characters.all()}]
+        out[slug] = theirs[0] if theirs else None
+    return out
+
+
+def post_fits(post, thread_id):
+    """A post tied to one chat's world (it grew out of that chat) belongs to that chat only."""
+    return not post.get("chat") or not thread_id or post.get("chat") == thread_id
+
+
+def chats_digest(user, chars, only=None, state=None):
+    """The last messages of the phone chats these characters' posts follow (one chat per character: other chats with
+    them are other worlds), each chat with who's in it. `only`: just that chat."""
+    homes = [only] if only is not None else list(dict.fromkeys(t for t in home_chats(user, chars, state).values() if t))
     parts = []
-    for t in MessengerThread.objects.filter(user=user).prefetch_related("characters")[:10]:
+    for t in homes:
         members = list(t.characters.all())
-        if not slugs & {c.slug for c in members}:
-            continue
         data = messenger.thread_data(t)
         lines = []
         for m in messenger.delivered(data.get("messages") or [])[-6:]:
@@ -521,11 +656,11 @@ def chats_digest(user, chars):
     return "\n\n".join(parts) or "(no recent chats)"
 
 
-def _recent(user, state, chars):
+def _recent(user, state, chars, worlds=None):
     ppl = people(user, chars)
     keys = [c.slug for c in chars]
     lines = []
-    for p in state["posts"][:10]:
+    for p in [p for p in state["posts"][:20] if not p.get("chat") or worlds is None or p["chat"] in worlds][:10]:
         a = ppl.get(p.get("author"), {"name": "someone"})
         lines.append(f"- {p['id']} [{p.get('account')}{', deleted' if p.get('deleted') else ''}] {a['name']}: {(p.get('title') or '')} {str(p.get('text'))[:200]} "
                      f"(seen by: {', '.join(ppl[k]['name'] for k in seen_by(state, p, keys) if k in ppl) or 'nobody'})")
@@ -577,7 +712,7 @@ MODES = {"any": "whatever these people would post right now: mostly main posts, 
          "aita": "one anonymous aita thread"}
 
 
-def generate_wave(user, chars, mode="any", topic="", state=None, on_its_own=False):
+def generate_wave(user, chars, mode="any", topic="", state=None, on_its_own=False, chat=None):
     """1-2 new posts from these characters, with replies from people who can see them. Returns the new posts."""
     state = state or load(user)
     chars = [c for c in chars if profile(state, c.slug)["pace"] != "never"] if on_its_own else list(chars)
@@ -585,12 +720,15 @@ def generate_wave(user, chars, mode="any", topic="", state=None, on_its_own=Fals
         raise ai_client.AIError("Pick at least one character first (someone who posts).")
     from mainapp.cards import user_name
     ppl = people(user, chars)
+    homes = home_chats(user, chars, state) if chat is None else {}
+    worlds = {chat.id} if chat is not None else {t.id for t in homes.values() if t}  # 🌍 other chats are other worlds
     raw = messenger.ask_json(user, WAVE_PROMPT.format(
         user=user_name(user), clock=_clock(), rules=VOICE_RULES, roster=_roster(user, chars, state),
-        chats=chats_digest(user, chars), recent=_recent(user, state, chars), mode=MODES.get(mode, MODES["any"]),
+        chats=chats_digest(user, chars, only=chat, state=state), recent=_recent(user, state, chars, worlds), mode=MODES.get(mode, MODES["any"]),
         topic=f"The user would like: {str(topic)[:400]}" if str(topic or "").strip() else "",
-        followers_note="listed after each person's burner", steer=_steer(user)),
-        need=("posts",), max_tokens=1800, task="chat", temperature=0.85)
+        followers_note="listed after each person's burner", kinds=", ".join(f"«{k}» ({KINDS[k]})" for k in pick_kinds(state)),
+        steer=_steer(user)),
+        need=("posts",), max_tokens=2400, task="chat", temperature=0.9)
     by_slug = {c.slug: c for c in chars}
     allp = everyone(user)
     made = []
@@ -611,6 +749,14 @@ def generate_wave(user, chars, mode="any", topic="", state=None, on_its_own=Fals
         title = _clean_text(rp.get("title"), 220) or ("AITA for how I handled today?" if account == "aita" else "")
         photo = {"prompt": _clean_text(rp.get("photo"), 400), "url": ""} if _clean_text(rp.get("photo"), 10) else None
         post = _new_post(author.slug, account, title, text, photo)
+        kind = str(rp.get("kind") or "").strip().lower()
+        if kind in KINDS:
+            post["kind"] = kind
+        if kind not in EVERGREEN:  # 🌍 it grew out of a chat: it belongs to that chat's world
+            home = chat or homes.get(author.slug)
+            if home is not None:
+                post["chat"] = home.id
+        reach = reach_of(state, author.slug, author)
         quoted = next((q for q in state["posts"] if q.get("id") == rp.get("quote") and can_see(state, q, author.slug)), None)
         if quoted:
             post["quote"] = quoted["id"]
@@ -621,6 +767,12 @@ def generate_wave(user, chars, mode="any", topic="", state=None, on_its_own=Fals
             if reply:
                 post["comments"].append(reply)
                 _mentions(state, post, reply["text"], allp, reply["author"], reply=True)
+        if account != "burner":
+            want = CROWD[reach]["write"][1]
+            crowd = [x for x in (stranger_reply(post, r) for r in (rp.get("strangers") or [])[:want]
+                                 if isinstance(rp.get("strangers"), list)) if x]
+            post["comments"].extend(crowd)
+            crowd_numbers(post, reach)
         notify_for(state, post, post["comments"], ppl)
         if on_its_own:
             note(state, "post", post, author.slug)
@@ -664,18 +816,24 @@ def generate_replies(user, post, chars, state):
     from mainapp.cards import user_name
     ppl = people(user, chars)
     author = ppl.get(post.get("author"), {"name": "someone"})
-    thread = "\n".join(f"  {ppl.get(c.get('author'), {}).get('name', 'someone')}"
+    thread = "\n".join(f"  {c.get('handle') or ppl.get(c.get('author'), {}).get('name', 'someone')}"
                        + (f" [{c['verdict']}]" if c.get("verdict") else "") + f": {c.get('text')}"
                        for c in (post.get("comments") or [])[-10:]) or "  (none)"
     last = (post.get("comments") or [{}])[-1]
+    by_char = next((c for c in chars if c.slug == post.get("author")), None)
+    reach = reach_of(state, post.get("author"), by_char)
+    n_strangers = strangers_to_write(post, reach)
     raw = messenger.ask_json(user, REPLY_PROMPT.format(
         user=user_name(user), clock=_clock(), rules=VOICE_RULES, roster=_roster(user, eligible, state),
-        chats=chats_digest(user, eligible), kind=post.get("account"), author=author["name"],
+        chats=chats_digest(user, eligible, only=MessengerThread.objects.filter(user=user, id=post["chat"]).first() if post.get("chat") else None,
+                           state=state), kind=post.get("account"), author=author["name"],
         anon=" (anonymous: only the author and those marked as knowing know who wrote it)" if post.get("account") == "aita" else "",
         title=(post.get("title") + "\n") if post.get("title") else "", text=post.get("text"), thread=thread,
         to_user=f", answering {ppl['user']['name']}'s latest reply first" if last.get("author") == "user" else "",
-        reactions=" ".join(REACTIONS), steer=_steer(user)),
-        need=("replies",), max_tokens=1000, task="chat", temperature=0.85)
+        reactions=" ".join(REACTIONS), steer=_steer(user),
+        strangers=(f"Also {n_strangers} stranger comment(s): random accounts (not the people above) with believable handles, "
+                   "one line each, real-internet voices; they know ONLY the post." if n_strangers else "No strangers this time: \"strangers\": [].")),
+        need=("replies",), max_tokens=1300, task="chat", temperature=0.85)
     by_slug = {c.slug: c for c in eligible}
     added = []
     for r in (raw.get("replies") if isinstance(raw.get("replies"), list) else [])[:3]:
@@ -684,6 +842,13 @@ def generate_replies(user, post, chars, state):
             post.setdefault("comments", []).append(reply)
             added.append(reply)
             _mentions(state, post, reply["text"], everyone(user), reply["author"], reply=True)
+    for r in (raw.get("strangers") if isinstance(raw.get("strangers"), list) else [])[:n_strangers]:
+        reply = stranger_reply(post, r)
+        if reply:
+            post.setdefault("comments", []).append(reply)
+            added.append(reply)
+    if n_strangers and not post.get("likes"):  # 📣 a post (yours too) gets its audience the first time replies come
+        crowd_numbers(post, reach)
     notify_for(state, post, added, ppl)
     for r in (raw.get("reactions") if isinstance(raw.get("reactions"), list) else [])[:3]:
         if isinstance(r, dict) and r.get("emoji") in REACTIONS and r.get("author") in by_slug:
@@ -790,8 +955,10 @@ def set_main_followers(state, owner, everyone, keys, valid):
                                               "followers": [k for k in dict.fromkeys(keys or []) if k in valid and k != owner]}
 
 
-def set_profile(state, key, pace=None, burner=None, how=None):
+def set_profile(state, key, pace=None, burner=None, how=None, reach=None):
     row = dict((state.get("profiles") or {}).get(key) or {})
+    if reach in REACHES:
+        row["reach"] = reach
     if pace in PACES:
         row["pace"] = pace
     if burner is not None:
@@ -879,7 +1046,7 @@ def live_tick(user, threads):
         chars = list(t.characters.all())
         topic = (f"what just happened in person: {episode}" if episode else f"what just happened in the chat “{t.title}”")
         try:
-            made = generate_wave(user, chars, mode="any", topic=topic, state=state, on_its_own=True)
+            made = generate_wave(user, chars, mode="any", topic=topic, state=state, on_its_own=True, chat=t)
         except ai_client.AIError as exc:
             log.info("subtext: no post on its own: %s", exc)
             made = []

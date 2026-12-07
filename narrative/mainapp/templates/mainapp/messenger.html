@@ -6,11 +6,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Screen Hub · Messenger — Narrative AI</title>
   <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=9">
-  <link rel="stylesheet" href="{% static 'mainapp/css/messenger.css' %}?v=48">
-  <link rel="stylesheet" href="{% static 'mainapp/css/subtext.css' %}?v=5">
-  <link rel="stylesheet" href="{% static 'mainapp/css/vn_scenes.css' %}?v=28">
+  <link rel="stylesheet" href="{% static 'mainapp/css/messenger.css' %}?v=51">
+  <link rel="stylesheet" href="{% static 'mainapp/css/subtext.css' %}?v=8">
+  <link rel="stylesheet" href="{% static 'mainapp/css/vn_scenes.css' %}?v=30">
   <link rel="stylesheet" href="{% static 'mainapp/css/cutout.css' %}?v=2">
   <link rel="stylesheet" href="{% static 'mainapp/css/screen_home.css' %}?v=4">
+  <link rel="stylesheet" href="{% static 'mainapp/css/screen_mail.css' %}?v=3">
+  <link rel="stylesheet" href="{% static 'mainapp/css/desk.css' %}?v=2">
   <link rel="stylesheet" href="{% static 'css/base.css' %}?v=1">
 </head>
 <body class="tg-screen-body">
@@ -49,12 +51,11 @@
         <span class="dock-ico">🖼️</span>
         <span>Gallery</span>
       </button>
-      <button type="button" class="dock-app-btn" data-app="files" onclick="TG.switchApp('files')" title="Shared Files & Personal Notes">
+      <button type="button" class="dock-app-btn" data-app="desk" onclick="TG.switchApp('desk')" title="Desk: calendar, documents you write together, calls">
         <span class="dock-ico">🗂️</span>
-        <span>Drive</span>
+        <span>Desk</span>
       </button>
-      <button type="button" class="dock-app-btn" data-app="mail" onclick="TG.switchApp('mail')" title="Mail"><span class="dock-ico">✉</span><span>Mail</span></button>
-      <button type="button" class="dock-app-btn" data-app="pulse" onclick="TG.switchApp('pulse')" title="Pulse calendar"><span class="dock-ico">▦</span><span>Pulse</span></button>
+      <button type="button" class="dock-app-btn" data-app="mail" onclick="TG.switchApp('mail')" title="Mail"><span class="dock-ico">✉</span><span>Mail</span><span class="dock-badge" id="mailDockBadge" style="display:none">0</span></button>
       <button type="button" class="dock-app-btn" data-app="wave" onclick="TG.switchApp('wave')" title="Wave playlist and voice archive"><span class="dock-ico">♫</span><span>Wave</span></button>
       <div class="dock-spacer"></div>
       <button type="button" class="dock-app-btn" onclick="TG.openDrawer('me')" title="My Telegram Profile & Notification Settings">
@@ -102,6 +103,9 @@
             </div>
           </div>
           <div class="tg-header-actions">
+            <button type="button" class="tg-hdr-btn" id="hdrCallBtn" onclick="var t=TG.state.active_thread; if (t && t.members && t.members[0]) CALL.start({thread_id: t.id, slug: t.members[0].slug})" title="Call them: a short voice call, cameras off. Share a document and work on it together.">
+              📞 <span>Call</span>
+            </button>
             <button type="button" class="tg-hdr-btn" style="background:linear-gradient(135deg,rgba(219,39,119,0.25),rgba(124,58,237,0.25)); border-color:rgba(236,72,153,0.45); color:#fbcfe8;" onclick="VN_SCENES.openLaunchModalFromChat()" title="Trigger a Visual Novel Meet-Up Scene with central character sprites, music, and Finale Event CG">
               🎬 <span>Meet-Up</span>
             </button>
@@ -199,6 +203,7 @@
             <button type="button" class="tg-icon-btn" onclick="TG.toggleEmoji()" title="Emoji">😀</button>
             <button type="button" class="tg-icon-btn" onclick="TG.openMakePicture()" title="Make a picture to send (a photo of you, or anything)">🎨</button>
             <button type="button" class="tg-icon-btn" onclick="TG.suggestReply(this)" title="Stuck? Bulba suggests what you could text">🥔</button>
+            <button type="button" class="tg-icon-btn" onclick="TG.writeForMe(this)" title="Write for me: type a rough draft (or nothing) and Bulba writes a proper text">✍️</button>
             <textarea class="tg-composer-input" id="tgMessageInput" rows="1" placeholder="Write a message… (||spoiler||, **bold**, Enter to send)" onkeydown="TG.onInputKey(event)"></textarea>
             <button type="button" class="tg-icon-btn" id="tgMicBtn" onclick="TG.toggleRecording()" title="Record a voice message (tap again to send)">🎤</button>
             <button type="button" class="tg-send-btn" id="tgSendBtn" onclick="TG.sendUserMessage()">Send ➤</button>
@@ -273,7 +278,10 @@
       </div>
     </section>
 
-    <!-- Drive -->
+    <!-- 🗂️ Desk: Calendar · Drive · Calls -->
+    <section class="screen-app-view" id="app-desk" aria-label="Desk"><div id="screenDeskRoot" class="dk-root"></div></section>
+
+    <!-- Drive (the earlier one: chat archive and old notes) -->
     <section class="screen-app-view" id="app-files">
       <div id="screenDriveRoot" class="screen-mini-root"></div>
     </section>
@@ -422,6 +430,9 @@
       api: "{% url 'messenger_api' %}",
       screen_lore_api: "{% url 'screen_lore_api' %}",
       screen_apps_api: "{% url 'screen_apps_api' %}",
+      mail_api: "{% url 'screen_mail_api' %}",
+      desk_api: "{% url 'screen_desk_api' %}",
+      calls_api: "{% url 'screen_calls_api' %}",
       subtext_api: "{% url 'subtext_api' %}",
       vn_scenes_api: "{% url 'vn_scenes_api' %}",
       bulba: "{% url 'bulba_texting' 0 %}",
@@ -430,17 +441,17 @@
     };
   </script>
   <script src="{% static 'users/js/persona_parts.js' %}?v=2"></script>
-  <script src="{% static 'mainapp/js/messenger.js' %}?v=55"></script>
+  <script src="{% static 'mainapp/js/messenger.js' %}?v=60"></script>
   <script src="{% static 'mainapp/js/screen_drafts.js' %}?v=1"></script>
   <script src="{% static 'mainapp/js/screen_lore.js' %}?v=3"></script>
-  <script src="{% static 'mainapp/js/subtext.js' %}?v=5"></script>
+  <script src="{% static 'mainapp/js/subtext.js' %}?v=8"></script>
   <script src="{% static 'mainapp/js/cutout.js' %}?v=2"></script>
   <script src="{% static 'mainapp/js/ep_dialog.js' %}?v=2"></script>
   <script src="{% static 'mainapp/js/episode_looks.js' %}?v=14"></script>
-  <script src="{% static 'mainapp/js/vn_casting.js' %}?v=9"></script>
+  <script src="{% static 'mainapp/js/vn_casting.js' %}?v=10"></script>
   <script src="{% static 'mainapp/js/vn_scenes.js' %}?v=24"></script>
   <script src="{% static 'mainapp/js/vn_editor.js' %}?v=7"></script>
-  <script src="{% static 'mainapp/js/stories.js' %}?v=2"></script>
+  <script src="{% static 'mainapp/js/stories.js' %}?v=3"></script>
   <script>
     // 🧭 The Screen's tours: the Screen itself on the first visit, then each app's own the first time it's opened;
     // the ? menu's "Tour of this page" is the open app's
@@ -458,6 +469,9 @@
     })();
   </script>
   <script src="{% static 'mainapp/js/pulse.js' %}?v=1"></script>
-  <script src="{% static 'mainapp/js/screen_home.js' %}?v=6"></script>
+  <script src="{% static 'mainapp/js/screen_home.js' %}?v=8"></script>
+  <script src="{% static 'mainapp/js/screen_mail.js' %}?v=1"></script>
+  <script src="{% static 'mainapp/js/desk.js' %}?v=1"></script>
+  <script src="{% static 'mainapp/js/call.js' %}?v=2"></script>
 </body>
 </html>

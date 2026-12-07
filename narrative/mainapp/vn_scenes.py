@@ -443,7 +443,8 @@ def _build_char_roster(chars, user=None, context=None, looks=None, worn=None):
         p = messenger.char_profile(c)
         context = context or {}
         persona = messenger._character_block(c, user or c.author, u_name=context.get("user_name"),
-                                             share=context.get("share_memory") if c.author_id == (user or c.author).pk else False)
+                                             share=context.get("share_memory") if c.author_id == (user or c.author).pk else False,
+                                             memory_chat=(context.get("memory_from") or {}).get(c.slug))
         app = p.get("appearance_notes") or (c.description or "")
         lines.append(
             f"- {p['display_name']} (slug: `{c.slug}`, mode: {p['mode']})\n"
@@ -1285,6 +1286,8 @@ def finish_scene_with_cg(user, cg_hint="", capture_image=True):
                     })
                 if td.get("subtext_live"):  # 🌐 the episode may turn into a post or two
                     td["subtext_after_episode"] = f"{scene.get('title')}: {chat_summary}"[:600]
+                if td.get("mail_live"):  # ✉️ ...or a letter afterwards
+                    td["mail_after_episode"] = f"{scene.get('title')}: {chat_summary}"[:600]
                 td["memory"] = (td.get("memory") or "") + (
                     f"\nCompleted in-person episode: {scene.get('title')} at {scene.get('location')}. "
                     f"{chat_summary}\nThe next phone exchange follows this meeting; do not replay it as a future plan."

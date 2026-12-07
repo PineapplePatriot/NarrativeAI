@@ -68,6 +68,22 @@
           badge.style.display = cnt > 0 ? "inline-flex" : "none";
           badge.textContent = cnt;
         }
+        var mBadge = document.getElementById("mailDockBadge");  // ✉️ unread letters
+        if (mBadge) {
+          var mc = data.mail_unread || 0;
+          mBadge.style.display = mc > 0 ? "inline-flex" : "none";
+          mBadge.textContent = mc;
+          if (window.MAIL && window.MAIL.onUnread) window.MAIL.onUnread(mc);
+        }
+        var ring = data.ringing;  // 📞 they're calling: the call screen rings (once per call)
+        if (ring && ring.id && window.CALL) {
+          var seenRing = "";
+          try { seenRing = sessionStorage.getItem(seenKey + "_ring") || ""; } catch (e) {}
+          if (ring.id !== seenRing) {
+            try { sessionStorage.setItem(seenKey + "_ring", ring.id); } catch (e) {}
+            window.CALL.ring(ring.thread_id, ring);
+          }
+        }
         var stBadge = document.getElementById("subtextDockBadge");  // 🌐 Subtext: replies, mentions, posts
         if (stBadge) {
           var sc = data.subtext_unread || 0;

@@ -238,3 +238,41 @@ class EarnedTests(SimpleTestCase):
         got = {x["id"]: x for x in A.public(g, m)}
         self.assertTrue(got["badge_orders"]["got"])
         self.assertEqual((got["badge_almanac"]["have"], got["badge_almanac"]["need"]), (0, 20))
+
+
+class MiniGameAndFriendTests(SimpleTestCase):
+    """🥄 Stirring and 🎀 tying pay off; 🤝 friends help the garden; ❤️ the fair makes friends."""
+
+    def test_a_perfect_stir_makes_the_dish_fine(self):
+        from mainapp import tomato_kitchen as K, tomato_house as H
+        for stir, fine in ((3, True), (2, False), (None, False)):
+            g = {"pot": {"needs": {"seed_tomato": 3}, "recipe": "tomato_soup", "ready": 0, "fine": 0}, "pantry": {}, "book": {}, "log": [], "shelf": {}}
+            with mock.patch.object(H, "has", return_value=False):
+                K.collect(g, {"items": {}, "compost": 0}, stir=stir)
+            self.assertEqual(bool(g["fine_dishes"].get("tomato_soup")), fine, stir)
+
+    def test_tying_the_ribbon_well_adds_stars(self):
+        from mainapp import tomato_crafts as C
+        base_c = C.charm({"seed_rose": 3}, "kraft")
+        for tie, plus in ((3, 2), (2, 1), (1, 0), (None, 0)):
+            g = {"shelf": {"seed_rose": 3}, "log": []}
+            self.assertEqual(C.arrange(g, {}, {"seed_rose": 3}, "kraft", "", tie=tie), min(5, base_c + plus), tie)
+
+    def test_friends_help_the_garden(self):
+        g = {"tiles": {"0,0": {"kind": "plant", "seed": "seed_rose"}, "2,0": {"kind": "plant", "seed": "seed_tomato"}},
+             "village": {"hearts": {}}}
+        before_rose, before_tom = G.aura(g, "0,0"), G.aura(g, "2,0")
+        g["village"]["hearts"] = {"rosa": 6, "lyuba": 6, "corvin": 6}
+        self.assertAlmostEqual(G.aura(g, "0,0")["grow"], before_rose["grow"] + .2)
+        self.assertAlmostEqual(G.aura(g, "2,0")["extra"], before_tom["extra"] + .25)
+        self.assertAlmostEqual(G.aura(g, "2,0")["mutation"], before_tom["mutation"] * 1.25)
+
+    def test_the_fair_makes_friends(self):
+        from mainapp import tomato_fair as F, tomato_village as V
+        week = "2026-W49"
+        panel = F.judges(week)
+        likes = next(t for t in V.NEIGHBOURS[panel[0]]["likes"] if t.startswith("seed_") and t in F.SIZE)
+        g = {"log": [], "fair": {"week": week, "entries": {"harvest": {"kind": "crop", "item": likes, "what": "x"}}}}
+        m = {"items": {}, "earned": 0}
+        F.judge(g, m, week)
+        self.assertGreaterEqual(g["village"]["hearts"].get(panel[0], 0), 1)

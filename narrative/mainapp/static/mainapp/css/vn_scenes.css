@@ -901,3 +901,10 @@ textarea.vn-short-input { resize: vertical; min-height: 64px; }
 .story-mode { flex: 1 1 260px; font-weight: 400; }
 .story-mode select { width: 100%; }
 .cast-sheet [hidden] { display: none !important; }
+
+/* 🖼️ a story character's picture */
+.story-pic-slot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.story-side-pic { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; flex: none; cursor: zoom-in; }
+.story-side-pic.is-empty { display: inline-flex; align-items: center; justify-content: center; background: rgba(255,255,255,.05); border: 1px dashed rgba(255,255,255,.18); font-size: 22px; cursor: default; }
+.story-pic-btn { cursor: pointer; }
+.cast-outfit > .story-side-pic { float: left; margin: 0 10px 4px 0; }

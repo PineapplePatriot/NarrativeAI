@@ -3,12 +3,12 @@
   'use strict';
   const apps = [
     ['messenger','TeleChat','↗','#387795'], ['scenes','Scenes','▣','#785eaa'], ['stories','Stories','▤','#8a6a4f'],
-    ['subtext','Subtext','@','#53699b'], ['files','Drive','▰','#b9935b'],
+    ['subtext','Subtext','@','#53699b'], ['desk','Desk','▰','#b9935b'],
     ['mail','Mail','✉','#708bb2'], ['wave','Wave','♫','#967b95'],
-    ['pulse','Pulse','▦','#6b998d'], ['moments','Moments','✧','#9b778f'],
+    ['moments','Moments','✧','#9b778f'],
     ['gallery','Gallery','▧','#64869e'],
   ];
-  const roots = {files:'screenDriveRoot', mail:'screenMailRoot', pulse:'screenPulseRoot', wave:'screenWaveRoot'};
+  const roots = {files:'screenDriveRoot', pulse:'screenPulseRoot', wave:'screenWaveRoot'};  // ✉️ Mail is its own app (screen_mail.js)
   const kinds = {files:'document',mail:'mail',pulse:'event',wave:'track'};
   const descriptions = {
     files:'Documents, private scratchpads, and an archive of what was actually shared in this chat.',
@@ -23,6 +23,7 @@
     scenes:'M4 8h16v12H4z M4 8V4h16v4 M8 4l-2 4 M14 4l-2 4 M20 4l-2 4 M10 12l5 3-5 3z',
     subtext:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M3 12h18 M12 3c-5 5-5 13 0 18 M12 3c5 5 5 13 0 18',
     files:'M3 6V4h7l2 3h9v13H3V6z M3 10h18',
+    desk:'M4 5h16v16H4z M4 10h16 M8 3v4 M16 3v4 M8 14h4 M8 17h7',
     mail:'M3 5h18v14H3z M3 6l9 7 9-7',
     wave:'M4 14v-3a8 8 0 0 1 16 0v3 M4 12h3v8H4z M17 12h3v8h-3z',
     pulse:'M4 5h16v16H4z M4 10h16 M8 3v4 M16 3v4 M8 14h1 M12 14h1 M16 14h1 M8 18h1 M12 18h1',
