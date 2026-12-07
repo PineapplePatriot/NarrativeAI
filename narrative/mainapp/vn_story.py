@@ -86,8 +86,8 @@ def prepare(user, scene, prompt, generation="normal"):
             "linked_memory": messenger.linked_block(user, thread, phone),
             "profiles": [messenger.char_profile(c) for c in chars],
         }, ensure_ascii=False)
-    engine += ("\nWrite 6–10 complete beats per turn. The opening must bridge directly from the last phone "
-               "conversation, respecting the agreed meeting, current place, clothing and story time.")
+    engine += ("\nHow many blocks follows the moment (short boxes, see rule 1). The opening must bridge directly "
+               "from the last phone conversation, respecting the agreed meeting, current place, clothing and story time.")
     cast = [{"slug": c.slug, "name": c.name, "display_name": messenger.char_profile(c)["display_name"]}
             for c in chars]
     engine += (

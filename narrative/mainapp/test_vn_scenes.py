@@ -250,3 +250,48 @@ class EpisodeTests(TestCase):
         self.assertEqual(updated[0]["text"], "She sets the map down.")
         self.assertEqual(updated[0]["original_text"], "Her jaw clenches.")
         self.assertEqual(updated[0]["speaker_slug"], self.char.slug)
+
+
+class PacingTests(EpisodeTests):
+    """📖 Visual-novel pages: whole sentences, establishing shots, places drawn when the story goes somewhere new."""
+
+    def test_pages_keep_sentences_whole_and_no_word_stands_alone(self):
+        text = ("On the desk in the dark of -2B the laptop screen shows the switchboard log in flat grey rows, and "
+                "Zandik's gloved finger rests on the trackpad without moving. The incubator hums behind him. When the "
+                "log refreshes a new line appears, and he reads the extension number once, then reaches for the printed "
+                "requisition sheet and turns it over to the blank side, where he writes the extension in small figures "
+                "and underlines it.")
+        pages = vn_support.split_display_text(text)
+        self.assertEqual(" ".join(pages), text)  # every word kept
+        self.assertTrue(all(p.rstrip('"”').endswith((".", "!", "?", "…")) for p in pages))
+        self.assertTrue(all(len(p) > 60 for p in pages))
+        self.assertEqual(len(vn_support.split_display_text("First.\n\nSecond.")), 2)  # a paragraph is a new page
+        long_one = "and then " * 80
+        self.assertTrue(all(len(p) > 100 for p in vn_support.split_display_text(long_one)))
+
+    def test_an_establishing_shot_shows_nobody(self):
+        boxes = vn_scenes._enrich_beats(self.user, [self.char], [
+            {"speaker_slug": "narrator", "character_slug": "none", "text": "Rain on the arcade roof."},
+            {"speaker_slug": "narrator", "text": "She waits by the claw machine."}])
+        self.assertTrue(boxes[0]["empty_stage"] and boxes[0]["hide_sprite"])
+        self.assertFalse(boxes[1].get("empty_stage"))
+
+    def test_a_new_place_is_drawn_once_and_kept(self):
+        from mainapp import vn_casting
+        from mainapp.models import EpisodePlace
+        blocks = [{"speaker_slug": "narrator", "character_slug": "none", "text": "A night market.",
+                   "stage": {"background": "new", "new_place": {"name": "Night market", "light": "lanterns"}}},
+                  {"speaker_slug": "narrator", "text": "She buys skewers."}]
+
+        def draw(user, place, setting="canon"):
+            return EpisodePlace.objects.create(author=user, name=place["name"], card="x", image="episode_places/x.png"), 0.04
+        boxes = vn_scenes._enrich_beats(self.user, [self.char], blocks)
+        with patch.object(vn_casting, "draw_place", side_effect=draw) as drawn:
+            self.assertEqual(vn_scenes.draw_wanted_places(self.user, boxes, [self.char]), [])
+        self.assertEqual(drawn.call_count, 1)
+        self.assertEqual([b["stage"]["background"]["name"] for b in boxes], ["Night market", "Night market"])
+        again = vn_scenes._enrich_beats(self.user, [self.char], blocks)
+        with patch.object(vn_casting, "draw_place") as drawn:
+            vn_scenes.draw_wanted_places(self.user, again, [self.char])
+        drawn.assert_not_called()  # the same place is reused, in this story and later ones
+        self.assertEqual(again[0]["stage"]["background"]["name"], "Night market")

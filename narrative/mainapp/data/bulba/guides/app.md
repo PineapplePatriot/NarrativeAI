@@ -154,3 +154,7 @@ cast, roleplay/directing mode and optional image generation, then launch. Writin
 generation use the user's configured providers. Episode preferences change writing and response
 mode. Scene appearance changes music and the backdrop. Finish and save returns a summary to
 the source chat. Generated episode expressions are separate from the main roleplay card.
+Pacing is a visual novel's: short text boxes (whole sentences, about two per page), dialogue-led, and a step
+as long as the moment needs. A scene opens, and a move to a new place starts, on the empty place before anyone is
+shown. A place no background fits is drawn automatically (one picture) and kept for later scenes and stories.
+In roleplay, the user's own picture shows on their lines and when nobody else is there.
