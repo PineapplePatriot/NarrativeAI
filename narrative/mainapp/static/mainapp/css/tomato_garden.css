@@ -82,6 +82,15 @@
 .g-jar { display: flex; flex-direction: column; align-items: center; min-width: 52px; padding: 4px 6px 12px; }
 .g-jar .e { font-size: 28px; line-height: 1.1; }
 .g-jar b { font-size: 12px; }
+/* 🧬 a mutation's jar: a glow, a little tag, a shimmer for the rare ones */
+.g-jar.is-odd { position: relative; border-radius: 10px; background: radial-gradient(circle at 50% 35%, rgba(170, 120, 255, .28), transparent 70%);
+  box-shadow: inset 0 0 0 1px rgba(190, 150, 255, .45); }
+.g-jar.is-odd .e { filter: drop-shadow(0 0 4px rgba(190, 140, 255, .8)); }
+.g-jar-tag { position: absolute; top: -6px; right: -4px; font-style: normal; font-size: 14px; }
+.g-jar.is-rare { box-shadow: inset 0 0 0 1px rgba(255, 210, 90, .7), 0 0 10px rgba(255, 200, 80, .35);
+  background: radial-gradient(circle at 50% 35%, rgba(255, 210, 90, .3), transparent 70%); animation: g-shimmer 2.6s ease-in-out infinite; }
+@keyframes g-shimmer { 50% { box-shadow: inset 0 0 0 1px rgba(255, 230, 140, .95), 0 0 16px rgba(255, 210, 100, .55); } }
+@media (prefers-reduced-motion: reduce) { .g-jar.is-rare { animation: none; } }
 .g-give { padding: 4px 10px; font-size: 13px; }
 .g-give { justify-self: start; width: auto; }
 /* 🏡 the cottage, simpler: one progress line, then the next thing to do */

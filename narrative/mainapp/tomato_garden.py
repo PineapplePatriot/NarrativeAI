@@ -238,7 +238,28 @@ def _state(score):
     g["orders"] = orders
     g["almanac"] = {k: int(v) for k, v in (g.get("almanac") or {}).items() if k in MUTANT}
     g["shelf"] = {k: int(v) for k, v in (g.get("shelf") or {}).items() if k in CROPS and int(v) > 0}
+    tidy_odd_shelf(g)
     return g
+
+
+def tidy_odd_shelf(g):
+    """🧬 Which mutations sit on the shelf ({crop: {mutation: n}}), never more than the fine ones of that crop
+    (a mutation used up in the pot, given or composted leaves; ordinary ones go first everywhere else)."""
+    fine = {k: min(int(v), g["shelf"].get(k, 0)) for k, v in (g.get("fine") or {}).items()}
+    out = {}
+    for crop, kinds in (g.get("odd_shelf") or {}).items():
+        room = fine.get(crop, 0)
+        kept = {}
+        for mid, n in sorted(((k, int(v)) for k, v in (kinds or {}).items() if k in MUTANT and int(v) > 0),
+                             key=lambda kv: MUTANT[kv[0]]["rare"], reverse=True):  # (the rare ones stay longest)
+            take = min(n, room)
+            if take:
+                kept[mid] = take
+                room -= take
+        if kept:
+            out[crop] = kept
+    g["odd_shelf"] = out
+    return out
 
 
 def _key(x, y, n_rows=ROWS, area="home", g=None):
@@ -561,6 +582,8 @@ def _harvest(g, m, key, by="", rng=None):
                                                                      else "triple compost.") + " Into the almanac, and its seed into the basket.")
     if odd:  # ✨ a mutation is a fine one of its crop: the kitchen uses fine ones first (a fine dish)
         g.setdefault("fine", {})[base(tile["seed"])] = g.get("fine", {}).get(base(tile["seed"]), 0) + 1
+        kinds = g.setdefault("odd_shelf", {}).setdefault(base(tile["seed"]), {})  # 🧬 and it shows as itself
+        kinds[odd["id"]] = kinds.get(odd["id"], 0) + 1
     if not _shelve(g, base(tile["seed"])):
         _log(g, f"(The shelf is full of {crop['name'].lower()}s: that one went straight to the compost.)")
     elif near["extra"] and (rng or random.SystemRandom()).random() < near["extra"] and _shelve(g, base(tile["seed"])):
@@ -872,7 +895,9 @@ def public(score):
             "water": int(WATER * (1.25 if H.has(g, "barrel") else 1)), "crops": CROPS, "now": int(now),
             "decor_effect": {d: e[2] for d, e in DECOR_EFFECT.items()},
             "orders": [{**o, "what": describe(o["needs"]), "left": max(0, o["due"] - int(now))} for o in g["orders"]],
-            "orders_max": order_slots(g), "filled": g["filled"], "shelf": g["shelf"], "shelf_max": SHELF_MAX, "mutation": g.get("mutation"), "mutation_odds": MUTATION_ODDS,
+            "orders_max": order_slots(g), "filled": g["filled"], "shelf": g["shelf"], "shelf_max": SHELF_MAX,
+            "odd_shelf": {crop: [{**MUTANT[mid], "n": n, "seed": f"seed_{mid}"} for mid, n in kinds.items()]
+                          for crop, kinds in tidy_odd_shelf(g).items()}, "mutation": g.get("mutation"), "mutation_odds": MUTATION_ODDS,
             "almanac": [{**v, "got": g["almanac"].get(mid, 0)} for mid, v in MUTANT.items()],
             "prizes": {**{p["id"]: {"name": p["name"], "emoji": p["emoji"], "img": p.get("img", "")} for p in M.PRIZES
                           if p["kind"] in ("seed", "decor", "gardener")},

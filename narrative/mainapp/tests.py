@@ -10486,6 +10486,21 @@ class OrderBoardTests(TestCase):
         self.assertEqual(sum(1 for a in state["almanac"] if a["got"]), 2)
         self.assertEqual(state["mutation_odds"], 20)
 
+    def test_mutations_sit_on_the_shelf_as_themselves_until_used(self):
+        from mainapp import tomato_machine as M, tomato_garden as G
+        m, g = M._state(self.score), G._state(self.score)
+        for roll in (.01, .01, .1):  # two heart-shaped, one golden
+            g["tiles"]["0,0"] = {"kind": "plant", "seed": "seed_tomato", "at": 0, "boost": 0}
+            G._harvest(g, m, "0,0", rng=self.Rolls(.01, .9 if roll == .01 else .1))
+        self.assertEqual(g["odd_shelf"]["seed_tomato"], {"heart_tomato": 2, "golden_tomato": 1})
+        g["shelf"]["seed_tomato"] = 2  # one used up in the pot: the rare one stays longest
+        self.assertEqual(G.tidy_odd_shelf(g), {"seed_tomato": {"golden_tomato": 1, "heart_tomato": 1}})
+        self.score.machine, self.score.garden = m, g
+        self.score.save()
+        jars = G.public(self.score)["odd_shelf"]["seed_tomato"]
+        self.assertEqual({(j["id"], j["n"], j["seed"]) for j in jars},
+                         {("golden_tomato", 1, "seed_golden_tomato"), ("heart_tomato", 1, "seed_heart_tomato")})
+
     def test_a_mutation_gives_its_seed_and_a_planted_one_can_come_out_as_itself(self):
         from mainapp import tomato_machine as M, tomato_garden as G
         m, g = M._state(self.score), G._state(self.score)
