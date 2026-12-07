@@ -3590,7 +3590,7 @@ def cut_short(data, chars, now=None, rnd=None):
 
 
 GROUP_MODES = {
-    "conversation": "💬 Conversation: whoever you talk to answers (sometimes one more joins in)",
+    "conversation": "💬 Conversation: whoever you talk to answers (others join in when it concerns them)",
     "lively": "🎉 Lively: they talk among themselves as they like, you join in when you want",
 }
 LEAVE_ON_READ_CHANCE = 0.25  # 🙈 when the user allowed it: how often a reply waits
@@ -3602,8 +3602,8 @@ EVERYONE = re.compile(r"\b(you all|y'?all|guys|everyone|everybody|all of you|bot
 
 def pick_speakers(data, chars, rnd):
     """👥 Who answers this turn in a Conversation group (free, no model call): whoever you replied to or named;
-    for "guys"/"everyone", two of them; else mostly the one you were talking with. Now and then one more joins in,
-    and the one who just spoke waits when someone else has a reason. Returns (who answers, who joins in or None)."""
+    for "guys"/"everyone", two of them; else mostly the one you were talking with. Whether someone else joins in
+    depends on what was said, so the reply itself decides that (see JOIN_IN)."""
     msgs = [m for m in data["messages"] if m.get("role") != "system"]
     mine = []
     for m in reversed(msgs):
@@ -3630,12 +3630,13 @@ def pick_speakers(data, chars, rnd):
         talking = next((c for c in chars if c.slug == last_speaker), None)
         others = [c for c in chars if c is not talking]
         chosen = [talking] if talking and rnd.random() < 0.65 else [rnd.choice(others)]
-    joins = None
-    if len(chosen) == 1 and rnd.random() < 0.35:  # someone answers THEM (not you)
-        rest = [c for c in chars if c not in chosen]
-        rest.sort(key=lambda c: c.slug == last_speaker)  # (the one who just spoke waits if there's someone else)
-        joins = rnd.choice(rest[:-1] or rest) if len(rest) > 1 else rest[0]
-    return chosen, joins
+    return chosen
+
+
+JOIN_IN = ("Another member may answer {them} (not the user) ONLY when this really pulls them in: it's about them or "
+           "touches them, they'd strongly disagree or know better, or it's an opening they'd never pass up given who "
+           "they are. Then one of them, a bubble or two, true to how they feel about {them}. Most turns, nobody else "
+           "writes (a [REACT: ...] at most).")
 
 
 LIVELY_ROUNDS = 3  # 🎉 rounds among themselves before they wait for the user again
@@ -3749,14 +3750,11 @@ def generate_turn(user, thread, extra_instruction="", auto_check_in=False, among
         # 👥 Conversation: one (sometimes two) answer, picked by who you talked to; the rest stay quiet
         picked = pick_speakers(data, chars, _rnd)
         if picked:
-            answer, joins = picked
-            speakers = {c.slug for c in answer} | ({joins.slug} if joins else set())
-            names = " and ".join(c.name for c in answer)
+            speakers = {c.slug for c in picked}
+            names = " and ".join(c.name for c in picked)
             extra_instruction = (extra_instruction + "\n" if extra_instruction else "") + (
-                f"THIS TURN: {names} answer{'s' if len(answer) == 1 else ''} the user"
-                + (f"; then {joins.name} replies to {'them' if len(answer) > 1 else answer[0].name} (not to the user): "
-                   "agrees, needles, corrects, or takes it somewhere else" if joins else "")
-                + ". Nobody else in the group writes this turn (a [REACT: ...] at most).")
+                f"THIS TURN: {names} answer{'s' if len(picked) == 1 else ''} the user. "
+                + JOIN_IN.format(them="them" if len(picked) > 1 else picked[0].name))
     elif len(chars) > 1 and not auto_check_in and not among:
         # 👥 models rarely let members answer each other unless asked: the app asks, this turn or not
         if _rnd.random() < 0.75:
@@ -3790,8 +3788,17 @@ def generate_turn(user, thread, extra_instruction="", auto_check_in=False, among
     raw_reply = re.sub(r"\[\s*LATER\b[^\]]*\]", "", raw_reply, flags=re.I)
     parsed = parse_ai_reply(raw_reply, chars, is_group=thread.is_group)
     if speakers and any(b.get("sender_slug") in speakers for b in parsed["bubbles"]):
-        # (the ones not picked stay quiet, even if the model voiced them; kept if it voiced nobody else)
-        parsed["bubbles"] = [b for b in parsed["bubbles"] if b.get("sender_slug") in speakers]
+        # (the ones picked, and at most one more joining in after them, two bubbles at most; the rest stay quiet.
+        # If the model voiced only others, it's kept as it is)
+        kept, joined, extra = [], None, 0
+        for b in parsed["bubbles"]:
+            who = b.get("sender_slug")
+            if who in speakers:
+                kept.append(b)
+            elif kept and extra < 2 and joined in (None, who):
+                joined, extra = who, extra + 1
+                kept.append(b)
+        parsed["bubbles"] = kept
 
     # Apply reactions to the latest user message
     last_user_msg = next((m for m in reversed(data["messages"]) if m.get("role") == "user"), None)

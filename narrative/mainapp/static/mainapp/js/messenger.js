@@ -948,7 +948,7 @@
         "</div>" +
         (t.is_group ? '<div class="tg-field-group"><label>👥 How the group talks</label>' +
           '<select class="tg-input" id="drwThreadGroupMode">' +
-            '<option value="conversation"' + (t.group_mode !== "lively" ? " selected" : "") + '>💬 Conversation: whoever you talk to answers (sometimes one more joins in)</option>' +
+            '<option value="conversation"' + (t.group_mode !== "lively" ? " selected" : "") + '>💬 Conversation: whoever you talk to answers (others join in when it concerns them)</option>' +
             '<option value="lively"' + (t.group_mode === "lively" ? " selected" : "") + '>🎉 Lively: they talk among themselves as they like</option>' +
           "</select></div>" : "") +
         '<div class="tg-field-group">' +
@@ -1361,7 +1361,7 @@
       "<p><b>🧠 Memory.</b> Should " + who + " remember what happened in your roleplay chats?</p>" +
       '<div class="tg-start-row">' + radio("share", "true", st.share, "Yes, share story memory") + radio("share", "false", !st.share, "No, texting stands apart") + "</div>" +
       (t.is_group ? "<p><b>👥 How should the group talk?</b></p>" +
-        '<div class="tg-start-row">' + radio("mode", "'conversation'", st.mode !== "lively", "💬 Conversation: whoever I talk to answers (sometimes one more joins in)") +
+        '<div class="tg-start-row">' + radio("mode", "'conversation'", st.mode !== "lively", "💬 Conversation: whoever I talk to answers (others join in when it concerns them)") +
         radio("mode", "'lively'", st.mode === "lively", "🎉 Lively: they talk among themselves as they like") + "</div>" : "") +
       "<p><b>🙈 Realism.</b></p>" +
       '<label class="tg-start-opt' + (st.lor ? " on" : "") + '"><input type="checkbox" ' + (st.lor ? "checked" : "") +

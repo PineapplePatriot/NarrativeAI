@@ -58,6 +58,7 @@ Order of work: 1 → 2 → 3 (4 only if 3 still feels crowded). Each step is tes
 - **2 done.** Sending while bubbles play out (or while the reply is still being written) stops the typing; the
   unshown bubbles are deleted and a new turn answers you. Applies to one-on-one chats too.
 - **3 done, the free version** (no extra model call): whoever you name or reply to; "guys"/"everyone" gets two;
-  otherwise mostly the one you were talking with (65%), and 35% of the time one more member answers *them*. Bubbles
-  from anyone else are dropped. Lively mode unchanged.
+  otherwise mostly the one you were talking with (65%). Whether one more member answers *them* is left to the
+  reply itself (only when it concerns them, they'd disagree, or it's an opening they'd take): at most one, two
+  bubbles at most. Bubbles from anyone else are dropped. Lively mode unchanged.
 - **4 not started**: only if groups still feel crowded.
