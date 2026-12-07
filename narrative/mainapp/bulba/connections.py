@@ -13,7 +13,7 @@ A key they don't have yet is entered on the Connections page only, never in a ch
 """
 from django.db import transaction
 
-JOBS = ("chat", "summary", "memory", "trackers", "translation", "emotion", "writing_tools", "voice_split")
+JOBS = ("chat", "screen", "summary", "memory", "trackers", "translation", "emotion", "writing_tools", "voice_split")
 
 
 def _connections(user):

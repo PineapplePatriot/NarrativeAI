@@ -286,33 +286,32 @@ class LeaveOnReadTests(MessengerActionTests):
     test_the_page_opens = test_uploads_answer_json = test_texting_and_message_actions = None
     test_group_chats_profiles_and_settings = None
 
-    def test_a_late_reply_waits_hidden_and_no_second_reply_meanwhile(self):
+    def test_a_late_reply_is_written_when_its_due_and_answers_everything(self):
         import time as _time
         from mainapp import ai_client, messenger
         tid = self.thread()
         self.post(action="thread_settings", thread_id=tid, leave_on_read=True)
-        ai_client.complete.side_effect = lambda *a, **k: "[LATER: 3] ugh. fine. |||BUBBLE||| what"
+        ai_client.complete.side_effect = lambda *a, **k: "[LATER: petty] ugh. fine. yes I'm here |||BUBBLE||| what"
         self.post(action="send_user_message", thread_id=tid, text="you there?")
-        out = self.post(action="generate_reply", thread_id=tid).json()
+        with mock.patch("random.random", return_value=0.0):  # they leave it (and read it)
+            out = self.post(action="generate_reply", thread_id=tid).json()
         self.assertGreater(out["thread"]["waiting"], 30)  # the app picks how long (1 to 5 minutes)
-        self.assertEqual([m["role"] for m in out["thread"]["messages"]], ["user"])  # hidden for now
-        prompt = json.dumps(ai_client.complete.call_args.args[2])
-        self.assertIn("LEAVING ON READ IS ALLOWED", prompt)
-        ai_client.complete.reset_mock()
-        self.assertGreater(self.post(action="generate_reply", thread_id=tid).json()["thread"]["waiting"], 0)
-        ai_client.complete.assert_not_called()  # nothing new from you: no second reply on top
-        # something new while they're away: the waiting reply is rewritten to answer it all, arriving at the same time
-        ai_client.complete.side_effect = lambda *a, **k: "[LATER: busy] ugh. fine. yes I'm here |||BUBBLE||| what"
+        self.assertEqual([m["role"] for m in out["thread"]["messages"]], ["user"])
+        ai_client.complete.assert_not_called()  # wait first, write after
         self.post(action="send_user_message", thread_id=tid, text="hello??")
-        self.assertGreater(self.post(action="generate_reply", thread_id=tid).json()["thread"]["waiting"], 0)
-        prompt = json.dumps(ai_client.complete.call_args.args[2])
-        self.assertNotIn("ugh. fine. |||", prompt)  # the old, unsent reply isn't in what was said
-        self.assertIn("Answer ALL of it", prompt)
+        with mock.patch("random.random", return_value=0.99):  # not cut short
+            self.assertGreater(self.post(action="generate_reply", thread_id=tid).json()["thread"]["waiting"], 30)
+        ai_client.complete.assert_not_called()
         later = _time.time() + 6 * 60
         with mock.patch("mainapp.messenger.time.time", return_value=later):
-            shown = messenger.serialize_thread_full(MessengerThread.objects.get(id=tid), self.user)
-        self.assertEqual([m.get("text") for m in shown["messages"] if m["role"] == "assistant"], ["ugh. fine. yes I'm here", "what"])
-        self.assertNotIn("LATER", json.dumps(shown["messages"]))
+            out = self.post(action="generate_reply", thread_id=tid).json()
+        prompt = json.dumps(ai_client.complete.call_args.args[2])
+        self.assertIn("hello??", prompt)
+        self.assertIn("answer ALL of it", prompt)
+        shown = [m.get("text") for m in out["thread"]["messages"] if m["role"] == "assistant"]
+        self.assertEqual(shown, ["ugh. fine. yes I'm here", "what"])
+        self.assertNotIn("LATER", json.dumps(out["thread"]["messages"]))
+        self.assertEqual(out["thread"]["waiting"], 0)
 
     def test_without_the_switch_the_tag_is_ignored(self):
         from mainapp import ai_client
@@ -417,7 +416,8 @@ class BeforeYouStartTests(MessengerActionTests):
                         persona={"name": "Mika", "description": "Rose's new upstairs neighbour, a violinist."}).json()
         self.assertTrue(out["thread"]["started"])
         self.assertEqual(out["thread"]["persona"]["name"], "Mika")
-        with mock.patch("mainapp.messenger.story_memory.story_text", return_value="They kissed at the festival.") as mem:
+        with mock.patch("mainapp.messenger.story_memory.story_text", return_value="They kissed at the festival.") as mem, \
+             mock.patch("random.random", return_value=0.99):  # (they answer now: not left on read)
             self.post(action="send_user_message", thread_id=tid, text="hi", generate=True)
             mem.assert_not_called()  # this chat said no to sharing memory
         prompt = json.dumps(ai_client.complete.call_args.args[2])
@@ -1300,3 +1300,20 @@ class CanonSetupTests(MessengerActionTests):
         sent = str([c.args[1:] for c in ask.call_args_list]) + str(ai_client.complete.call_args)
         self.assertIn("already modern", sent)
         self.assertIn("go with it", sent)
+
+
+class CutInTests(MessengerActionTests):
+    """✋ Texting while their bubbles still play out: what they hadn't sent yet is dropped."""
+    test_the_page_opens = test_uploads_answer_json = test_texting_and_message_actions = None
+    test_group_chats_profiles_and_settings = None
+
+    def test_unshown_bubbles_are_dropped_and_only_theirs(self):
+        tid = self.thread()
+        t = MessengerThread.objects.get(id=tid)
+        t.data = {**(t.data or {}), "messages": [
+            {"id": "u1", "role": "user", "text": "pizza?"}, {"id": "a1", "role": "assistant", "text": "yes"},
+            {"id": "a2", "role": "assistant", "text": "and also"}, {"id": "u2", "role": "user", "text": "wait"}]}
+        t.save()
+        out = self.post(action="drop_unseen", thread_id=tid, message_ids=["a2", "u2"]).json()
+        self.assertEqual(out["dropped"], ["a2"])  # never the user's own
+        self.assertEqual([m["id"] for m in out["thread"]["messages"]], ["u1", "a1", "u2"])

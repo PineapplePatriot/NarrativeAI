@@ -149,3 +149,48 @@ def _captured(session, answer, fid):
     memory = M.clean(chats.read(session.chat)["memory"])
     return {"what": "knowledge", "fix": knowledge.preview(memory["facts"], json.loads(answer)),
             "before": memory["facts"], "text": ""}
+
+
+class TidyTests(TestCase):
+    """📦 Settled and old facts are filed away (not deleted), near-duplicates merge, and the live list has a ceiling."""
+    order = [f"m{i}" for i in range(20)]
+
+    def test_settled_and_quiet_facts_are_filed_secrets_stay(self):
+        facts = [
+            fact("Vex forged the ledger.", [{"who": "Vex", "state": "hiding", "hiding_from": ["Mara"]}], source="m0"),  # a live secret
+            fact("The ledger was forged.", [{"who": "Vex", "state": "knows"}, {"who": "Mara", "state": "knows"}],
+                 source="m15"),  # out in the open for everyone, for 5 scenes: settled
+            fact("Mara likes plums.", [{"who": "Mara", "state": "knows"}], source="m2"),  # calm and old
+            fact("Mara hums when nervous.", [{"who": "Mara", "state": "knows"}], source="m18"),  # calm but recent
+            fact("The shop is a front.", [], common=True, source="m0"),  # everyone knows: stays
+            fact("I wrote this myself.", [{"who": "Vex", "state": "knows"}], source="hand"),  # hand-added: not for age
+        ]
+        out, filed, merged = K.tidy(facts, self.order, cast=["Vex", "Mara"])
+        archived = {f["text"] for f in out if f["archived"]}
+        self.assertEqual(archived, {"The ledger was forged.", "Mara likes plums."})
+        self.assertEqual((filed, merged), (2, 0))
+        common, lines = K.for_prompt(out, ["Vex", "Mara"])
+        self.assertFalse(any("plums" in l for l in lines))  # filed ones aren't sent
+        self.assertIn("The shop is a front.", common)
+
+    def test_duplicates_merge_and_the_ceiling(self):
+        facts = [fact("Mara skims from the till every week.", [{"who": "Mara", "state": "hiding"}], source="m19"),
+                 fact("Mara skims from the till every single week.", [{"who": "Vex", "state": "suspects"}], source="m19")]
+        out, _, merged = K.tidy(facts, self.order)
+        self.assertEqual(merged, 1)
+        self.assertEqual([h["who"] for h in out[0]["holders"]], ["Mara", "Vex"])
+        words = "apple pear plum fig lime kiwi date peach mango melon grape lemon cherry guava papaya olive onion leek kale bean corn rice oat rye wheat barley millet quinoa lentil carrot".split()
+        many = [fact(f"Vex keeps {w} jars hidden under {w} crates.", [{"who": "Vex", "state": "knows"}], source="m19") for w in words[:K.LIVE_MAX]]
+        secret = fact("A deep secret.", [{"who": "Vex", "state": "hiding", "hiding_from": ["Mara"]}], source="m0")
+        out, filed, _ = K.tidy([secret] + many, self.order)
+        self.assertEqual(filed, 1)
+        self.assertFalse(out[0]["archived"])  # the old secret stays: a calm one went instead
+
+    def test_brought_back_stays_and_the_story_brings_one_back(self):
+        f = fact("Mara likes plums.", [{"who": "Mara", "state": "knows"}], source="m0", archived=True)
+        K.edit_fact(f, {"archived": False})
+        out, filed, _ = K.tidy([f], self.order)
+        self.assertEqual((out[0]["archived"], out[0]["kept"], filed), (False, True, 0))
+        g = fact("Vex owes money.", [{"who": "Vex", "state": "knows"}], source="m0", archived=True)
+        K.apply_update([g], {"id": g["id"], "who": "Mara", "state": "suspects"}, "m19")
+        self.assertFalse(g["archived"])

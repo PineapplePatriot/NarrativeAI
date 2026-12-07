@@ -56,6 +56,18 @@ def clean(data):
     return out
 
 
+def tidy(memory):
+    """📦 Settled and old facts are filed away, near-duplicates merged (free; the panel's drawer brings them back).
+    The same answer every time, so it runs whenever a chat's memory is loaded, and after every update."""
+    if not isinstance(memory, dict) or not memory.get("facts"):
+        return memory
+    people = [p for p in memory.get("people") or [] if isinstance(p, dict)]
+    cast = [p.get("name") for p in people if (p.get("kind") or "person") == "person"]
+    order = [m.get("id") for m in memory.get("milestones") or [] if isinstance(m, dict)]
+    memory["facts"], _, _ = knowledge.tidy(memory["facts"], order, cast)
+    return memory
+
+
 # --- Settings: the mode is per chat; how often, per user (the "memory" task) ---
 
 def mode_of(chat_data, message_count=None):
@@ -429,12 +441,16 @@ def fold(memory, data, start, stop, character=None):
     for u in data.get("fact_updates") or []:
         knowledge.apply_update(memory["facts"], u, mid, scene)
     seen = {f["text"].strip().lower() for f in memory["facts"]}
+    filed = {f["text"].strip().lower(): f for f in memory["facts"] if f.get("archived")}
     for f in data.get("facts") or []:
         fact = knowledge.from_answer(f, mid, scene)
-        if fact and fact["text"].strip().lower() not in seen:
+        if fact and fact["text"].strip().lower() in filed:  # 📦 the story brought a filed one up again: it's back
+            filed[fact["text"].strip().lower()]["archived"] = False
+        elif fact and fact["text"].strip().lower() not in seen:
             memory["facts"].append(fact)
             seen.add(fact["text"].strip().lower())
     memory["facts"] = memory["facts"][-knowledge.MAX_FACTS:]
+    tidy(memory)
 
     for change in data.get("relationships") or []:
         if isinstance(change, dict):

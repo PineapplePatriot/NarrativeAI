@@ -29,41 +29,104 @@ class LeaveOnReadTests(TestCase):
         self.thread.refresh_from_db()
         return out, model
 
-    def test_the_app_picks_the_wait_and_busy_means_unread(self):
-        with patch("random.random", return_value=0.0), patch("random.choices", return_value=[2]):
-            with patch.object(ai_client, "complete", return_value="[LATER: 5, at work] sorry, shift ran long"):
-                out = messenger.generate_turn(self.user, self.thread)
-        self.assertEqual(out["later"], 120)  # not the model's 5
-        data = messenger.thread_data(self.thread)
-        self.assertFalse(messenger.waiting_seen(data))  # busy: not read yet
-        data["messages"][-1]["late_reason"] = "petty"
-        self.assertTrue(messenger.waiting_seen(data))
+    def hold(self, seen=False, minutes=2):
+        """Make them leave the message: random() 0.0 says yes to the hold, then seen/busy."""
+        rolls = iter([0.0, 0.1 if seen else 0.9])
+        with patch("random.random", side_effect=lambda: next(rolls)), patch("random.choices", return_value=[minutes]), \
+             patch.object(ai_client, "complete") as model:
+            out = messenger.generate_turn(self.user, self.thread)
+        self.thread.refresh_from_db()
+        return out, model
 
-    def test_a_new_message_while_waiting_rewrites_the_reply_for_the_same_time(self):
-        with patch("random.random", return_value=0.0), patch("random.choices", return_value=[3]):
-            with patch.object(ai_client, "complete", return_value="[LATER: petty] maybe"):
-                messenger.generate_turn(self.user, self.thread)
-        first_at = messenger.thread_data(self.thread)["messages"][-1]["deliver_at"]
+    def say(self, text, mid):
         data = messenger.thread_data(self.thread)
-        data["messages"].append({"id": "u2", "role": "user", "text": "hello??", "ts": time.time()})
+        data["messages"].append({"id": mid, "role": "user", "text": text, "ts": time.time()})
         messenger.save_thread_data(self.thread, data)
+
+    def due_now(self):
+        data = messenger.thread_data(self.thread)
+        data["pending"]["at"] = time.time() - 1
+        messenger.save_thread_data(self.thread, data)
+
+    def test_left_on_read_writes_nothing_until_its_due(self):
+        out, model = self.hold(minutes=2)
+        model.assert_not_called()  # wait first, write after
+        self.assertGreater(out["later"], 100)
+        data = messenger.thread_data(self.thread)
+        self.assertEqual([m["role"] for m in data["messages"]], ["user"])
+        self.assertFalse(messenger.waiting_seen(data))  # busy: not read yet
+        self.assertEqual(messenger.presence(data)["state"], "busy")
+        out, model = self.hold(seen=True)  # (already waiting: nothing new, nothing written)
+        model.assert_not_called()
+
+    def test_when_due_the_reply_answers_everything_sent_meanwhile(self):
+        self.hold(seen=True)
+        self.say("hello??", "u2")
+        with patch("random.random", return_value=0.99):  # not cut short
+            messenger.generate_turn(self.user, self.thread)
+        self.due_now()
         with patch.object(ai_client, "complete", return_value="[LATER: petty] ok ok, yes, tonight works") as model:
             out = messenger.generate_turn(self.user, self.thread)
-        self.assertIn("Answer ALL of it", str(model.call_args))
-        texts = [m["text"] for m in messenger.thread_data(self.thread)["messages"] if m.get("role") == "assistant"]
-        self.assertEqual(texts[-1], "ok ok, yes, tonight works")
-        self.assertNotIn("maybe", texts)  # the stale reply is gone
-        self.assertAlmostEqual(messenger.thread_data(self.thread)["messages"][-1]["deliver_at"], first_at, delta=3)
-        self.assertGreater(out["later"], 0)
+        self.assertIn("answer ALL of it", str(model.call_args))
+        self.assertIn("hello??", str(model.call_args))  # written from the chat as it is now
+        data = messenger.thread_data(self.thread)
+        self.assertIsNone(data["pending"])
+        self.assertEqual(out["bubbles"][-1]["text"], "ok ok, yes, tonight works")
+        self.assertEqual(data["messages"][-1]["late_reason"], "petty")
+        self.assertEqual(messenger.waiting_reply(data), 0)
 
-    def test_nothing_new_means_no_second_reply(self):
-        with patch("random.random", return_value=0.0):
-            with patch.object(ai_client, "complete", return_value="[LATER: busy] later"):
-                messenger.generate_turn(self.user, self.thread)
-        with patch.object(ai_client, "complete") as model:
+    def test_texting_again_can_cut_the_wait_short(self):
+        self.hold(minutes=5)
+        self.say("are you ignoring me??", "u2")
+        with patch("random.random", return_value=0.1), patch.object(ai_client, "complete") as model:
             out = messenger.generate_turn(self.user, self.thread)
         model.assert_not_called()
-        self.assertGreater(out["later"], 0)
+        self.assertLessEqual(out["later"], 41)
+        self.assertTrue(messenger.thread_data(self.thread)["pending"]["cut"])
+        with patch("random.random", return_value=0.0):  # the same message doesn't roll twice
+            self.assertFalse(messenger.cut_short(messenger.thread_data(self.thread), [self.mira]))
+
+    def test_the_background_poll_writes_it_once(self):
+        self.hold()
+        with patch.object(ai_client, "complete") as model:
+            messenger.generate_turn(self.user, self.thread, due_only=True)  # not due yet
+        model.assert_not_called()
+        self.due_now()
+        data = messenger.thread_data(self.thread)
+        data["pending"]["writing"] = time.time()  # the open page is writing it right now
+        messenger.save_thread_data(self.thread, data)
+        with patch.object(ai_client, "complete") as model:
+            messenger.generate_turn(self.user, self.thread, due_only=True)
+        model.assert_not_called()
+        data["pending"]["writing"] = 0
+        messenger.save_thread_data(self.thread, data)
+        with patch.object(ai_client, "complete", return_value="back. yes, tonight") as model:
+            messenger.generate_turn(self.user, self.thread, due_only=True)
+        self.assertEqual(model.call_count, 1)
+        self.assertEqual(messenger.thread_data(self.thread)["unread"], 1)
+
+    def test_a_failed_write_is_tried_again(self):
+        self.hold()
+        self.due_now()
+        with patch.object(ai_client, "complete", side_effect=ai_client.AIError("down")):
+            with self.assertRaises(ai_client.AIError):
+                messenger.generate_turn(self.user, self.thread)
+        self.thread.refresh_from_db()
+        self.assertEqual(messenger.thread_data(self.thread)["pending"]["writing"], 0)
+
+    def test_a_message_sent_while_a_reply_is_written_isnt_lost(self):
+        from mainapp.models import MessengerThread
+        def model(*a, **k):  # the user texts again while the model writes
+            other = MessengerThread.objects.get(pk=self.thread.pk)
+            d = messenger.thread_data(other)
+            d["messages"].append({"id": "u9", "role": "user", "text": "also, bring snacks", "ts": time.time()})
+            messenger.save_thread_data(other, d)
+            return "yes, tonight"
+        with patch("random.random", return_value=0.99), patch.object(ai_client, "complete", side_effect=model):
+            messenger.generate_turn(self.user, self.thread)
+        self.thread.refresh_from_db()
+        texts = [m.get("text") for m in messenger.thread_data(self.thread)["messages"]]
+        self.assertEqual(texts, ["are you free tonight?", "yes, tonight", "also, bring snacks"])
 
     def test_a_new_chat_doesnt_answer_the_old_chats_unanswered_message(self):
         new = messenger.new_chat_like(self.user, self.thread)

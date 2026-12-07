@@ -75,6 +75,15 @@ class DirectionCardTests(TestCase):
         self.assertEqual((data["direction"]["main"], data["direction"]["from_chat"]), ("drama", False))
         self.assertNotIn("direction", chats.read(self.chat))
 
+    def test_a_chats_pick_stays_in_the_chat_and_the_edit_page_lists_it(self):
+        data = self.post(action="direction", set={"main": "horror"})
+        self.assertEqual(data["card"]["main"], "")  # the card stays as it was (Flexible)
+        self.c.refresh_from_db()
+        self.assertEqual(sd.of_card(self.c)["main"], "")
+        page = self.client.get(reverse("character", args=[self.c.slug])).content.decode()
+        self.assertIn(self.chat.title + ": ", page)
+        self.assertIn("Horror", page)
+
     def test_import_takes_it_from_tags(self):
         from mainapp import cards
         raw = json.dumps({"spec": "chara_card_v2", "spec_version": "2.0", "data": {

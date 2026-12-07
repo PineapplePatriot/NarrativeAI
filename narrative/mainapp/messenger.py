@@ -940,7 +940,20 @@ def thread_data(thread):
         # 🔗 other phone chats this one remembers (their memory and last messages)
         "linked": [int(x) for x in (raw.get("linked") or []) if str(x).isdigit()][:LINKED_MAX],  # ⑂ where it branched from
         "regen_prev": [m for m in (raw.get("regen_prev") or []) if isinstance(m, dict)][:20],  # ↻ the take before
+        # 🙈 a reply that comes later: only when, and why (no text yet: it's written when it's due, from the chat then)
+        "pending": _pending(raw.get("pending")),
     }
+
+
+def _pending(raw):
+    if not isinstance(raw, dict) or not raw.get("at"):
+        return None
+    try:
+        return {"at": float(raw["at"]), "reason": str(raw.get("reason") or "busy")[:80], "seen": bool(raw.get("seen")),
+                "since": float(raw.get("since") or 0), "rolled": str(raw.get("rolled") or "")[:20],
+                "cut": bool(raw.get("cut")), "writing": float(raw.get("writing") or 0)}
+    except (TypeError, ValueError):
+        return None
 
 
 def chat_now(data):
@@ -1100,6 +1113,16 @@ def save_thread_data(thread, data):
                 data[field] = current[field]
             else:
                 data.pop(field, None)
+    # 💬 messages added meanwhile by someone else (the user texting while a reply was written) aren't lost: they
+    # come after what this save adds (the reply didn't see them, so the next turn answers them)
+    snap = getattr(thread, "_saved_ids", None)  # (what the last save held: the same dict may be saved again)
+    base_ids = snap[1] if snap and snap[0] is baseline else \
+        {m.get("id") for m in (baseline.get("messages") or []) if isinstance(m, dict)}
+    mine = {m.get("id") for m in (data.get("messages") or []) if isinstance(m, dict)}
+    late = [m for m in (current.get("messages") or []) if isinstance(m, dict) and m.get("id")
+            and m.get("id") not in base_ids and m.get("id") not in mine]
+    if late:
+        data["messages"] = list(data.get("messages") or []) + late
     shift = float(data.get("clock_offset") or 0)
     if shift:  # 🕰️ messages made just now carry the chat's time, not the real one
         real = time.time()
@@ -1109,6 +1132,7 @@ def save_thread_data(thread, data):
                 m["time"] = timezone.localtime(timezone.now() + timezone.timedelta(seconds=shift)).strftime("%H:%M")
                 m["clocked"] = True
     thread.data = data
+    thread._saved_ids = (data, {m.get("id") for m in (data.get("messages") or []) if isinstance(m, dict)})
     thread.save(update_fields=["data", "updated"])
 
 
@@ -1308,7 +1332,7 @@ def branch_chat(user, thread, message_id, memory="then", clock="now"):
     kept = [dict(m) for m in delivered(data["messages"][:idx + 1])]
     for m in kept:
         m.pop("deliver_at", None)
-    raw.update({"messages": kept, "unread": 0, "regen_prev": [], "last_auto_at": None,
+    raw.update({"messages": kept, "unread": 0, "regen_prev": [], "last_auto_at": None, "pending": None,
                 "pinned_id": data["pinned_id"] if any(m.get("id") == data["pinned_id"] for m in kept) else None,
                 "branch_of": {"thread_id": thread.id, "message_id": message_id, "title": thread.title}})
     if memory != "now" and data["memory_upto"] > len(kept):  # the memory also tells what came after: redone to there
@@ -1535,8 +1559,7 @@ def active_model_texting_rules(user):
     from mainapp import model_profiles
     model_id = ""
     try:
-        conn_prof = ai_client.main_profile(user)
-        model_id = (conn_prof.model if conn_prof else "") or ""
+        model_id = ai_client.resolve(user, "screen")[1] or ""  # Screen's own model if it has one, else the chat's
     except Exception:
         model_id = ""
     prof = model_profiles.for_style(model_id) if model_id else None
@@ -1682,12 +1705,6 @@ def build_messenger_prompt(user, thread, extra_instruction=""):
     )
     if data.get("scenario_override"):
         time_block += f"\n- Thread scenario / topic: {data['scenario_override']}"
-    if data.get("leave_on_read"):  # 🙈 the user allowed it for this chat
-        time_block += ("\n- LEAVING ON READ IS ALLOWED in this chat: a character may decide not to answer right away, when "
-                       "it truly fits: they were busy doing something, or for an emotional reason (teasing, annoyed, "
-                       "petty, needing a minute). Then still write their reply now, as they'll send it when they get "
-                       "back to the phone, and put `[LATER: why]` at its very start, why = a word or two (busy at work, "
-                       "asleep, petty). Most replies come at once; don't use it twice in a row.")
 
     # ⌨️ models almost never make typos unasked: now and then a fast texter is invited to (never a careful one)
     import random as _r
@@ -1818,7 +1835,7 @@ def build_messenger_prompt(user, thread, extra_instruction=""):
     tex = texture.for_reply(user, [str(m.get("text") or "") for m in data["messages"][-4:]])
     messages.append({"role": "user", "content": reminder + ("\n" + avoid if avoid else "") + ("\n" + tex if tex else "")})
     try:
-        _, model = ai_client.resolve(user, "chat")
+        _, model = ai_client.resolve(user, "screen")
     except Exception:
         model = ""
     from mainapp import presets
@@ -2892,10 +2909,10 @@ def redo_message(user, thread, message_id, note=""):
     finally:
         thread.data = saved
     params = {"max_tokens": 600, "temperature": 0.9}
-    _, chat_model = ai_client.resolve(user, "chat")
+    _, chat_model = ai_client.resolve(user, "screen")
     if thinking.needs_leash(chat_model, samplers.thinking_now(user)):
         prompt_messages, params = thinking.leash(prompt_messages, params)
-    raw = ai_client.complete(user, "chat", prompt_messages, **params)
+    raw = ai_client.complete(user, "screen", prompt_messages, **params)
     _, text = thinking.split(raw or "")
     text = strip_stage_directions(re.sub(r"^\s*" + re.escape(sender) + r"\s*:\s*", "", text.strip(), flags=re.I)).strip()
     if not text:
@@ -3367,6 +3384,10 @@ def presence(data, now=None):
     "last seen" (grey) with the time."""
     now = now or time.time()
     waiting = [m for m in data["messages"] if m.get("deliver_at") and m["deliver_at"] > now]
+    pend = data.get("pending")
+    if pend:
+        busy = not pend["seen"]
+        return {"state": "busy" if busy else "away", "label": "busy" if busy else "away"}
     if waiting:
         busy = any(re.search(r"busy|work|meeting|class|sleep|asleep|shift|lab|driving|зайнят|робот|сплю|зайня",
                              str(m.get("late_reason") or ""), re.I) for m in waiting)
@@ -3521,6 +3542,8 @@ BUSY_REASON = re.compile(r"busy|work|meeting|class|sleep|asleep|shift|lab|drivin
 def waiting_seen(data, now=None):
     """While a reply waits: did they read the message (left on read on purpose) or haven't they seen it yet (busy)?"""
     now = now or time.time()
+    if data.get("pending"):
+        return data["pending"]["seen"]
     waiting = [m for m in data["messages"] if m.get("deliver_at") and m["deliver_at"] > now]
     return bool(waiting) and not any(BUSY_REASON.search(str(m.get("late_reason") or "")) for m in waiting)
 
@@ -3533,17 +3556,87 @@ def late_minutes(reason, rnd):
 
 
 def waiting_reply(data, now=None):
-    """Seconds until a reply left on read arrives (0: nothing waiting)."""
+    """Seconds until a reply left on read arrives (0: nothing waiting). A pending reply that's due (or being
+    written) counts as a few seconds: it's on its way, so nothing else starts meanwhile."""
     now = now or time.time()
     due = [m["deliver_at"] for m in data["messages"] if m.get("deliver_at") and m["deliver_at"] > now]
+    pend = data.get("pending")
+    if pend:
+        due.append(max(pend["at"], now + (5 if pend.get("writing") else 1)))
     return int(max(due) - now) + 1 if due else 0
 
 
+CUT_SHORT_CHANCE = 0.35  # 🙈 "are you ignoring me??": each new message they get while ignoring you may pull them back
+
+
+def cut_short(data, chars, now=None, rnd=None):
+    """While a reply waits, a new message from the user may bring it sooner (once per new message; a little more
+    likely when it asks something, insists, or says their name). True when the wait got shorter."""
+    import random as _rnd
+    now, rnd, pend = now or time.time(), rnd or _rnd, data.get("pending")
+    if not pend or pend["at"] <= now + 45:
+        return False
+    newest = next((m for m in reversed(data["messages"]) if m.get("role") == "user"), None)
+    if not newest or ts_of(newest) < pend["since"] or str(newest.get("id")) == pend["rolled"]:
+        return False
+    pend["rolled"] = str(newest.get("id"))[:20]
+    text = str(newest.get("text") or "")
+    chance = CUT_SHORT_CHANCE + (0.15 if re.search(r"\?{2,}|!{2,}|\b(hello|hey|answer|ignor|respond)", text, re.I) else 0) \
+        + (0.15 if any(c.name.split()[0].lower() in text.lower() for c in chars if c.name) else 0)
+    if rnd.random() >= chance:
+        return False
+    pend["at"], pend["cut"] = now + rnd.randint(15, 40), True
+    return True
+
+
 GROUP_MODES = {
-    "conversation": "💬 Conversation: they answer you, and talk to each other now and then",
+    "conversation": "💬 Conversation: whoever you talk to answers (others join in when it concerns them)",
     "lively": "🎉 Lively: they talk among themselves as they like, you join in when you want",
 }
 LEAVE_ON_READ_CHANCE = 0.25  # 🙈 when the user allowed it: how often a reply waits
+
+
+EVERYONE = re.compile(r"\b(you all|y'?all|guys|everyone|everybody|all of you|both of you|you two|anyone|"
+                      r"girls|boys|people|folks|team|ви всі|всі|народ|хлопці|дівчата)\b", re.I)
+
+
+def pick_speakers(data, chars, rnd):
+    """👥 Who answers this turn in a Conversation group (free, no model call): whoever you replied to or named;
+    for "guys"/"everyone", two of them; else mostly the one you were talking with. Whether someone else joins in
+    depends on what was said, so the reply itself decides that (see JOIN_IN)."""
+    msgs = [m for m in data["messages"] if m.get("role") != "system"]
+    mine = []
+    for m in reversed(msgs):
+        if m.get("role") != "user":
+            break
+        mine.append(m)
+    if not mine or len(chars) < 2:
+        return None
+    text = " ".join(str(m.get("text") or "") for m in mine)
+    low = text.lower()
+    by_name = {}
+    for c in chars:
+        prof = char_profile(c)
+        words = set(re.findall(r"\w+", f"{c.name} {prof.get('display_name') or ''}".lower())) - {"the", "von", "van", "der", "mrs", "miss"}
+        by_name[c.slug] = {w for w in words if len(w) >= 3} | {str(prof.get("handle") or "").lstrip("@").lower()} - {""}
+    named = [c for c in chars if any(re.search(rf"(?<![\w@])@?{re.escape(w)}(?!\w)", low) for w in by_name[c.slug])]
+    replied = [c for c in chars for m in mine if m.get("reply_to_id")
+               and any(x.get("id") == m["reply_to_id"] and x.get("sender_slug") == c.slug for x in msgs)]
+    last_speaker = next((m.get("sender_slug") for m in reversed(msgs) if m.get("role") == "assistant"), None)
+    chosen = list(dict.fromkeys(replied + named))[:2]
+    if not chosen and EVERYONE.search(text):
+        chosen = rnd.sample(chars, 2)
+    if not chosen:  # mostly the one you were talking with; sometimes someone else picks it up
+        talking = next((c for c in chars if c.slug == last_speaker), None)
+        others = [c for c in chars if c is not talking]
+        chosen = [talking] if talking and rnd.random() < 0.65 else [rnd.choice(others)]
+    return chosen
+
+
+JOIN_IN = ("Another member may answer {them} (not the user) ONLY when this really pulls them in: it's about them or "
+           "touches them, they'd strongly disagree or know better, or it's an opening they'd never pass up given who "
+           "they are. Then one of them, a bubble or two, true to how they feel about {them}. Most turns, nobody else "
+           "writes (a [REACT: ...] at most).")
 
 
 LIVELY_ROUNDS = 3  # 🎉 rounds among themselves before they wait for the user again
@@ -3579,28 +3672,55 @@ def among_themselves(user, thread):
         "answers. Not everyone has to speak. Don't ask the user anything unless someone really would."))
 
 
-def generate_turn(user, thread, extra_instruction="", auto_check_in=False, among=False):
+def _write_turn(user, thread, extra_instruction):
+    """The model's raw reply for the next turn (thinking taken out), and the model used."""
+    prompt_messages = build_messenger_prompt(user, thread, extra_instruction=extra_instruction)
+    from mainapp import samplers, thinking
+    params = {"max_tokens": 1200, "temperature": 0.85}
+    _, chat_model = ai_client.resolve(user, "screen")
+    plain_messages, plain_params = prompt_messages, params
+    if thinking.needs_leash(chat_model, samplers.thinking_now(user)):  # MiMo: think briefly, then text (as in the chat)
+        prompt_messages, params = thinking.leash(prompt_messages, params)
+    raw_reply = ai_client.complete(user, "screen", prompt_messages, **params)
+    _, raw_reply = thinking.split(raw_reply or "")  # thinking written inside the reply isn't a text message
+    if not raw_reply.strip():  # all thinking, no text: once more, with thinking off (or more room), before giving up
+        log.info("messenger: a reply was all thinking; trying once more without it")
+        raw_reply = ai_client.complete(user, "screen", plain_messages, **thinking.without_thinking(chat_model, plain_params))
+        _, raw_reply = thinking.split(raw_reply or "")
+    if not raw_reply.strip():
+        raise ai_client.AIError("The model used its whole answer thinking and sent no text. Press ↻ Try again.")
+    return raw_reply, chat_model
+
+
+def generate_turn(user, thread, extra_instruction="", auto_check_in=False, among=False, due_only=False):
     """
     Call the user's chat model to produce the next Messenger turn (1..N bubbles, reactions, profile updates, etc.),
-    apply them to `thread`, and return the new items.
+    apply them to `thread`, and return the new items. due_only: write a reply left on read if it's due, else nothing
+    (the background poll, with the page closed).
     """
     chars = list(thread.characters.all())
     if not chars:
         raise ai_client.AIError("Add at least one character to this chat first.")
     u_prof = user_profile(user)
     data = thread_data(thread)
-    wait = waiting_reply(data)
-    resume = None  # 🙈 a waiting reply that the user's newer messages made stale: rewritten, same arrival time
-    if wait:
+    import random as _rnd
+    nothing = lambda: {"later": waiting_reply(data), "bubbles": [], "system_notices": [], "reactions": [],
+                       "events": data["events"], "warnings": [], "active_model": active_model_texting_rules(user)}
+    # 🙈 a reply that comes later is written when it's due, from the chat as it is then (so it answers everything
+    # sent meanwhile); until then nothing else is written, though a new message may bring it sooner
+    due = data.get("pending")
+    if due:
         now = time.time()
-        pending = [m for m in data["messages"] if m.get("deliver_at") and m["deliver_at"] > now]
-        last_pending = max(i for i, m in enumerate(data["messages"]) if m in pending)
-        newer = [m for m in data["messages"][last_pending + 1:] if m.get("role") == "user"]
-        if not newer or auto_check_in:  # nothing new: their reply comes when it comes, not a second one now
-            return {"later": wait, "bubbles": [], "system_notices": [], "reactions": [], "events": data["events"],
-                    "warnings": [], "active_model": active_model_texting_rules(user)}
-        resume = {"at": max(m["deliver_at"] for m in pending), "reason": pending[0].get("late_reason") or ""}
-        data["messages"] = [m for m in data["messages"] if m not in pending]
+        if due["at"] > now or (due["writing"] and now - due["writing"] < 150):
+            if not auto_check_in and not among:
+                cut_short(data, chars, now, _rnd)
+                save_thread_data(thread, data)  # (the roll for this message is used up, cut short or not)
+            return nothing()
+        due["writing"] = now  # so a second caller (the page and the background poll) doesn't write it twice
+        save_thread_data(thread, data)
+        auto_check_in = among = False
+    elif due_only:
+        return nothing()
 
     if auto_check_in:
         rt = real_time_context(thread)
@@ -3612,52 +3732,73 @@ def generate_turn(user, thread, extra_instruction="", auto_check_in=False, among
         )
 
     # 🙈 Left on read: models almost never hold back by themselves, so the app decides (about one reply in four,
-    # never twice in a row) and the reply waits 1-5 real minutes; the model only says why
-    import random as _rnd
-    if (thread.is_group or len(chars) > 1) and not auto_check_in and not among and len(chars) > 1:
+    # never twice in a row) and the reply waits 1-5 real minutes. Nothing is written now: only when, and why
+    if (not due and data.get("leave_on_read") and not auto_check_in and not among
+            and _rnd.random() < LEAVE_ON_READ_CHANCE
+            and not any(m.get("late_reason") is not None and m.get("role") == "assistant" for m in data["messages"][-3:])):
+        seen = _rnd.random() < 0.5  # read it and chose to wait (petty, teasing), or busy and hasn't seen it
+        reason = "left on read" if seen else "busy"
+        newest = next((m for m in reversed(data["messages"]) if m.get("role") == "user"), {})
+        now = time.time()
+        data["pending"] = {"at": now + late_minutes(reason, _rnd) * 60, "reason": reason, "seen": seen, "since": now,
+                           "rolled": str(newest.get("id") or "")[:20], "cut": False, "writing": 0}
+        save_thread_data(thread, data)
+        return nothing()
+    speakers = None
+    lively = data.get("group_mode") == "lively"
+    if len(chars) > 1 and not auto_check_in and not among and not lively:
+        # 👥 Conversation: one (sometimes two) answer, picked by who you talked to; the rest stay quiet
+        picked = pick_speakers(data, chars, _rnd)
+        if picked:
+            speakers = {c.slug for c in picked}
+            names = " and ".join(c.name for c in picked)
+            extra_instruction = (extra_instruction + "\n" if extra_instruction else "") + (
+                f"THIS TURN: {names} answer{'s' if len(picked) == 1 else ''} the user. "
+                + JOIN_IN.format(them="them" if len(picked) > 1 else picked[0].name))
+    elif len(chars) > 1 and not auto_check_in and not among:
         # 👥 models rarely let members answer each other unless asked: the app asks, this turn or not
-        lively = data.get("group_mode") == "lively"
-        if _rnd.random() < (0.75 if lively else 0.4):
+        if _rnd.random() < 0.75:
             extra_instruction = (extra_instruction + "\n" if extra_instruction else "") + (
                 "THIS TURN: after whoever answers, another member replies to THEM (not to the user): agrees, needles, "
-                "corrects, or takes it somewhere else." + (" Let it run a few bubbles between them." if lively else ""))
-    hold = (data.get("leave_on_read") and not auto_check_in and not among and _rnd.random() < LEAVE_ON_READ_CHANCE
-            and not any(m.get("late_reason") is not None and m.get("role") == "assistant" for m in data["messages"][-3:]))
-    if resume:
-        hold = True
+                "corrects, or takes it somewhere else. Let it run a few bubbles between them.")
+    if due:
+        why = ("they saw the messages a while ago and chose not to answer right away (teasing, annoyed, petty, or "
+               "needing a minute: whatever fits them and the moment)" if due["seen"] else
+               "they were busy (at work, asleep, driving, out: whatever fits them and the time of day) and only now "
+               "look at the phone")
         extra_instruction = (extra_instruction + "\n" if extra_instruction else "") + (
-            f"THIS REPLY COMES LATER ({resume['reason'] or 'they were away'}): they get back to the phone and see "
-            "everything sent meanwhile. Answer ALL of it, the newest message most of all, as one natural reply. "
-            "Start it with `[LATER: why]`.")
-    elif hold:
-        extra_instruction = (extra_instruction + "\n" if extra_instruction else "") + (
-            "THIS REPLY COMES LATER: they don't answer right away (busy, asleep, at work, or teasing, annoyed, petty, "
-            "needing a minute: whatever fits them and the moment). Write the reply they send when they get back to the "
-            "phone, and start it with `[LATER: why]` (why = a word or two).")
-    prompt_messages = build_messenger_prompt(user, thread, extra_instruction=extra_instruction)
-    from mainapp import samplers, thinking
-    params = {"max_tokens": 1200, "temperature": 0.85}
-    _, chat_model = ai_client.resolve(user, "chat")
-    plain_messages, plain_params = prompt_messages, params
-    if thinking.needs_leash(chat_model, samplers.thinking_now(user)):  # MiMo: think briefly, then text (as in the chat)
-        prompt_messages, params = thinking.leash(prompt_messages, params)
-    raw_reply = ai_client.complete(user, "chat", prompt_messages, **params)
-    _, raw_reply = thinking.split(raw_reply or "")  # thinking written inside the reply isn't a text message
-    if not raw_reply.strip():  # all thinking, no text: once more, with thinking off (or more room), before giving up
-        log.info("messenger: a reply was all thinking; trying once more without it")
-        raw_reply = ai_client.complete(user, "chat", plain_messages, **thinking.without_thinking(chat_model, plain_params))
-        _, raw_reply = thinking.split(raw_reply or "")
-    if not raw_reply.strip():
-        raise ai_client.AIError("The model used its whole answer thinking and sent no text. Press ↻ Try again.")
+            f"THIS REPLY COMES LATER: {why}."
+            + (" The user's repeated messages pulled them back sooner than they meant." if due["cut"] else "")
+            + " They see everything sent meanwhile: answer ALL of it, the newest message most of all, as one natural "
+            "reply. Mention the delay only if they really would. Start it with `[LATER: why]` (why = a word or two).")
+    if due:
+        try:
+            raw_reply, chat_model = _write_turn(user, thread, extra_instruction)
+        except Exception:
+            data["pending"]["writing"] = 0  # failed: it's tried again on the next look
+            save_thread_data(thread, data)
+            raise
+    else:
+        raw_reply, chat_model = _write_turn(user, thread, extra_instruction)
     later, late_reason = 0, ""
-    if data.get("leave_on_read"):  # 🙈 [LATER: N] at the start: the reply waits N real minutes (1-5)
-        m_later = re.search(r"\[\s*LATER\b\s*:?\s*(\d+)?\s*(?:min\w*)?\s*,?\s*([^\]]*)\]", raw_reply, re.I)
-        if m_later or hold:  # (the app's decision stands even if the model forgot the tag)
-            late_reason = ((m_later.group(2) if m_later else "") or (resume or {}).get("reason") or "busy").strip()[:80]
-            # the app picks how long (models always say 5); a rewritten reply keeps its first arrival time
-            later = max(30, int(resume["at"] - time.time())) if resume else late_minutes(late_reason, _rnd) * 60
+    if due:  # 🙈 why they were late, in their words (kept, so it isn't used twice in a row)
+        m_later = re.search(r"\[\s*LATER\b\s*:?\s*(?:\d+\s*(?:min\w*)?)?\s*,?\s*([^\]]*)\]", raw_reply, re.I)
+        late_reason = ((m_later.group(1) if m_later else "") or due["reason"]).strip()[:80] or due["reason"]
+        data["pending"] = None
     raw_reply = re.sub(r"\[\s*LATER\b[^\]]*\]", "", raw_reply, flags=re.I)
     parsed = parse_ai_reply(raw_reply, chars, is_group=thread.is_group)
+    if speakers and any(b.get("sender_slug") in speakers for b in parsed["bubbles"]):
+        # (the ones picked, and at most one more joining in after them, two bubbles at most; the rest stay quiet.
+        # If the model voiced only others, it's kept as it is)
+        kept, joined, extra = [], None, 0
+        for b in parsed["bubbles"]:
+            who = b.get("sender_slug")
+            if who in speakers:
+                kept.append(b)
+            elif kept and extra < 2 and joined in (None, who):
+                joined, extra = who, extra + 1
+                kept.append(b)
+        parsed["bubbles"] = kept
 
     # Apply reactions to the latest user message
     last_user_msg = next((m for m in reversed(data["messages"]) if m.get("role") == "user"), None)
@@ -3782,16 +3923,13 @@ def generate_turn(user, thread, extra_instruction="", auto_check_in=False, among
         }
         parsed["bubbles"].append(fallback)
 
-    if later:  # kept now, shown when they "get back to the phone" (delivered() hides them until then)
-        at = time.time() + later
-        for i, b in enumerate(parsed["bubbles"]):
-            b["deliver_at"] = b["ts"] = at + i * 2
+    if late_reason:
+        for b in parsed["bubbles"]:
             b["late_reason"] = late_reason
-            b["time"] = timezone.localtime(timezone.now() + timezone.timedelta(seconds=later)).strftime("%H:%M")
     data["messages"].extend(parsed["bubbles"])
     if parsed["bubbles"]:
         data["continuity_count"] = data.get("continuity_count", 0) + 1  # 🧩 a continuity check every few replies
-    if auto_check_in or among:
+    if auto_check_in or among or due_only:
         data["unread"] = data.get("unread", 0) + len(parsed["bubbles"])
         data["last_auto_at"] = time.time()
     if among:  # 🎉 one round among themselves (counted, so they stop after a few without the user)

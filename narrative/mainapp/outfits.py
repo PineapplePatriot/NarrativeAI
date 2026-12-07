@@ -231,6 +231,19 @@ def make(user, character, oid, slot, note="", model=None):
                       f"up, facing the viewer, a calm neutral expression, a simple background that suits them. How "
                       f"they look:\n{str(looks)[:2500]}\nIllustrated, consistent and clean. No text, no borders, "
                       "no extra people.")
+    elif mood == "avatar" and not own_neutral:
+        # No neutral picture in this outfit yet: the profile picture comes from their usual neutral picture, dressed
+        # for the outfit (or from the description when they have none)
+        usual = getattr(character, f"{prefix}_neutral", None) or getattr(character, "photo", None)
+        reference = _read(usual) if usual else None
+        if reference:
+            prompt = (f"This is {who}. Make a profile picture of exactly the same person (same face, hair and art style) "
+                      f"dressed the way they would look for {dressed}: head and shoulders, centred, looking at the "
+                      f"viewer, a plain background that suits them. No text, no borders, no extra people.")
+        else:
+            prompt = (f"A profile picture of {who} as {dressed}: head and shoulders, centred, looking at the viewer, a "
+                      f"plain background that suits them. How they look:\n{str(character.description or '')[:2500]}\n"
+                      "Illustrated, clean. No text, no borders, no extra people.")
     else:
         reference = _read(own_neutral) if own_neutral else None
         if not reference:

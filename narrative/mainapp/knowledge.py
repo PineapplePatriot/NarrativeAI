@@ -84,7 +84,8 @@ def clean_fact(f):
     return {"id": f.get("id") or uuid.uuid4().hex[:10], "text": str(f.get("text") or f.get("fact")).strip()[:500],
             "holders": holders[:12], "hidden_from": hidden, "reveal": str(f.get("reveal") or "").strip()[:200],
             "revealed": bool(f.get("revealed")), "common": bool(f.get("common")), "source": f.get("source") or "",
-            "history": [x for x in f.get("history") or [] if isinstance(x, dict)][-10:]}
+            "history": [x for x in f.get("history") or [] if isinstance(x, dict)][-10:],
+            "archived": bool(f.get("archived")), "kept": bool(f.get("kept"))}
 
 
 def clean_all(facts):
@@ -118,6 +119,7 @@ def apply_update(facts, u, mid, present=None):
         return ""
     said = []
     undo = {"revealed": fact["revealed"], "hidden_from": list(fact["hidden_from"])}
+    fact["archived"] = False  # the story touched it again: back with the live ones
     if u.get("revealed") is True and not fact["revealed"]:
         fact["revealed"] = True
         said.append("revealed")
@@ -192,7 +194,7 @@ def for_prompt(facts, present, user_name=""):
     people = [p for p in present if p.strip().lower() != me] if present else []
     here_set = {p.lower() for p in people}
     common, lines = [], []
-    for f in clean_all(facts):
+    for f in live(facts):
         if f["common"]:
             common.append(f["text"])
             continue
@@ -226,7 +228,7 @@ PROMPT_HEAD = ("What each person here knows (each acts only on their own lines; 
 def for_watch(facts):
     """For Bulba Watch: secrets and false beliefs, so a reply where someone acts on what they can't know is caught."""
     out = []
-    for f in clean_all(facts):
+    for f in live(facts):
         bits = []
         if f["hidden_from"]:
             bits.append("NOT known to " + ", ".join(f["hidden_from"]))
@@ -243,7 +245,7 @@ def for_watch(facts):
 def for_memory_model(facts, limit=40):
     """The facts with ids, for the memory update call (so it can say who learned what later)."""
     rows = []
-    for f in clean_all(facts)[-limit:]:
+    for f in live(facts)[-limit:]:
         who = "; ".join(f"{h['who']} {STATE_WORDS[h['state']]}" + (f" ({h['belief']})" if h["belief"] else "")
                         + (f" from {', '.join(h['hiding_from'])}" if h["hiding_from"] else "") for h in f["holders"])
         rows.append(f"- [{f['id']}] {f['text']}" + (f" — {who}" if who else "")
@@ -261,6 +263,9 @@ def edit_fact(fact, data):
     for key in ("revealed", "common"):
         if key in data:
             fact[key] = bool(data[key])
+    if "archived" in data:  # 📦 filed away by hand, or brought back (then it stays: auto-tidying leaves it alone)
+        fact["archived"] = bool(data["archived"])
+        fact["kept"] = not fact["archived"]
     if isinstance(data.get("holders"), list):
         fact["holders"] = [h for h in (clean_holder(h, fact.get("source")) for h in data["holders"]) if h][:12]
     if isinstance(data.get("hidden_from"), (list, str)):
@@ -350,3 +355,94 @@ def apply_correction(memory, change):
             facts.append(fact)
             done.append("added")
     return done
+
+
+# --- 📦 Tidying: settled and old facts are filed away, so the live list stays short -----------------------------------
+# Nothing is deleted: filed facts sit in the panel's "Settled" drawer (↩ brings one back, and it then stays), and
+# they're left out of the prompt. Free: no AI call. Runs after every memory update (story_memory.update).
+SETTLE_AFTER = 3    # scenes a fact must stay settled (nothing secret about it) before it's filed
+QUIET_AFTER = 12    # scenes untouched before a calm fact is filed
+LIVE_MAX = 30       # more live facts than this: the oldest calm ones go first, live secrets last
+
+
+def live(facts):
+    return [f for f in clean_all(facts) if not f.get("archived")]
+
+
+def tension(f):
+    """Is anything about it still secret? (hidden from someone, a lie believed, a suspicion, someone hiding it, a
+    reveal still to come)"""
+    if f["common"]:
+        return False
+    return bool(f["hidden_from"]) or any(h["state"] != "knows" for h in f["holders"]) \
+        or bool(f["reveal"] and not f["revealed"])
+
+
+def settled(f, cast=()):
+    """Nothing secret about it any more: it came out, or everyone involved knows it."""
+    if f["common"] or tension(f):
+        return False
+    if f["revealed"]:
+        return True
+    knowing = {h["who"].lower() for h in f["holders"] if h["state"] == "knows"}
+    people = {c.lower() for c in cast if c}
+    return bool(people) and len(people) > 1 and people <= knowing
+
+
+def _words(text):
+    return {w for w in re.findall(r"[a-z0-9']+", str(text).lower()) if len(w) > 2}
+
+
+def _alike(a, b):
+    """The same fact said twice: every word of the shorter one is in the longer one, with at most 3 extra words.
+    (Strict on purpose: "keeps apple jars" and "keeps pear jars" are different facts.)"""
+    wa, wb = _words(a), _words(b)
+    if len(wa) < 3 or len(wb) < 3:
+        return False
+    small, big = (wa, wb) if len(wa) <= len(wb) else (wb, wa)
+    return small <= big and len(big) - len(small) <= 3
+
+
+def tidy(facts, order, cast=()):
+    """Files away settled and old facts and merges near-duplicates. `order`: milestone ids, oldest first (how old a
+    fact is counts in scenes). Returns (facts, how many were filed, how many merged). Facts they brought back by
+    hand ("kept") and hand-added ones aren't filed for being old, only for being settled."""
+    facts = clean_all(facts)
+    pos = {m: i for i, m in enumerate(order)}
+    now = len(order)
+
+    def last_seen(f):
+        marks = [f.get("source")] + [h.get("m") for h in f.get("history") or []] + [h.get("since") for h in f["holders"]]
+        seen = [pos[m] for m in marks if m in pos]
+        return max(seen) if seen else (now if f.get("source") == "hand" else -1)
+
+    merged = 0
+    keep = []
+    for f in facts:  # near-duplicates: the older one takes in the newer one's holders
+        twin = next((k for k in keep if not k.get("archived") and not f.get("archived") and _alike(k["text"], f["text"])), None)
+        if twin is None:
+            keep.append(f)
+            continue
+        names = {h["who"].lower() for h in twin["holders"]}
+        twin["holders"] += [h for h in f["holders"] if h["who"].lower() not in names]
+        twin["hidden_from"] = _names(twin["hidden_from"] + f["hidden_from"])
+        twin["history"] = (twin.get("history") or [])[-9:] + [{"m": f.get("source"), "change": "merged with: " + f["text"][:120]}]
+        merged += 1
+    facts = keep
+
+    filed = 0
+    for f in facts:
+        if f.get("archived") or f.get("kept"):
+            continue
+        age = now - last_seen(f)
+        if (settled(f, cast) and age >= SETTLE_AFTER) or \
+                (not f["common"] and not tension(f) and f.get("source") != "hand" and age >= QUIET_AFTER):
+            f["archived"] = True
+            filed += 1
+    still = [f for f in facts if not f.get("archived")]
+    if len(still) > LIVE_MAX:  # too many live: calm ones first, then the oldest
+        spare = sorted((f for f in still if not f.get("kept") and not f["common"]), key=lambda f: (tension(f), last_seen(f)))
+        for f in spare[:len(still) - LIVE_MAX]:
+            f["archived"] = True
+            filed += 1
+    return facts, filed, merged

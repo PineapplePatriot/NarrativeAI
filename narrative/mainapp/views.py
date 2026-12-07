@@ -324,6 +324,25 @@ def _summarize_pieces(user, messages, start, earlier=""):
     return pieces
 
 
+def _seed_relations(user, character, chat_state, messages, state, cast, user_name, scope):
+    """💞 Pairs the matrix hasn't met yet start where they already stand: one small read of the card and the story
+    picks a kind from relations.STARTS (with a quote), code turns it into numbers. No call when nobody is new."""
+    pairs = relations.missing_pairs(state, [*cast, user_name], user_name, scope)
+    if not pairs:
+        return {}
+    card = "\n".join(x for x in (f"Card: {character.name}", str(character.description or "")[:4000],
+                                  f"Scenario: {character.scenario}" if getattr(character, "scenario", "") else "") if x)
+    story = _story_text(user, chat_state, len(messages)) or ""
+    recent = "\n\n".join(f"{user_name if m[0] == 'user' else character.name}: {m[2]}" for m in messages[-12:])[-6000:]
+    context = f"{card}\n\nStory so far:\n{str(story)[:4000]}\n\nLatest messages:\n{recent}".replace("{{user}}", user_name).replace("{{char}}", character.name)
+    raw = ai_client.complete(user, "trackers", relations.seed_messages(pairs, context), temperature=0.2,
+                             response_format={"type": "json_object"})
+    kinds = relations.check_seeds(raw, pairs, context)
+    for a, b in pairs:
+        relations.seed_pair(state, a, b, kinds.get((a, b)), cast.get(a))
+    return kinds
+
+
 def _story_text(user, chat_state, count):
     """What the model reads as the story so far: story memory or the manual summary (the chat's mode), after what
     the chats linked to this one remember (🔗, oldest first)."""
@@ -710,7 +729,7 @@ def _chat(request, slug):
                 chat_state["tracker_history"] = data.get("tracker_history") or []
                 chat_state["summary_paused"] = bool(data.get("summary_paused"))
                 chat_state["out_of_view"] = int(data.get("out_of_view") or 0)
-                chat_state["memory"] = data.get("memory") if isinstance(data.get("memory"), dict) else {}
+                chat_state["memory"] = story_memory.tidy(data.get("memory")) if isinstance(data.get("memory"), dict) else {}
                 chat_state["linked"] = [x for x in (data.get("linked") or []) if isinstance(x, dict) and x.get("text")][:LINKED_CHATS]
                 chat_state["favourites"] = [x for x in (data.get("favourites") or []) if isinstance(x, dict) and x.get("text")][-FAVOURITES:]
                 chat_state["summary_mode"] = data.get("summary_mode") if data.get("summary_mode") in ("memory", "manual") else ""
@@ -1591,7 +1610,8 @@ def _chat(request, slug):
                                  "label": story_direction.label_of(now), "choices": story_direction.choices()})
 
         # --- 💞 The relationship matrix (mainapp/relations.py) ---
-        elif action in ("relations", "update_relations", "relations_settings", "relations_hand", "relations_impression"):
+        elif action in ("relations", "update_relations", "relations_settings", "relations_hand", "relations_impression",
+                        "relations_reseed"):
             rel_settings = relations.settings_of(request.user)
             if action == "relations_settings":
                 rel_settings = relations.save_settings(request.user, data.get("scope"), data.get("view"))
@@ -1612,9 +1632,24 @@ def _chat(request, slug):
                     return JsonResponse({"success": False, "error": str(e)}, status=400)
                 chat_state["relations"] = state
                 save_messages(messages)
+            elif action == "relations_reseed" and rel_settings["scope"] != "off":
+                # ↺ start over from where things stand in the card and the story (a chat that began as strangers)
+                cast = relations.cast_of(character)
+                state = {**relations.empty(), "turn": state["turn"]}
+                try:
+                    _seed_relations(request.user, character, chat_state, messages, state, cast, user_name, rel_settings["scope"])
+                except ai_client.AIError as e:
+                    return JsonResponse({"success": False, "error": str(e)})
+                chat_state["relations"] = state
+                chat_state["relation_history"] = relations.snapshot(chat_state["relation_history"], state, len(messages))
+                save_messages(messages)
             elif action == "update_relations" and rel_settings["scope"] != "off":
                 cast = relations.cast_of(character)
                 people = [*cast, user_name]
+                try:  # people the matrix meets for the first time start where they already stand
+                    _seed_relations(request.user, character, chat_state, messages, state, cast, user_name, rel_settings["scope"])
+                except ai_client.AIError:
+                    pass  # they start as the card's route says; the next reply tries again
                 last_ai = next((i for i in range(len(messages) - 1, -1, -1) if messages[i][0] == "assistant"), None)
                 if last_ai is not None:
                     start = next((i for i in range(last_ai - 1, -1, -1) if messages[i][0] == "user"), last_ai)
@@ -3928,7 +3963,20 @@ def _make_sprite(request, obj, prefix, who, looks, base_name):
     key_hex, key_words, _ = episode_looks.KEYS[episode_looks.pick_key(" ".join(str(t or "") for t in looks))]
     plain_line = (f"Background: one solid, completely flat {key_words} ({key_hex}) behind the figure: no gradient, "
                   "no shadow, no floor, no props; that colour must not appear on the character.")
-    if emotion == "neutral":  # the first picture, from the words (no picture to start from)
+    note_now = " ".join(str(data.get("note") or "").split())[:500]
+    if emotion == "neutral" and data.get("edit"):  # ✎ change the neutral picture they have, by their directions
+        if not neutral:
+            return JsonResponse({"error": "There's no neutral picture to change yet: make or upload one first."}, status=400)
+        if not note_now:
+            return JsonResponse({"error": "Say what to change in the picture."}, status=400)
+        with neutral.open("rb") as f:
+            reference = f.read()
+        kind = "image/png" if reference.startswith(b"\x89PNG") else "image/webp" if reference[:4] == b"RIFF" else "image/jpeg"
+        prompt = (f"This is {who}. Make the same picture again, changing only what the note below asks for; keep "
+                  f"everything else as it is (the same person, face, art style, framing and calm neutral expression, "
+                  f"unless the note says otherwise). No text, no borders, no extra people."
+                  + (f"\n{plain_line}" if plain else ""))
+    elif emotion == "neutral":  # the first picture, from the words (no picture to start from)
         looks = "\n".join(t for t in (*looks, str(data.get("hint") or "")[:600]) if str(t or "").strip())
         if not looks.strip():
             return JsonResponse({"error": "Write the description first (how they look helps most), "
@@ -5395,6 +5443,16 @@ def messenger_api(request):
                 except Exception as e:
                     log.info("messenger: reminder failed: %s", e)
 
+            # 🙈 a reply left on read that's due, in a chat that isn't open (an open page writes it on time itself)
+            for t in threads:
+                pend = messenger.thread_data(t).get("pending")
+                if pend and pend["at"] + 20 < time.time():
+                    try:
+                        messenger.generate_turn(request.user, t, due_only=True)
+                    except Exception as e:  # noqa: BLE001 - the poll must answer
+                        log.info("messenger: late reply skipped: %s", e)
+                    break
+
             # ✨ now and then a character posts a status of their own (one per poll at most)
             if u_prof.get("auto_statuses", True) and threads:
                 from django.core.cache import cache
@@ -5938,6 +5996,19 @@ def messenger_api(request):
         messenger.save_thread_data(thread, td)
         messenger.relock_clock(thread)  # 🕰️ a clock locked to the last message follows the new last one
         return JsonResponse({"deleted": mid, "pinned_id": td["pinned_id"]})
+
+    if action == "drop_unseen":  # ✋ the user cut in: bubbles not shown yet are dropped (they stopped typing)
+        thread = MessengerThread.objects.filter(user=request.user, id=body.get("thread_id")).prefetch_related("characters").first()
+        if not thread:
+            return JsonResponse({"error": "Chat not found."}, status=404)
+        ids = {str(x) for x in (body.get("message_ids") or [])[:40]}
+        td = messenger.thread_data(thread)
+        gone = [m for m in td["messages"] if str(m.get("id")) in ids and m.get("role") == "assistant"]
+        if gone:
+            td["messages"] = [m for m in td["messages"] if m not in gone]
+            messenger.save_thread_data(thread, td)
+        return JsonResponse({"dropped": [m.get("id") for m in gone],
+                             "thread": messenger.serialize_thread_full(thread, request.user)})
 
     if action == "pin_message":
         tid = body.get("thread_id")
