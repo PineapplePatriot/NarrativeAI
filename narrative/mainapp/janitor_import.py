@@ -54,6 +54,10 @@ def avatar(c):
 
 def from_api(user, c):
     """Janitor's answer about a card, read by their browser -> a new Character."""
+    import logging
+    if isinstance(c, dict):  # which fields Janitor sends (names and kinds only, never the card's text), to keep up
+        logging.getLogger(__name__).info("Janitor import fields: %s", ", ".join(
+            f"{k}:{type(v).__name__}{'[' + str(len(v)) + ']' if isinstance(v, list) else ''}" for k, v in sorted(c.items())[:80]))
     try:
         raw, name = cardsearch.janitor_card_from(user, c)
     except cardsearch.CardSiteError as e:
@@ -65,10 +69,11 @@ def from_api(user, c):
 EXTRACT_PROMPT = """You get the text of a JanitorAI character page, copied by the user from their own browser. \
 Pick out the character card exactly as written (copy the text, don't rewrite or shorten it). Leave out the site's \
 menus, buttons, comments, ratings and ads. Answer with JSON only: {"name": "...", "personality": "the character \
-definition / personality", "scenario": "...", "first_message": "...", "example_dialogs": "...", "creator_notes": \
-"the public description shown to everyone", "definition_hidden": true or false}. \
+definition / personality", "scenarios": ["...", "..."], "first_messages": ["...", "..."], "example_dialogs": "...", \
+"creator_notes": "the public description shown to everyone", "definition_hidden": true or false}. A card can have \
+several scenarios or several first messages (alternate greetings): list each one, in the page's order. \
 "definition_hidden" is true when the page says the definition is hidden or private, or shows only the public \
-description and no personality or first message: then leave personality, scenario, first_message and \
+description and no personality or first message: then leave personality, scenarios, first_messages and \
 example_dialogs empty. Never invent any part."""
 
 
@@ -89,7 +94,8 @@ def from_page(user, text):
     if not isinstance(data, dict):
         raise ImportError_("I couldn't read the card out of that page.")
     c = {"name": data.get("name"), "personality": data.get("personality") or "",
-         "scenario": data.get("scenario") or "", "first_message": data.get("first_message") or "",
+         "scenario": data.get("scenario") or "", "scenarios": data.get("scenarios") or [],
+         "first_message": data.get("first_message") or "", "first_messages": data.get("first_messages") or [],
          "example_dialogs": data.get("example_dialogs") or "", "description": data.get("creator_notes") or ""}
     if data.get("definition_hidden"):
         c["showdefinition"] = False

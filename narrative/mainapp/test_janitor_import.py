@@ -62,3 +62,20 @@ class JanitorImportTests(TestCase):
     def test_too_short(self):
         resp = self.post({"page": "hi"})
         self.assertEqual(resp.status_code, 400)
+
+    def test_several_greetings_and_scenarios(self):
+        card = {**CARD, "first_messages": ["\"Lost?\"", "*The dock is empty.*"],
+                "scenarios": ["A rainy dock.", "A smugglers' auction."]}
+        card.pop("first_message")
+        self.post({"card": card})
+        c = Character.objects.get(author=self.user, name="Vex")
+        self.assertIn("Lost?", c.initial_message)
+        self.assertEqual(c.alternate_greetings, ["*The dock is empty.*"])
+        self.assertEqual(c.scenario, "A rainy dock.")
+        self.assertIn("A smugglers' auction.", c.creator_notes)  # kept, not lost
+
+    def test_bulba_shows_the_two_buttons(self):
+        from mainapp.bulba import cardsearch
+        result, events = cardsearch.tool_offer_janitor_import(None, {})
+        self.assertEqual(events[0]["type"], "link_card")
+        self.assertEqual([l["url"] for l in events[0]["links"]], ["https://janitorai.com", self.url])

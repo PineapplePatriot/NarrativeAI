@@ -127,6 +127,27 @@ def _profile(user):
     return model_profiles.for_style(model)
 
 
+def _actual_name(profile):
+    """The model they actually chat with, in words: a borrowed style profile's own name would be the relative's."""
+    if not (profile.get("_borrowed") or profile.get("_generic")):
+        return profile["name"]
+    return model_label(profile.get("_actual") or "")
+
+
+def model_label(model_id):
+    """A model id in words: its name in the models list we know, else the id tidied ("google/gemini-4-neon" →
+    "Gemini 4 Neon")."""
+    try:
+        from users.views import _welcome_models
+        known = next((m["name"] for m in _welcome_models() if m.get("openrouter") == model_id), "")
+    except Exception:
+        known = ""
+    if known:
+        return known
+    tail = str(model_id or "").split("/")[-1].split(":")[0]
+    return " ".join(w if any(c.isdigit() for c in w) and "." in w else w.capitalize() for w in tail.replace("_", "-").split("-")) or model_id
+
+
 def _name(starter):
     return f"{starter['title']} · {(model_profiles.by_id(starter['model']) or {}).get('name', starter['model'])}"
 
@@ -237,7 +258,8 @@ def pending(user):
     if made_for and made_for != profile["id"] and f"{made_for}>{profile['id']}" not in (appearance.get(REBUILD) or []):
         return {"kind": "offer_rebuild", "preset": active.name,
                 "changes": [e.get("title") or "a change" for e in (extras.get("bulba_edits") or []) if isinstance(e, dict)],
-                "from": (model_profiles.by_id(made_for) or {}).get("name", made_for), "to": profile["name"],
+                "from": (model_profiles.by_id(made_for) or {}).get("name", made_for), "to": _actual_name(profile),
+                "style": profile["name"] if profile.get("_borrowed") or profile.get("_generic") else "",
                 "pair": f"{made_for}>{profile['id']}"}
     return None
 

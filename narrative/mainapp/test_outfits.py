@@ -101,6 +101,11 @@ class OutfitTests(TestCase):
                                                     content_type="application/json")
         with mock.patch("mainapp.ai_client.generate_image", side_effect=fake):
             self.assertEqual(mk("photo_happy").status_code, 400)  # the outfit's neutral picture first
+            first = mk("avatar").json()  # the profile picture doesn't wait for it: their usual picture, dressed for it
+            self.assertTrue(first["outfits"][0]["avatar"])
+            self.assertIn("Modern AU", calls[-1][0])
+            self.assertIsNotNone(calls[-1][1])
+            calls.clear()
             data = mk("photo_neutral").json()
             self.assertIn("photo_neutral", data["outfits"][0]["pictures"])
             self.assertIn("Modern AU", calls[-1][0])

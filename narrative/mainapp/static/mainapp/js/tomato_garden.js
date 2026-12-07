@@ -465,7 +465,7 @@
         view = b.dataset.area;
         try { localStorage.setItem('na-garden-view', view); } catch (err) { /* this page only */ }
         sel = null; hover = null; bg = null;
-        applyView(); paintSide();
+        applyView(); syncGardeners(); paintSide();
     });
     function take(s) {
         const fresh = !st;
@@ -490,12 +490,13 @@
         return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`; };
 
     // --- Gardeners and critters ---
+    const here = () => (st.crews && st.crews[view]) || (view === 'home' ? st.gardeners : []);  // the crew of the place shown
     const walkers = new Map();
     function syncGardeners() {
         // the cottage's visitors: Il Dattore while he's building it (and on the porch after); Pantaleone for a day after a scene
         const hs = st.house || {}, recent = hs.scene && hs.scene.at && (Date.now() / 1000 - hs.scene.at) < 86400;
-        const people = [...st.gardeners, ...(hs.stage !== undefined ? [{ id: 'visitor_dattore', visitor: true }] : []),
-                        ...(recent ? [{ id: 'visitor_pantaleone', visitor: true }] : [])];
+        const people = [...here(), ...(view === 'home' && hs.stage !== undefined ? [{ id: 'visitor_dattore', visitor: true }] : []),
+                        ...(view === 'home' && recent ? [{ id: 'visitor_pantaleone', visitor: true }] : [])];
         const ids = new Set(people.map(x => x.id));
         people.forEach((x, i) => { if (!walkers.has(x.id)) walkers.set(x.id, { id: x.id, visitor: !!x.visitor, x: x.visitor ? 200 + i * 6 : 40 + i * 30, y: x.visitor ? 118 : 100, tx: 0, ty: 0, wait: 1 + i, frame: 0, flip: false, say: '', sayFor: 0, act: 0 }); });
         [...walkers.keys()].forEach(k => { if (!ids.has(k)) walkers.delete(k); });
@@ -1013,7 +1014,7 @@
         const b = e.target.closest('[data-crew]');
         if (!b) return;
         b.disabled = true;
-        try { take(await call({ action: 'crew', id: b.dataset.crew, on: !!b.dataset.on })); paintSide(); }
+        try { take(await call({ action: 'crew', id: b.dataset.crew, on: !!b.dataset.on, area: view })); paintSide(); }
         catch (err) { if (window.NADialog) NADialog.alert(err.message); b.disabled = false; }
     });
 
@@ -1056,7 +1057,7 @@
         const p = grown(t), stg = stageOf(p), key = `${stg}|${Math.floor(p * 1000)}`;
         if (key === tileKey) return;
         tileKey = key;
-        const left = (1 - p) / t.rate, yieldN = st.crops[t.seed].compost + (st.gardeners.some(x => x.id === 'gardener_frog') ? 1 : 0);
+        const left = (1 - p) / t.rate, yieldN = st.crops[t.seed].compost + (here().some(x => x.id === 'gardener_frog') ? 1 : 0);
         live.innerHTML = `<div>${STAGE_WORD[stg]} · ${Math.floor(p * 100)}%</div><div class="g-bar"><i style="width:${(p * 100).toFixed(1)}%"></i></div>
             <div class="g-small muted">${stg === 'ripe' ? 'Ready to pick.' : `Ripe in about ${dur(left)}, sooner while you chat.`}</div>
             <div class="g-row">${stg === 'ripe' ? `<button type="button" class="na-btn na-primary" data-do="harvest">🧺 Harvest: ♻ +${yieldN} compost</button>` : ''}
@@ -1092,19 +1093,25 @@
                 <span class="e" title="${esc((st.decor_effect || {})[k] || '')}">${st.crops[k] ? `<img class="g-ci g-packet" src="/static/img/tomato/seeds/${esc(k)}.png" width="20" height="26" alt="">` : prizePic(k, 26)}</span><span>${esc(st.prizes[k] ? prizeOf(k).name : st.crops[k] ? st.crops[k].name + ' seeds' : k)}</span><b>×${n}</b></button>`).join('')}</div>`
             : '<p class="muted g-small">Empty. Seeds and decorations come from the Sauce-o-Matic.</p>';
         $('gBasket').insertAdjacentHTML('beforeend', `<p class="muted g-small">${items.length ? (armed ? `Now tap a free patch for the ${esc(prizeOf(armed).name.toLowerCase())}. ` : 'Drag a seed or a decoration onto a patch, or tap it and then a patch. ') : ''}Each tomato you throw at a chat or Bulba waters every plant: ${Math.round(st.water / 60)} minutes of growth.</p>`);
-        // 🛖 The shed: who's at work as a row of faces, who's resting inside the shed; tap one for what they do
-        const shed = st.shed || [], everyone = [...st.gardeners.map(x => ({ ...x, on: true })), ...shed.map(x => ({ ...x, on: false }))];
+        // 🛖 The shed: who's at work in this place as a row of faces, who's resting inside the shed, who works elsewhere;
+        // tap one for what they do (each gardener helps only the place they work in)
+        const shed = st.shed || [], crewHere = here();
+        const place = (st.areas || []).find(a => a.id === view) || { name: 'The cottage garden', emoji: '🏡' };
+        const elsewhere = (st.areas || []).filter(a => a.id !== view && ((st.crews || {})[a.id] || []).length)
+            .map(a => `${a.emoji} ${esc(a.name)}: ${st.crews[a.id].map(x => esc(prizeOf(x.id).name)).join(', ')}`);
+        const everyone = [...crewHere.map(x => ({ ...x, on: true })), ...shed.map(x => ({ ...x, on: false }))];
         if (!everyone.some(x => x.id === gardPick)) gardPick = '';
         const chip = (x) => `<button type="button" class="g-gchip${x.on ? '' : ' resting'}${gardPick === x.id ? ' on' : ''}" data-gpick="${x.id}"
             title="${esc(prizeOf(x.id).name)}" aria-pressed="${gardPick === x.id}"><span class="e">${prizeOf(x.id).emoji}</span><small>${esc(prizeOf(x.id).name.replace(/^(your|the|a|mr\.|sir) /i, '').split(/[ ,]/)[0])}</small></button>`;
-        const pick = everyone.find(x => x.id === gardPick);
-        $('gGardeners').innerHTML = everyone.length
-            ? `<div class="g-crewrow"><small class="muted">At work · ${st.gardeners.length} of ${st.crew_max}</small><div>${st.gardeners.map(x => chip({ ...x, on: true })).join('') || '<span class="muted g-small">Nobody. The garden waits.</span>'}</div></div>
+        const pick = everyone.find(x => x.id === gardPick), full = crewHere.length >= st.crew_max;
+        $('gGardeners').innerHTML = everyone.length || elsewhere.length
+            ? `<div class="g-crewrow"><small class="muted" title="Each gardener helps only the place they work in, one place at a time.">${place.emoji} ${esc(place.name)} · at work ${crewHere.length} of ${st.crew_max}</small><div>${crewHere.map(x => chip({ ...x, on: true })).join('') || '<span class="muted g-small">Nobody works here yet: bring someone from the shed.</span>'}</div></div>
+               ${elsewhere.length ? `<p class="muted g-small">🗺️ Working elsewhere<br>${elsewhere.join('<br>')}</p>` : ''}
                <div class="g-shedhouse" aria-label="The shed"><div class="g-shedroof"></div><div class="g-shedwall">${shed.length ? shed.map(x => chip({ ...x, on: false })).join('') : '<span class="g-shedempty">empty</span>'}</div></div>
                ${pick ? `<div class="g-gpick"><b>${prizeOf(pick.id).emoji} ${esc(prizeOf(pick.id).name)}</b><span class="muted">${esc(pick.about)}</span>
-                 <div><button type="button" class="na-btn g-crew" data-crew="${pick.id}" data-on="${pick.on ? '' : '1'}" ${!pick.on && st.gardeners.length >= st.crew_max ? 'disabled' : ''}>${pick.on ? '🛖 Send to the shed' : '🌱 Bring to work'}</button>
+                 <div><button type="button" class="na-btn g-crew" data-crew="${pick.id}" data-on="${pick.on ? '' : '1'}" ${!pick.on && full ? 'disabled' : ''}>${pick.on ? '🛖 Send to the shed' : `🌱 Bring to work here`}</button>
                  ${pick.id === 'gardener_mine' ? '<button type="button" class="na-btn g-crew" data-maker="1">✏️ Dress up</button>' : ''}</div>
-                 ${!pick.on && st.gardeners.length >= st.crew_max ? '<small class="muted">The crew is full: send one to the shed first.</small>' : ''}</div>`
+                 ${!pick.on && full ? '<small class="muted">The crew here is full: send one to the shed first.</small>' : ''}</div>`
                 : '<p class="muted g-small">Tap someone to see what they do.</p>'}`
             : '<p class="muted g-small">None yet. Gardeners are the Sauce-o-Matic\'s legendaries: each one moves in and helps.</p>';
         $('gLog').innerHTML = st.log.length ? st.log.map(l => `<li>${esc(l.text)} <span class="muted">${new Date(l.at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></li>`).join('')

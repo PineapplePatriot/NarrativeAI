@@ -27,6 +27,12 @@ TASKS = {
         "help": "Story replies, regenerate and continue.",
         "timeout": 180,
     },
+    "screen": {
+        "label": "Screen (texting)",
+        "help": "Replies, retries and app pages on Screen, the phone-style texting space. Leave it empty to use the "
+                "main chat's connection and model; pick one here to text on a different model or key.",
+        "timeout": 180,
+    },
     "translation": {
         "label": "Translation",
         "help": "Translates the story into the language you read it in (Profile → Story language). The story is "
@@ -239,6 +245,10 @@ def resolve(user, task):
         obj = ChatSettings.objects.filter(author=user).first()
         task = "chat" if obj and (obj.watch or {}).get("fix_model") == "chat" else "bulba"
         return resolve(user, task)
+    if task == "screen":  # Screen without a connection of its own texts on whatever the main chat uses
+        own = get_task_setting(user, "screen")
+        if own.profile_id is None and not own.model:
+            return resolve(user, "chat")
     if task in ("bulba", "watch"):
         profile = main_profile(user)
         if profile is None:
@@ -261,8 +271,10 @@ def resolve(user, task):
         model = setting.model
     elif task == "translation" and setting.profile is None and _hosted(profile):
         model = TRANSLATION_MODEL
-    elif setting.profile is None and chat_setting.model:
-        model = chat_setting.model  # follows the main chat's model override
+    elif chat_setting.model and (setting.profile is None or setting.profile_id == getattr(main_profile(user), "pk", None)):
+        # follows the main chat's model override: with no connection of its own, or with the main chat's own
+        # connection picked again and the model left empty (the box says "Same as main chat")
+        model = chat_setting.model
     else:
         model = profile.model
     if not model:

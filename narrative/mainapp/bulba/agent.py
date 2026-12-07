@@ -1,5 +1,6 @@
 """Bulba's conversation loop and tools. See mainapp/data/bulba/instructions.md for its instructions."""
 import json
+import logging
 import random
 import re
 import uuid
@@ -7,6 +8,7 @@ from pathlib import Path
 
 from mainapp import ai_client, basics, cards, model_profiles, presets, starters, thinking, writing_quality, experiences
 from mainapp.trackers import TRACKERS as TRACKER_LIST
+from mainapp import story_direction
 from mainapp.bulba import analyst, cardsearch, control, doctor, flow, library, lore, rules, tune, variants
 
 INSTRUCTIONS = Path(__file__).resolve().parent.parent / "data" / "bulba" / "instructions.md"
@@ -294,11 +296,18 @@ TOOLS = [
                       "original stays as it is"},
          "bring": {"type": "array", "items": {"type": "string", "enum": list(variants.BRING)},
                    "description": "With based_on: what to copy from the original on Apply (ask them which)"},
+         "direction": {"type": "object", "description": (
+             "The story's direction (ask them, or take it from what they said): {\"main\": one of "
+             + ", ".join(["flexible"] + list(story_direction.DIRECTIONS)) + ", \"second\": optional, another "
+             "one as a side thread}. flexible = no direction. The chat model reads one line about it, so the "
+             "story stays on what matters to it; the card is tagged with it.")},
          "sections": {"type": "object", "description": (
              "The card as sections: {\"kind\": \"character\"|\"ensemble\"|\"simulation\", \"shared\": {key: text}, "
              "\"people\": [{\"name\": \"...\", \"sections\": {key: text}, \"temperament\": {\"pace\": "
              "\"slow|steady|fast\", \"route\": \"basic|romance|enemies|enemies_to_lovers|mentor|rivals|family\", "
-             "\"start\": \"where their attitude to {{user}} starts, a few words\"}}], \"extra\": [{\"title\", \"text\"}]}. "
+             "\"start\": \"where their attitude to {{user}} starts, a few words\", \"matrix\": {axis: 3-20} (optional: "
+             "starting feelings toward {{user}} when the story has a history, axes E L Ph Pr Sg Ag M Er Ec St Ad Pt; "
+             "3 = none, 20 = the most)}}], \"extra\": [{\"title\", \"text\"}]}. "
              "A person's keys: identity, appearance (never empty), personality, temperament, goals, voice, "
              "background, relationships, knowledge. Shared keys: ensemble: setting, between; simulation: world, "
              "places, factions, tone, start, new_people (how new people are made and introduced). Leave a "
@@ -1077,6 +1086,17 @@ def tool_propose_persona(session, args):
 def tool_propose_character(session, args):
     from mainapp import card_sections
     name = str(args.get("name", "")).strip()[:100]
+    raw_people = (args.get("sections") or {}).get("people") if isinstance(args.get("sections"), dict) else None
+    missing = [str(p.get("name") or "?") for p in raw_people or [] if isinstance(p, dict)
+               and not (isinstance(p.get("temperament"), dict) and p["temperament"].get("route") and p["temperament"].get("pace"))]
+    if not isinstance(args.get("direction"), (dict, str)):
+        return {"error": "Set the story's direction before proposing the card (direction: main, and an optional "
+                         "second; flexible if they want none). Ask them if you can't tell: romance, adventure, "
+                         "mystery, slice of life…"}, []
+    if missing and (args.get("sections") or {}).get("kind") != "simulation":
+        return {"error": "Set each person's temperament before proposing the card (pace, route, start, and the "
+                         "starting feelings toward {{user}} as matrix when the story has a history): it's where the "
+                         "relationship and story memory start. Missing for: " + ", ".join(missing[:6]) + "."}, []
     sections = card_sections.clean(args.get("sections")) if isinstance(args.get("sections"), dict) else None
     if sections and sections["people"] and not sections["people"][0]["name"] and sections["kind"] != "simulation":
         sections["people"][0]["name"] = name
@@ -1100,6 +1120,7 @@ def tool_propose_character(session, args):
     if args.get("based_on") and source is None:
         return {"error": f"No character called “{args.get('based_on')}” to base it on.",
                 "characters": variants._names(session.user)}, []
+    payload["direction"] = story_direction.normalize(args.get("direction"))
     if source is not None:
         payload["based_on_id"] = source.id
         payload["bring"] = [b for b in args.get("bring") or [] if b in variants.BRING]
@@ -1114,6 +1135,7 @@ def tool_propose_character(session, args):
                 else [f"{len(who)} people in one card: {', '.join(who)}"])
     else:
         lead = [f"Two characters in one card: {name} and {payload['second_name']}"] if payload["second_name"] else []
+    lead = lead + [f"Story direction: {story_direction.label_of(payload['direction'])}"]
     summary = lead + ["Description (made from sections):" if sections else "Description:", payload["description"]]
     if payload["personality"]:
         summary += ["In short:", payload["personality"]]
@@ -1164,13 +1186,77 @@ def _check_budget(session):
         raise BudgetReached(f"This session reached its ${session.budget:.2f} limit.")
 
 
-def _trimmed(messages):
-    """The recent conversation, starting at a user message so tool calls and results stay paired."""
-    if len(messages) <= HISTORY_LIMIT:
-        return messages
-    tail = messages[-HISTORY_LIMIT:]
+HISTORY_CHARS = 120_000   # and at most this much text of it (long Ukrainian sessions, card texts in tool results)
+TOOL_CLIP = 6000          # a tool result's text kept in the history (the newest round keeps it whole)
+
+
+def _clean_calls(calls):
+    """Tool calls as providers check them: an id, type "function", a name, and arguments that are a JSON object
+    (a model's broken or cut-off arguments, kept in the history, would get every later request refused)."""
+    out = []
+    for i, c in enumerate(calls or []):
+        if not isinstance(c, dict):
+            continue
+        fn = c.get("function") if isinstance(c.get("function"), dict) else {}
+        try:
+            args = json.loads(fn.get("arguments") or "{}")
+        except (ValueError, TypeError):
+            args = None
+        out.append({"id": str(c.get("id") or f"call_{i}"), "type": "function",
+                    "function": {"name": str(fn.get("name") or "unknown"),
+                                 "arguments": json.dumps(args if isinstance(args, dict) else {}, ensure_ascii=False)}})
+    return out
+
+
+def _tidy(messages):
+    """Bulba's history in a shape every provider takes: no two user messages in a row (a message sent again after
+    failed turns), no empty assistant turns, no tool result without the call it answers."""
+    out, open_calls = [], set()
+    for m in messages:
+        if not isinstance(m, dict):
+            continue
+        role = m.get("role")
+        if role == "assistant":
+            if not str(m.get("content") or "").strip() and not m.get("tool_calls"):
+                continue
+            if m.get("tool_calls"):
+                m = {**m, "tool_calls": _clean_calls(m["tool_calls"])}
+            open_calls = {c.get("id") for c in m.get("tool_calls") or []}
+            out.append(m)
+        elif role == "tool":
+            if m.get("tool_call_id") in open_calls:
+                out.append(m)
+        elif role == "user":
+            if out and out[-1].get("role") == "user" and isinstance(out[-1].get("content"), str) \
+                    and isinstance(m.get("content"), str):
+                out[-1] = {**out[-1], "content": out[-1]["content"] + "\n\n" + m["content"]}
+            else:
+                out.append(m)
+            open_calls = set()
+        else:
+            out.append(m)
+    return out
+
+
+def _trimmed(messages, limit=None, chars=None, clip=None):
+    """The recent conversation, starting at a user message so tool calls and results stay paired: at most `limit`
+    messages and about `chars` of text, older tool results clipped to `clip` characters."""
+    limit, chars = limit or HISTORY_LIMIT, chars or HISTORY_CHARS
+    tail = list(messages[-limit:])
+    if clip:
+        last_user = max((i for i, m in enumerate(tail) if m.get("role") == "user"), default=0)
+        tail = [{**m, "content": m["content"][:clip] + " …(cut)"}
+                if m.get("role") == "tool" and i < last_user and len(str(m.get("content") or "")) > clip else m
+                for i, m in enumerate(tail)]
+    while len(tail) > 2 and sum(len(str(m.get("content") or "")) for m in tail) > chars:
+        tail = tail[1:]
     first_user = next((i for i, m in enumerate(tail) if m.get("role") == "user"), 0)
-    return tail[first_user:]
+    return _tidy(tail[first_user:])
+
+
+# A provider that turns the request itself away ("Invalid request parameters", too long for its window): once
+# more with a short, plain history before the error reaches them
+REJECTED = re.compile(r"\(400\)|\(413\)|invalid request|context length|too long|maximum context|token limit", re.I)
 
 
 def opening(session):
@@ -1535,7 +1621,7 @@ def run_turn(session, user_text, action_note=None, model_note=None):
         session.messages.append({"role": "user", "content": user_text})
         new_events.append({"type": "user", "text": user_text})
 
-    pending_choices, nudged = None, False
+    pending_choices, nudged, emptied = None, False, False
     try:
         for _ in range(MAX_TOOL_ROUNDS):
             _check_budget(session)
@@ -1544,21 +1630,47 @@ def run_turn(session, user_text, action_note=None, model_note=None):
             if in_chat:  # Bulba in a chat (the doctor) or in a messenger chat (texting): their own prompt and tools
                 from mainapp.bulba import doctor, texting
                 helper = texting if session.mode == "texting" else doctor
-            request = ([{"role": "system", "content": helper.system_prompt(session) if in_chat else system_prompt(session)}]
-                       + _trimmed(session.messages))
-            message, cost = ai_client.complete_message(session.user, "bulba", request,
-                                                       tools=helper.tools() if in_chat else TOOLS,
-                                                       tool_choice="auto", max_tokens=16000)
+            system = {"role": "system", "content": helper.system_prompt(session) if in_chat else system_prompt(session)}
+            tools = helper.tools() if in_chat else TOOLS
+            try:
+                message, cost = ai_client.complete_message(session.user, "bulba", [system] + _trimmed(session.messages, clip=TOOL_CLIP),
+                                                           tools=tools, tool_choice="auto", max_tokens=16000)
+            except ai_client.AIError as e:
+                if not REJECTED.search(str(e)):
+                    raise
+                logging.getLogger(__name__).warning("Bulba's request was turned away (%s): again with a short history", e)
+                message, cost = ai_client.complete_message(session.user, "bulba",
+                                                           [system] + _trimmed(session.messages, limit=16, chars=30_000, clip=1500),
+                                                           tools=tools, tool_choice="auto", max_tokens=6000)
             session.spent += cost or 0
             calls = message.get("tool_calls") or []
             content = (message.get("content") or "").strip()
             if not calls and MODERATION.search(content) and len(content) < 400:  # the provider's filter, not Bulba
                 content = refused(session)
             if not content and not calls:
-                break  # nothing more to say; an empty assistant turn would only confuse some providers
+                said = any(e.get("type") not in ("user", "action") for e in new_events)
+                if not said and not emptied:
+                    # Nothing at all on the first try: usually a thinking model that spent its whole answer on
+                    # thinking. Once more with thinking off, before anything reaches them
+                    emptied = True
+                    logging.getLogger(__name__).warning(
+                        "Bulba's model answered with nothing (keys %s, thinking %s characters): again without thinking",
+                        sorted(message), len(str(message.get("reasoning") or "")))
+                    message, cost = ai_client.complete_message(session.user, "bulba", [system] + _trimmed(session.messages, clip=TOOL_CLIP),
+                                                               tools=tools, tool_choice="auto", max_tokens=16000,
+                                                               reasoning={"enabled": False})
+                    session.spent += cost or 0
+                    calls = message.get("tool_calls") or []
+                    content = (message.get("content") or "").strip()
+                if not content and not calls:
+                    if not said:  # never silence: a note with Try again, like any failed turn
+                        new_events.append({"type": "error", "text": "Bulba came back empty (the model wrote nothing). "
+                                                                    "Press Try again; if it keeps happening, "
+                                                                    "say it in fewer words or press Start over."})
+                    break  # nothing more to say; an empty assistant turn would only confuse some providers
             entry = {"role": "assistant", "content": content}
             if calls:
-                entry["tool_calls"] = calls
+                entry["tool_calls"] = _clean_calls(calls)  # kept as providers will accept them on the next turn
             session.messages.append(entry)
             if content:
                 new_events.append({"type": "bulba", "text": content})

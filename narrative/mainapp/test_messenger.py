@@ -78,7 +78,7 @@ class MessengerHubTests(TestCase):
             data=json.dumps({
                 "action": "send_user_message",
                 "thread_id": tid,
-                "text": "Who spent the entire quarter's budget on glass tubes?",
+                "text": "Dottore, Pantalone: who spent the entire quarter's budget on glass tubes?",
                 "generate": False,
             }),
             content_type="application/json",

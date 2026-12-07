@@ -1,0 +1,227 @@
+"""💞 The relationship matrix: events, code arithmetic and its brakes, labels, dam, wall, words (mainapp/relations.py)."""
+from django.test import SimpleTestCase
+
+from mainapp import relations as R
+
+
+def ev(event, feeler="Mara", other="Ana", quote="x"):
+    return {"feeler": feeler, "other": other, "event": event, "quote": quote}
+
+
+class EngineTests(SimpleTestCase):
+    def setUp(self):
+        self.s = R.empty()
+
+    def v(self, a="Mara", b="Ana"):
+        return R.values(self.s["pairs"][R.key(a, b)])
+
+    def known(self, a="Mara", b="Ana"):
+        """A pair past its first replies (first impressions move faster; see FirstImpressionTests)."""
+        pair = R.ensure_pair(self.s, a, b)
+        pair["since"], pair["settled"] = -100, True
+        return pair
+
+    def test_every_event_in_the_list_is_valid(self):
+        cat = R.catalog()
+        self.assertGreaterEqual(len(cat["events"]), 60)
+        for e in cat["events"].values():
+            self.assertIn(e["family"], cat["families"], e["id"])
+            self.assertIn(e["level"], (0, 1, 2, 3), e["id"])
+            self.assertTrue(all(a in R.AXES for a in e["effects"]), e["id"])
+
+    def test_starts_above_the_floor_and_routes_seed_it(self):
+        R.ensure_pair(self.s, "Mara", "Ana", {"route": "enemies"})
+        v = self.v()
+        self.assertTrue(all(x >= 3 for x in v.values()))
+        self.assertEqual(v["Ec"], 9)
+
+    def test_one_reply_moves_at_most_two_up(self):
+        R.apply_events(self.s, [ev("kept_promise", "Bo"), ev("showed_up", "Bo"), ev("sacrifice", "Bo"), ev("chose_them", "Bo")])
+        self.assertLessEqual(self.v("Bo")["Pr"], 3 + R.UP_CAP + 1)  # three while they're new
+        self.known()
+        R.apply_events(self.s, [ev("kept_promise"), ev("showed_up"), ev("sacrifice"), ev("chose_them")])
+        self.assertLessEqual(self.v()["Pr"], 3 + R.UP_CAP)
+
+    def test_closer_than_the_stage_counts_half_but_harm_counts_in_full(self):
+        self.known()
+        R.apply_events(self.s, [ev("first_kiss")])   # level close, strangers: half
+        R.apply_events(self.s, [ev("betrayal")])     # harm: full
+        v = self.v()
+        self.assertEqual(v["E"], 4)                  # +2 halved = +1
+        self.assertEqual(v["Ec"], 5)                 # +2
+
+    def test_routine_builds_slowly(self):
+        for _ in range(4):
+            R.apply_events(self.s, [ev("routine_together")])
+            R.apply_events(self.s, [ev("shared_meal", "Bo", "Ana")])
+        self.assertEqual(self.v()["Sg"], 5)            # half a step a reply (a little more while they're new)
+        self.assertEqual(self.v("Bo", "Ana")["Sg"], 8)  # a full step a reply (more while they're new)
+
+    def test_drift_back_when_left_alone(self):
+        for _ in range(3):
+            R.apply_events(self.s, [ev("argument")])
+        high = self.v()["Er"]
+        for _ in range(9):
+            R.apply_events(self.s, [])
+        self.assertLess(self.v()["Er"], high)
+
+    def test_mutual_events_move_both(self):
+        R.apply_events(self.s, [ev("shared_laugh")])
+        self.assertEqual(self.v("Ana", "Mara")["Ph"], 4)
+
+    def test_lovers_take_time_and_an_open_door(self):
+        pair = R.ensure_pair(self.s, "Mara", "Ana")
+        for a in ("E", "Pr", "Ag"):
+            pair["axes"][a]["v"] = 14
+        self.s["turn"] = 10
+        self.assertNotEqual(R.mode(pair, turn=10), "lovers")
+        pair["dam"]["gate"] = 4
+        self.assertNotEqual(R.mode(pair, turn=10), "lovers")  # too soon
+        self.assertEqual(R.mode(pair, turn=60), "lovers")
+
+    def test_the_door_moves_one_step_a_reply_forward_only(self):
+        R.apply_events(self.s, [ev("shared_vulnerability"), ev("confided_secret")])
+        self.assertEqual(self.s["pairs"][R.key("Mara", "Ana")]["dam"]["gate"], 1)
+
+    def test_debt_on_and_paid(self):
+        R.apply_events(self.s, [ev("broke_promise")])
+        self.assertTrue(self.s["pairs"][R.key("Mara", "Ana")]["dam"]["debt"])
+        R.apply_events(self.s, [ev("made_amends")])
+        self.assertFalse(self.s["pairs"][R.key("Mara", "Ana")]["dam"]["debt"])
+
+    def test_the_wall_and_the_words(self):
+        pair = R.ensure_pair(self.s, "Mara", "Ana")
+        pair["axes"]["E"]["v"] = 14
+        pair["axes"]["M"]["v"] = 13
+        self.assertEqual(R.wall(pair), [("E", "M")])
+        words = R.pair_words(self.s, "Mara", "Ana")
+        self.assertIn("provocation", words)
+        self.assertNotRegex(words, r"\d")  # no numbers for the chat model
+
+    def test_the_prompt_never_carries_the_users_own_feelings(self):
+        R.apply_events(self.s, [ev("shared_laugh")])
+        text = R.for_prompt(self.s, ["Mara"], ["Ana"])
+        self.assertIn("Mara → Ana", text)
+        self.assertNotIn("Ana → Mara", text)
+
+    def test_checking_the_models_answer(self):
+        exchange = 'Ana: "I promised, didn\'t I?" She set the key on the table.'
+        raw = {"events": [{"feeler": "Mara", "other": "Ana", "event": "kept_promise", "quote": "I promised, didn't I?"},
+                          {"feeler": "Mara", "other": "Ana", "event": "betrayal", "quote": "she stabbed him"},
+                          {"feeler": "Mara", "other": "Nobody", "event": "gift", "quote": "the key"},
+                          {"feeler": "Mara", "other": "Ana", "event": "made_up_event", "quote": "the key"}]}
+        kept = R.check_events(raw, ["Mara", "Ana"], exchange)
+        self.assertEqual([e["event"] for e in kept], ["kept_promise"])
+
+    def test_player_view_hides_sealed_feelings(self):
+        R.apply_events(self.s, [ev("noticed_attraction")])
+        view = R.public(self.s, "player", user_name="Ana")
+        mara = next(p for p in view["pairs"] if p["pair"] == "Mara→Ana")
+        self.assertTrue(mara["hidden"])
+        self.assertIsNone(mara["axes"])
+        director = next(p for p in R.public(self.s, "director", "Ana")["pairs"] if p["pair"] == "Mara→Ana")
+        self.assertIsNotNone(director["axes"])
+
+    def test_hand_set_values_hold(self):
+        R.apply_events(self.s, [ev("shared_laugh")])
+        R.set_hand(self.s, "Mara→Ana", "Ph", 15)
+        R.apply_events(self.s, [ev("insult")])
+        self.assertEqual(self.v()["Ph"], 15)
+
+
+class FirstImpressionTests(SimpleTestCase):
+    def setUp(self):
+        self.s = R.empty()
+
+    def v(self, a="Mara", b="Ana"):
+        return R.values(self.s["pairs"][R.key(a, b)])
+
+    def test_early_replies_count_more_then_the_first_impression_sticks(self):
+        R.apply_events(self.s, [ev("argument")])
+        R.apply_events(self.s, [ev("argument")])
+        early = self.v()["Er"]
+        for _ in range(R.FIRST_TURNS):
+            R.apply_events(self.s, [])
+        pair = self.s["pairs"][R.key("Mara", "Ana")]
+        self.assertTrue(pair["settled"])
+        self.assertGreater(pair["base"]["Er"], 3)  # drift now pulls back to the first impression, not to the start
+        late = R.empty()
+        late["turn"] = 50
+        R.ensure_pair(late, "Mara", "Ana")["settled"] = True
+        late["pairs"][R.key("Mara", "Ana")]["since"] = 0
+        R.apply_events(late, [ev("argument")])
+        R.apply_events(late, [ev("argument")])
+        self.assertGreater(early, R.values(late["pairs"][R.key("Mara", "Ana")])["Er"])  # the same rows count more early
+
+    def test_a_deep_feeling_takes_more_to_undo(self):
+        pair = R.ensure_pair(self.s, "Mara", "Ana")
+        pair["axes"]["Ph"]["v"] = 14
+        pair["base"]["Ph"] = 14
+        self.s["turn"] = 20
+        R.apply_events(self.s, [ev("betrayal")])
+        R.apply_events(self.s, [ev("betrayal")])
+        self.assertGreaterEqual(self.v()["Ph"], 14 - 3)  # half of what it would take from a shallow one
+
+    def test_impressions_need_a_quote_and_change_slowly(self):
+        text = "Mara: You came back. Ana: I always pay my debts."
+        raw = {"impressions": [{"who": "Mara", "of": "Ana", "text": "keeps her word", "quote": "I always pay my debts"},
+                               {"who": "Mara", "of": "Ana", "text": "made up", "quote": "not in the text"}]}
+        found = R.check_impressions(raw, ["Mara", "Ana"], text)
+        self.assertEqual(len(found), 1)
+        R.apply_events(self.s, [])
+        changed = R.apply_impressions(self.s, found)
+        self.assertEqual(changed[0]["impression"], ["", "keeps her word"])
+        self.assertIn("sees Ana as: keeps her word", R.pair_words(self.s, "Mara", "Ana"))
+        self.assertEqual(self.s["last"]["changes"][0]["impression"], ["", "keeps her word"])
+        R.apply_events(self.s, [])
+        later = [{"who": "Mara", "of": "Ana", "text": "a liar", "quote": "x"}]
+        self.assertEqual(R.apply_impressions(self.s, later), [])  # too soon to change her mind
+        self.s["turn"] += R.IMPRESSION_GAP
+        self.assertEqual(len(R.apply_impressions(self.s, later)), 1)
+
+    def test_an_impression_set_by_hand_holds(self):
+        R.set_impression(self.s, R.key("Mara", "Ana"), "secretly kind")
+        self.s["turn"] += 50
+        R.apply_impressions(self.s, [{"who": "Mara", "of": "Ana", "text": "cruel", "quote": "x"}])
+        imp = self.s["pairs"][R.key("Mara", "Ana")]["impression"]
+        self.assertEqual((imp["text"], imp["hand"]), ("secretly kind", True))
+        R.set_impression(self.s, R.key("Mara", "Ana"), "")  # back to the story
+        self.assertFalse(self.s["pairs"][R.key("Mara", "Ana")]["impression"]["hand"])
+        again = R.normalize(self.s)
+        self.assertEqual(again["pairs"][R.key("Mara", "Ana")]["impression"]["text"], "secretly kind")
+
+    def test_hidden_pairs_hide_the_impression_and_names_are_plain(self):
+        R.set_impression(self.s, R.key("Mara", "Ana"), "secretly kind")
+        page = R.public(self.s, "player", "Ana")
+        self.assertIsNone(page["pairs"][0]["impression"])
+        self.assertEqual(page["axes"]["E"]["plain"], "Desire")
+        self.assertEqual(R.public(self.s, "director", "Ana")["pairs"][0]["impression"]["text"], "secretly kind")
+
+
+class StartingPointTests(SimpleTestCase):
+    def test_an_established_couple_starts_as_lovers(self):
+        s = R.empty()
+        text = "Card: Mara. Mara and Ana have been together for three years and share a flat."
+        raw = {"pairs": [{"feeler": "Mara", "other": "Ana", "kind": "lovers", "quote": "together for three years"},
+                         {"feeler": "Ana", "other": "Mara", "kind": "committed", "quote": "made up"}]}
+        kinds = R.check_seeds(raw, [("Mara", "Ana"), ("Ana", "Mara")], text)
+        self.assertEqual(kinds, {("Mara", "Ana"): "lovers"})  # no quote, no claim
+        pair = R.seed_pair(s, "Mara", "Ana", kinds[("Mara", "Ana")])
+        self.assertEqual(R.mode(pair, turn=s["turn"]), "lovers")
+        self.assertEqual(pair["dam"]["L"], "open")
+        self.assertTrue(pair["settled"])
+        R.seed_pair(s, "Ana", "Mara", None, {"route": "enemies"})  # unknown: the card's route, as before
+        self.assertEqual(R.values(s["pairs"]["Ana→Mara"])["Ec"], 9)
+        self.assertEqual(R.public(s, "director", "Ana")["pairs"][0]["start"], "established lovers")
+
+    def test_the_cards_own_feelings_still_win(self):
+        s = R.empty()
+        pair = R.seed_pair(s, "Mara", "Ana", "friends", {"matrix": {"Pt": 12}})
+        self.assertEqual(R.values(pair)["Pt"], 12)
+        self.assertEqual(R.values(pair)["Ph"], 11)
+
+    def test_missing_pairs_by_scope(self):
+        s = R.empty()
+        R.ensure_pair(s, "Mara", "Ana")
+        self.assertEqual(R.missing_pairs(s, ["Mara", "Ilya", "Ana"], "Ana", "mine"), [("Ilya", "Ana"), ("Ana", "Mara"), ("Ana", "Ilya")])
+        self.assertEqual(len(R.missing_pairs(s, ["Mara", "Ilya", "Ana"], "Ana", "all")), 5)

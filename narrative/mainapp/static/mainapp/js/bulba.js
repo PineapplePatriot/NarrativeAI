@@ -8,8 +8,11 @@ if (window.NATomato) NATomato.watch(() => busy, 'bulba');  // 🍅 a long Bulba 
 const STAGE_LABELS = { extras: 'Extras', taste: 'How replies read', preset: 'Your preset', persona: 'You in the story',
                        character: 'Your character', story: 'Story extras', done: 'Done' };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-// Light formatting for Bulba's messages: paragraphs, **bold**, *italics*
-const fmt = t => esc(t).split(/\n{2,}/).map(p => `<p>${p.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+// Light formatting for Bulba's messages: paragraphs, **bold**, *italics*, [links](https://… or /an/app/page) (only
+// those two kinds: a link opens in a new tab, so the setup stays where it is)
+const LINK = /\[([^\]\n]{1,120})\]\((https:\/\/[^\s()<>"]+|\/[^\s()<>"]*)\)/g;
+const fmt = t => esc(t).split(/\n{2,}/).map(p => `<p>${p.replace(LINK, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
     .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>').replace(/\n/g, '<br>')}</p>`).join('');
 // Samples are written by the user's model with their preset, which may colour speech with <font color> or use
 // <b>, <i>, <span style="color:...">: show those few tags as in a chat (everything else stays escaped)
@@ -379,6 +382,9 @@ function render() {
             <button type="button" data-make-pictures>🎨 Make ${ev.moods.length} mood picture${ev.moods.length === 1 ? '' : 's'} of ${esc(ev.name)}</button>
             <small>A few cents each, on your key. About 15 seconds per picture.${ev.later_url ? ` Later is fine too: the
               <a href="${esc(ev.later_url)}" target="_blank" rel="noopener">character's page</a> has a “✨ Make the missing moods” button, or ask me in any chat.` : ''}</small><div class="progress"></div></div>`;
+        if (ev.type === 'link_card') return `<div class="link-card"><b>${esc(ev.title)}</b><div class="link-card-btns">${(ev.links || [])
+            .filter(l => /^(https:\/\/|\/)/.test(l.url || '')).map(l => `<a class="${l.primary ? 'primary' : ''}" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join('')}</div>
+            ${ev.note ? `<small>${esc(ev.note)}</small>` : ''}</div>`;
         if (ev.type === 'downloads') return `<div class="downloads">⬇ ${(ev.links || []).map(l =>
             `<a href="${esc(l.url)}" download>${esc(l.label)}</a>`).join('')}</div>`;
         if (ev.type === 'form') return basicsForm(i === types.lastIndexOf('form') && i > answeredUpTo && !busy, ev.answers);

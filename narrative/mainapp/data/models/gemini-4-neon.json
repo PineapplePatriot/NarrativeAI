@@ -1,0 +1,144 @@
+{
+  "id": "gemini-4-neon",
+  "name": "Gemini 4 Neon",
+  "match": [
+    "gemini-4-neon"
+  ],
+  "ids": {
+    "google": "gemini-4-neon",
+    "openrouter": "google/gemini-4-neon"
+  },
+  "openrouter_id_verified": true,
+  "verified": "2026-12-06",
+  "sources": [
+    "https://aistudio.google.com/docs/whats-new-gemini-4-neon",
+    "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/guides/gemini-4-neon",
+    "https://openrouter.ai/google/gemini-4-neon",
+    "https://maliangwriter.com/en/blog/gemini-4-models-fiction-test/",
+    "https://www.threads.com/@realrileybrown/post/Df7iHO8Gqyf/"
+  ],
+  "limits": {
+    "context": 1048576,
+    "output": 65536
+  },
+  "reasoning": {
+    "always_on": true,
+    "default": "high",
+    "choices": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High (the model's default)",
+      "xhigh": "Extra high"
+    },
+    "note": "Thinking levels are low, medium, high (the default) and xhigh; 'minimal' and a thinking budget are rejected. Thinking shares the output budget and is billed as output, and the default high is slow and costly for roleplay: start at low and raise it only if replies lose the thread. Extra high is for hard multi-step problems, not chat."
+  },
+  "samplers": {
+    "max_tokens": {
+      "status": "supported"
+    },
+    "reasoning_effort": {
+      "status": "supported"
+    },
+    "temperature": {
+      "status": "fixed",
+      "why": "Gemini 4 Neon ignores it (Google's guide), so it isn't sent."
+    },
+    "top_p": {
+      "status": "fixed",
+      "why": "Gemini 4 Neon ignores it (Google's guide), so it isn't sent."
+    },
+    "top_k": {
+      "status": "fixed",
+      "why": "Gemini 4 Neon ignores it (Google's guide), so it isn't sent."
+    },
+    "frequency_penalty": {
+      "status": "unused",
+      "why": "Google's guide rejects it for Neon (an error), so it isn't sent."
+    },
+    "presence_penalty": {
+      "status": "unused",
+      "why": "Google's guide rejects it for Neon (an error), so it isn't sent."
+    },
+    "stop": {
+      "status": "unverified"
+    },
+    "min_p": {
+      "status": "unverified"
+    },
+    "top_a": {
+      "status": "unverified"
+    },
+    "repetition_penalty": {
+      "status": "unverified"
+    },
+    "seed": {
+      "status": "unverified"
+    },
+    "verbosity": {
+      "status": "unused",
+      "why": "An OpenAI-only setting."
+    }
+  },
+  "style": {
+    "notes": [
+      {
+        "text": "Argon and Carbon's cheaper sibling (same family). Drier and a little sillier than Argon.",
+        "source": "user",
+        "ref": "Owner's own testing, 2026-12-06",
+        "status": "reported"
+      },
+      {
+        "text": "In a same-brief fiction test: good documentary texture and chronology, the fewest long sentences of the Gemini 4 family and good continuity, but dense sentences can still bury the action.",
+        "source": "community",
+        "ref": "Gemini 4 Neon research 2026-12-06, Maliang fiction test (one chapter, AI judges)",
+        "status": "reported"
+      },
+      {
+        "text": "A long-form writer reported a strong \"it's not this, it's that\" habit and continuity slips over many chapters.",
+        "source": "community",
+        "ref": "Gemini 4 Neon research 2026-12-06, one user report",
+        "status": "reported"
+      },
+      {
+        "text": "Google: it doesn't follow length targets, and a longer output budget doesn't make answers longer. Left on high thinking, Gemini 4 leans formal and pads transitions.",
+        "source": "official",
+        "ref": "Gemini 4 Neon research 2026-12-06, Google Cloud guide; a writing-tips page for the family",
+        "status": "reported"
+      },
+      {
+        "text": "Not marketed for fiction; few long roleplay reports yet. Treat these notes as early.",
+        "source": "community",
+        "ref": "Gemini 4 Neon research 2026-12-06",
+        "status": "reported"
+      }
+    ],
+    "probes": [
+      "It can run dry and detached: should characters show more feeling, or do you like a deadpan voice?",
+      "Is a bit of silliness welcome, or should it stay serious unless the scene is funny?",
+      "Long, layered sentences or short, clear ones?"
+    ],
+    "watch_for": [
+      "\"It's not X, it's Y\" sentences",
+      "Long dense sentences that bury what actually happens",
+      "Dry, detached delivery where the scene needs warmth or weight",
+      "Silly asides that break a serious moment",
+      "Facts drifting over a long chat (names, what already happened)",
+      "Replies much longer or shorter than asked"
+    ]
+  },
+  "starters": {
+    "back_and_forth": "argon-back-and-forth",
+    "rich_scene": "argon-rich-scene",
+    "director": "argon-director",
+    "conversation": "neon-experience-conversation",
+    "drama": "neon-experience-drama",
+    "storytelling": "neon-experience-storytelling"
+  },
+  "card": {
+    "order": 4,
+    "recommended": false,
+    "price": "$$",
+    "best_for": "Argon's cheaper sibling: same family, a drier and plainer voice, good continuity in early tests.",
+    "watch_out": "Few roleplay reports yet. Reported \"it's not X, it's Y\" habit and long dense sentences; ignores length targets. Thinking starts high (slow, pricier): the app starts it low."
+  }
+}

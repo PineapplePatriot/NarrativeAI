@@ -13,7 +13,7 @@ A key they don't have yet is entered on the Connections page only, never in a ch
 """
 from django.db import transaction
 
-JOBS = ("chat", "summary", "memory", "trackers", "translation", "emotion", "writing_tools", "voice_split")
+JOBS = ("chat", "screen", "summary", "memory", "trackers", "translation", "emotion", "writing_tools", "voice_split")
 
 
 def _connections(user):
@@ -28,9 +28,10 @@ def _by_name(user, name):
 
 def tool_read_connections(session, args):
     from mainapp import ai_client
+    from mainapp.preset_upgrade import model_label
     from users.views import _welcome_models
     user = session.user
-    conns = [{"name": c.name, "provider": c.get_provider_display(), "model": c.model, "has_key": bool(c.api_key),
+    conns = [{"name": c.name, "provider": c.get_provider_display(), "model": c.model, "model_name": model_label(c.model), "has_key": bool(c.api_key),
               "key_ends": c.key_hint} for c in _connections(user)]
     jobs = {}
     for job in JOBS:
@@ -38,13 +39,15 @@ def tool_read_connections(session, args):
         try:
             profile, model = ai_client.resolve(user, job)
             jobs[job] = {"label": info.get("label", job), "connection": profile.name, "model": model,
+                         "model_name": model_label(model),
                          "own_setting": bool(ai_client.get_task_setting(user, job).pk)}
         except ai_client.AIError as e:
             jobs[job] = {"label": info.get("label", job), "error": str(e)}
     catalog = [{"name": m["name"], "id": m["openrouter"], "price": m["price"], "best_for": m["best_for"],
                 "watch_out": m["watch_out"], "recommended": m["recommended"]} for m in _welcome_models()][:30]
     return {"connections": conns, "jobs": jobs, "models_we_know": catalog,
-            "note": "Keys are never shown and never asked for in a chat: a new key goes on the Connections page "
+            "note": "Name each model by its model_name, exactly (a model missing from models_we_know is still that "
+                    "model, never its nearest relative). Keys are never shown and never asked for in a chat: a new key goes on the Connections page "
                     "(top menu → Connections). 'new' reuses an existing connection's key."}, []
 
 

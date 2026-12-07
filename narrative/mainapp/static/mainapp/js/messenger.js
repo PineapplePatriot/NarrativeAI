@@ -979,14 +979,14 @@
         "</div>" +
         (t.is_group ? '<div class="tg-field-group"><label>👥 How the group talks</label>' +
           '<select class="tg-input" id="drwThreadGroupMode">' +
-            '<option value="conversation"' + (t.group_mode !== "lively" ? " selected" : "") + '>💬 Conversation: they answer you, and each other now and then</option>' +
+            '<option value="conversation"' + (t.group_mode !== "lively" ? " selected" : "") + '>💬 Conversation: whoever you talk to answers (others join in when it concerns them)</option>' +
             '<option value="lively"' + (t.group_mode === "lively" ? " selected" : "") + '>🎉 Lively: they talk among themselves as they like</option>' +
           "</select></div>" : "") +
         '<div class="tg-field-group">' +
           '<label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;cursor:pointer;">' +
             '<input type="checkbox" id="drwThreadLeaveOnRead" ' + (t.leave_on_read ? "checked" : "") + ' style="margin-top:3px">' +
             "<span>🙈 <b>They can leave me on read</b><br><small style=\"color:var(--tg-muted)\">Now and then, when it fits (they were busy, " +
-            "or teasing, annoyed, petty), they answer up to 5 real minutes later. Left on purpose, your message shows as Seen; busy, it stays unread.</small></span>" +
+            "or teasing, annoyed, petty), they answer up to 5 real minutes later, and their reply answers everything you sent meanwhile. Left on purpose, your message shows as Seen; busy, it stays unread. Texting again may bring them back sooner.</small></span>" +
           "</label>" +
           '<label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;cursor:pointer;margin-top:8px;">' +
             '<input type="checkbox" id="drwThreadSubtextLive" ' + (t.subtext_live ? "checked" : "") + ' style="margin-top:3px">' +
@@ -1439,7 +1439,7 @@
       '<div class="tg-start-row">' + radio("share", "true", st.share, "Yes, share story memory") + radio("share", "false", !st.share, "No, texting stands apart") + "</div>" +
       (st.share ? memoryPicker(t, st.mf, "TG.startMem(" + t.id + ", this)") : "") +
       (t.is_group ? "<p><b>👥 How should the group talk?</b></p>" +
-        '<div class="tg-start-row">' + radio("mode", "'conversation'", st.mode !== "lively", "💬 Conversation: they answer me, and each other now and then") +
+        '<div class="tg-start-row">' + radio("mode", "'conversation'", st.mode !== "lively", "💬 Conversation: whoever I talk to answers (others join in when it concerns them)") +
         radio("mode", "'lively'", st.mode === "lively", "🎉 Lively: they talk among themselves as they like") + "</div>" : "") +
       "<p><b>🙈 Realism.</b></p>" +
       '<label class="tg-start-opt' + (st.lor ? " on" : "") + '"><input type="checkbox" ' + (st.lor ? "checked" : "") +
@@ -1762,8 +1762,13 @@
         .then(function (res) {
           drop();
           if (!STATE.active_thread || STATE.active_thread.id !== res.thread.id) return;
-          STATE.active_thread = adopt(res.thread);
-          renderActiveThread();
+          if (TG._playing && TG._stopPlayback) {
+            STATE.active_thread.messages.push(res.user_message);  // ✋ cutting in: they stop, the rest is dropped
+            TG._stopPlayback();
+          } else {
+            STATE.active_thread = adopt(res.thread);
+            renderActiveThread();
+          }
           TG.replySoon();
         })
         .catch(function (err) {
@@ -2642,12 +2647,12 @@
       var full = adopt(res.thread), fresh = (full.messages || []).filter(function (m) { return m.role !== "user" && oldIds.indexOf(m.id) === -1; });
       if (res.threads) STATE.threads = res.threads;
       clearTimeout(TG._waitTimer);
-      if (full.waiting) {  // 🙈 left on read: their reply arrives on its own (we look again when it's due)
+      if (full.waiting) {  // 🙈 left on read: when it's due, their reply is written (from the chat as it is then)
         var tid = full.id;
         TG._waitTimer = setTimeout(function () {
           if (!STATE.active_thread || STATE.active_thread.id !== tid) return;
-          var before = (STATE.active_thread.messages || []).map(function (m) { return m.id; });
-          apiPost({ action: "load_thread", thread_id: tid }).then(function (r) { TG.showTurn(r, before); });
+          if (TG._busy) { TG._replyAfter = true; return; }
+          TG._dueNow = true; TG.triggerAiTurn();
         }, full.waiting * 1000 + 500);
       }
       var calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -2658,11 +2663,30 @@
       STATE.active_thread = Object.assign({}, full, { messages: shown.slice() });
       renderSidebar(); renderActiveThread();
       var typRow = document.getElementById("tgTypingRow"), typTxt = document.getElementById("tgTypingText");
-      var i = 0;
+      var i = 0, step = null;
+      // ✋ you texted while they were writing (it's already after their reply on the server) or while their bubbles
+      // play out: they stop typing, what they hadn't sent yet is dropped, and the next turn answers you
+      var lastFresh = (full.messages || []).indexOf(fresh[fresh.length - 1]);
+      var sentDuring = (full.messages || []).some(function (m, k) { return m.role === "user" && k > lastFresh && oldIds.indexOf(m.id) === -1; });
       return new Promise(function (done) {
+        var finish = function () { TG._playing = false; TG._stopPlayback = null; done(); };
+        TG._stopPlayback = function () {
+          clearTimeout(step);
+          if (typRow) typRow.classList.remove("visible");
+          TG.setTyping("");
+          var left = fresh.slice(i).map(function (m) { return m.id; });
+          i = fresh.length;
+          if (!left.length) { renderActiveThread(); return finish(); }
+          apiPost({ action: "drop_unseen", thread_id: full.id, message_ids: left }).then(function (r) {
+            if (STATE.active_thread && STATE.active_thread.id === full.id) { STATE.active_thread = r.thread; renderActiveThread(); }
+            finish();
+          }, finish);
+        };
+        TG._playing = true;
+        if (sentDuring) return TG._stopPlayback();
         (function next() {
-          if (!STATE.active_thread || STATE.active_thread.id !== full.id) { TG.setTyping(""); return done(); }
-          if (i >= fresh.length) { TG.setTyping(""); if (typRow) typRow.classList.remove("visible"); STATE.active_thread = adopt(full); renderActiveThread(); return done(); }
+          if (!STATE.active_thread || STATE.active_thread.id !== full.id) { TG.setTyping(""); return finish(); }
+          if (i >= fresh.length) { TG.setTyping(""); if (typRow) typRow.classList.remove("visible"); STATE.active_thread = adopt(full); renderActiveThread(); return finish(); }
           var m = fresh[i], len = ((m.voice && m.voice.transcript) || m.text || "").length;
           // ⌨️ how long typing this takes them: their own pace (from how they text), a little different each time;
           // the first one minus the time already spent waiting for the reply
@@ -2676,7 +2700,7 @@
           if (i === 0) typing = Math.max(1200 + Math.random() * 900, typing - (Date.now() - (TG._turnStart || Date.now())));
           if (typRow && typing > 300) { typTxt.textContent = (m.voice ? "🎤 recording a voice note…" : m.photo ? "📷 sending a photo…" : (m.sender_name ? m.sender_name + " is typing…" : TG.whoTyping(full) + "…")); typRow.classList.add("visible"); }
           TG.setTyping(m.voice ? "🎤 recording a voice note…" : m.photo ? "📷 sending a photo…" : "✍️ typing…");
-          setTimeout(function () {
+          step = setTimeout(function () {
             if (typRow) typRow.classList.remove("visible");
             if (i === fresh.length - 1) TG.setTyping("");
             if (!(STATE.active_thread.messages || []).some(function (x) { return x.id === m.id; })) STATE.active_thread.messages.push(m);
@@ -2684,7 +2708,7 @@
             i += 1;
             var who = fresh[i] && fresh[i].sender_slug, prevWho = m.sender_slug;
             // a breath before their next one; someone else answering takes longer (they read it first)
-            setTimeout(next, who && prevWho && who !== prevWho ? 1500 + Math.random() * 2500 : 350 + Math.random() * 500);
+            step = setTimeout(next, who && prevWho && who !== prevWho ? 1500 + Math.random() * 2500 : 350 + Math.random() * 500);
           }, typing);
         })();
       });
@@ -2816,13 +2840,15 @@
         TG._busy = false;
         if (TG._replyAfter && STATE.active_thread && STATE.active_thread.id === tid) { TG._replyAfter = false; TG.replySoon(); }
       };
-      var typRow = document.getElementById("tgTypingRow");
+      // 🙈 while they're ignoring you, sending again doesn't make them type (it may only bring their reply sooner)
+      var quiet = t.waiting && !TG._dueNow; TG._dueNow = false;
+      var typRow = quiet ? null : document.getElementById("tgTypingRow");
       var typTxt = document.getElementById("tgTypingText");
       if (typRow) {
         typTxt.textContent = TG.whoTyping(t) + "…";
         typRow.classList.add("visible");
       }
-      TG.setTyping("✍️ typing…");
+      if (!quiet) TG.setTyping("✍️ typing…");
       var oldIds = (t.messages || []).map(function (m) { return m.id; });
       TG._turnStart = Date.now();
       clearTimeout(TG._reactTimer);

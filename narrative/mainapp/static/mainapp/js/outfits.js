@@ -106,8 +106,9 @@
             if (mk.dataset.note) { note = prompt('What should change in this picture?'); if (!note || !note.trim()) return; }
             busy = true;
             status(mk.dataset.outfit, 'Making the picture…');
+            mk.disabled = true; mk.textContent = '…';
             try { await make(mk.dataset.outfit, mk.dataset.make, note); status(mk.dataset.outfit, 'Done.'); }
-            catch (err) { status(mk.dataset.outfit, err.message); }
+            catch (err) { status(mk.dataset.outfit, err.message); alert(err.message); }
             finally { busy = false; }
             return;
         }
