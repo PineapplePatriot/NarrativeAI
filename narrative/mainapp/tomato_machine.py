@@ -36,7 +36,8 @@ COMPOST_FOR = {"common": 1, "rare": 3, "legendary": 10}
 SEASONS = {"winter": (12, 1, 2), "spring": (3, 4, 5), "summer": (6, 7, 8), "autumn": (9, 10, 11)}
 
 # kind: oddity (a shelf of nonsense) · seed / decor (garden, stack) · skin (tomato.js SKINS has its look) ·
-# badge (by your name on the leaderboard) · trail (follows the cursor) · hat (on Bulba) · gardener (the garden)
+# badge (by your name on the leaderboard) · trail (follows the cursor) · hat (on Bulba) · gardener (the garden) ·
+# frame (around your name, in the top bar and on the leaderboard: static/js/tomato.js draws it)
 PRIZES = [
     # --- Common ---
     {"id": "bean", "tier": "common", "kind": "oddity", "emoji": "🫘", "name": "A single bean",
@@ -210,6 +211,21 @@ PRIZES += [
     {"id": "gardener_chef", "tier": "legendary", "kind": "gardener", "emoji": "👩‍🍳", "name": "Chef Marguerite",
      "note": "Retired from a very famous kitchen she won't name. One dish in four comes out fine."},
 ]
+# --- 🖼️ Frames for your name, from the standard banner ---
+PRIZES += [
+    {"id": "frame_vine", "tier": "common", "kind": "frame", "emoji": "🌿", "img": "/static/img/tomato/frames/frame_vine_card.svg", "name": "Frame: climbing vine",
+     "note": "Your name, slowly being reclaimed by the garden."},
+    {"id": "frame_tomato", "tier": "rare", "kind": "frame", "emoji": "🍅", "img": "/static/img/tomato/frames/frame_tomato_card.svg", "name": "Frame: tomato garland",
+     "note": "Two tomatoes either side, at all times. For emergencies."},
+    {"id": "frame_laurel", "tier": "rare", "kind": "frame", "emoji": "🏅", "img": "/static/img/tomato/frames/frame_laurel_card.svg", "name": "Frame: golden laurels",
+     "note": "Crowned for excellence. In what, nobody asks."},
+    {"id": "frame_lace", "tier": "rare", "kind": "frame", "emoji": "🎀", "img": "/static/img/tomato/frames/frame_lace_card.svg", "name": "Frame: Nonna's lace",
+     "note": "Off the good tablecloth. She hasn't noticed. She has noticed."},
+    {"id": "frame_starry", "tier": "legendary", "kind": "frame", "emoji": "🌙", "img": "/static/img/tomato/frames/frame_starry_card.svg", "name": "Frame: starry night",
+     "note": "A moon on one side, stars on the other, and your name twinkling in between."},
+    {"id": "frame_gilded", "tier": "legendary", "kind": "frame", "emoji": "🖼️", "img": "/static/img/tomato/frames/frame_gilded_card.svg", "name": "Frame: gilded portrait",
+     "note": "Like a painting in a very old house. Il Dattore wants to know who the sitter is."},
+]
 # --- More to wear, from the standard banner ---
 PRIZES += [
     {"id": "tomarrot", "tier": "rare", "kind": "skin", "emoji": "🥕", "img": "/static/img/tomato/skins/tomarrot.svg", "name": "Tomarrot",
@@ -293,7 +309,7 @@ for _p in PRIZES:
         _p["img"] = f"/static/img/tomato/gardeners/{_p['id']}.png"
 BY_ID = {p["id"]: p for p in PRIZES}
 STACKS = ("seed", "decor")          # you can own many
-EQUIP = ("badge", "trail", "hat", "companion")   # one of each worn at a time
+EQUIP = ("badge", "trail", "hat", "companion", "frame")   # one of each worn at a time
 
 # Banners: the standard one holds everything that isn't a banner's own; a seasonal banner runs for its month
 # (Lantern Night in November, First Snow in December), with its featured things at a rate-up: a legendary from it is a featured one half the time (and surely
@@ -553,7 +569,7 @@ def worn(score):
     for slot, pid in m["equipped"].items():
         p = BY_ID.get(pid)
         if p and slot in EQUIP and m["items"].get(pid):
-            out[slot] = pid if slot in ("trail", "companion") else p["emoji"]
+            out[slot] = pid if slot in ("trail", "companion", "frame") else p["emoji"]
     return out
 
 

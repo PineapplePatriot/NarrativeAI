@@ -15,9 +15,9 @@
     const wait = (ms) => new Promise(r => setTimeout(r, calm() ? Math.min(ms, 60) : ms));
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const TIER = { common: 'Common', rare: 'Rare', legendary: 'Legendary' };
-    const KINDS = { gardener: 'Gardeners', skin: 'Things to throw', hat: "Bulba's hats", trail: 'Cursor trails', companion: 'Companions',
+    const KINDS = { gardener: 'Gardeners', skin: 'Things to throw', hat: "Bulba's hats", trail: 'Cursor trails', companion: 'Companions', frame: 'Name frames',
                     badge: 'Badges', decor: 'Garden decorations', seed: 'Seeds', oddity: 'Oddities' };
-    const WEAR = { hat: 'Put it on Bulba', trail: 'Use it', badge: 'Wear it', companion: 'Hang it up' };
+    const WEAR = { hat: 'Put it on Bulba', trail: 'Use it', badge: 'Wear it', companion: 'Hang it up', frame: 'Wear it' };
     let state = null, busy = false;
     // 🏮 Banners: the seasonal one (while it runs) and the standard one; the one you look at is the one you pull on
     let bannerId = (() => { try { return localStorage.getItem('na-mach-banner') || ''; } catch (e) { return ''; } })();
@@ -236,7 +236,7 @@
             state = out;
             busy = false;
             paint();
-            if (T && out.results.some(r => !r.dup && ['skin', 'hat', 'trail', 'badge'].includes(prize(r.id).kind))) T.refresh();
+            if (T && out.results.some(r => !r.dup && ['skin', 'hat', 'trail', 'badge', 'frame'].includes(prize(r.id).kind))) T.refresh();
         }
     }
 

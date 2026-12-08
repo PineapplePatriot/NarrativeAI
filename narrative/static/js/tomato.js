@@ -17,6 +17,7 @@
     const CSRF = () => (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || '';
 
     // --- Skins: colours, vegetables, objects. `at`: total throws to unlock; `ach`: an achievement unlocks it ---
+    const FRAMES = ['frame_vine', 'frame_tomato', 'frame_laurel', 'frame_lace', 'frame_starry', 'frame_gilded'];
     const SKINS = [
         { id: 'tomato', name: 'Tomato', emoji: '🍅', color: '#e0352b', at: 0, kind: 'Colours' },
         { id: 'green', name: 'Green tomato', emoji: '🍅', filter: 'hue-rotate(95deg) saturate(1.2)', color: '#5aa83a', at: 25, kind: 'Colours' },
@@ -165,6 +166,18 @@
 @keyframes naTr { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: translate(var(--dx), -18px) scale(.4) rotate(90deg); } }
 @keyframes naTrDrip { from { opacity: .95; transform: none; } to { opacity: 0; transform: translateY(26px) scaleY(1.5); } }
 @keyframes naTrLeaf { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate(var(--dx), 30px) rotate(200deg); } }
+/* 🖼️ Name frames (mainapp/tomato_machine.py, kind "frame"): an ornament each side (static/img/tomato/frames), a border */
+.na-frame { position: relative; display: inline-block; padding: 0 9px; margin: 0 14px; border-radius: 999px; border: 1.5px solid var(--na-fc, #888); line-height: 1.5; }
+.na-frame::before, .na-frame::after { content: ''; position: absolute; top: 50%; width: 15px; height: 22px; margin-top: -11px; background: var(--na-fo) center / contain no-repeat; pointer-events: none; }
+.na-frame::before { left: -15px; } .na-frame::after { right: -15px; transform: scaleX(-1); }
+.na-frame.frame_vine { --na-fc: #3f9b3a; --na-fo: url(/static/img/tomato/frames/frame_vine.svg); }
+.na-frame.frame_tomato { --na-fc: #e0352b; --na-fo: url(/static/img/tomato/frames/frame_tomato.svg); }
+.na-frame.frame_laurel { --na-fc: #e8b923; --na-fo: url(/static/img/tomato/frames/frame_laurel.svg); }
+.na-frame.frame_lace { --na-fc: #ff9fb8; --na-fo: url(/static/img/tomato/frames/frame_lace.svg); border-style: dotted; border-width: 2px; }
+.na-frame.frame_starry { --na-fc: #7b8cf0; --na-fo: url(/static/img/tomato/frames/frame_starry.svg); background: linear-gradient(90deg, #1c2347, #2c2f6b); color: #eef2ff; animation: na-twinkle 3s ease-in-out infinite; }
+.na-frame.frame_gilded { --na-fc: #e8b923; --na-fo: url(/static/img/tomato/frames/frame_gilded.svg); border-width: 2.5px; box-shadow: inset 0 0 0 1px #9c7412, 0 0 6px rgba(232, 185, 35, .35); }
+@keyframes na-twinkle { 50% { box-shadow: 0 0 8px rgba(123, 140, 240, .6); } }
+@media (prefers-reduced-motion: reduce) { .na-frame.frame_starry { animation: none; } }
 .na-tom-img { display: inline-block; width: 1.2em; height: 1.2em; object-fit: contain; vertical-align: -.25em; }
 .na-tr-snow { color: #ffffff; text-shadow: 0 0 4px rgba(120, 180, 255, .9); font-size: 13px; animation-name: naTrSnow; animation-duration: 1.6s; }
 @keyframes naTrSnow { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate(var(--dx), 38px) rotate(180deg); } }
@@ -561,6 +574,9 @@
         if (worn.hat) root.style.setProperty('--na-bulba-hat', JSON.stringify(worn.hat)); else root.style.removeProperty('--na-bulba-hat');
         root.classList.toggle('na-hatted', !!worn.hat);
         trail = TRAILS[worn.trail] || null;
+        const framed = () => document.querySelectorAll('.na-username').forEach(el => {  // 🖼️ a frame around your name
+            el.classList.remove('na-frame', ...FRAMES); if (FRAMES.includes(worn.frame)) el.classList.add('na-frame', worn.frame); });
+        if (document.body) framed(); else addEventListener('DOMContentLoaded', framed);
         if (document.body) companion(worn.companion); else addEventListener('DOMContentLoaded', () => companion(worn.companion));
     }
     addEventListener('pointermove', (e) => {
