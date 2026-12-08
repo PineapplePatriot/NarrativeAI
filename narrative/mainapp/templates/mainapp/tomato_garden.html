@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=9">
   <link rel="stylesheet" href="{% static 'css/base.css' %}?v=5">
   <link rel="stylesheet" href="{% static 'mainapp/css/tomato_pit.css' %}?v=6">
-  <link rel="stylesheet" href="{% static 'mainapp/css/tomato_garden.css' %}?v=30">
+  <link rel="stylesheet" href="{% static 'mainapp/css/tomato_garden.css' %}?v=32">
 </head>
 <body class="na-body">
 {% include "partials/topbar.html" with active="garden" %}
@@ -55,6 +55,10 @@
       <div class="pit-box-head"><h2>🏘️ The neighbours</h2><span class="muted" id="gLetterCount"></span></div>
       <div id="gVillage"></div>
     </section>
+    <section class="pit-box g-tales-box" aria-label="Story orders">
+      <div class="pit-box-head"><h2>📜 Story orders</h2><span class="muted" id="gTalesNote"></span></div>
+      <div id="gTales"></div>
+    </section>
     <section class="pit-box g-forest-box" aria-label="The gloomy forest" hidden>
       <div class="pit-box-head"><h2>🍄 The gloomy forest</h2><span class="muted">past the orchard</span></div>
       <div id="gForest"></div>
@@ -93,6 +97,6 @@
     </section>
   </div>
 </div>
-<script src="{% static 'mainapp/js/tomato_garden.js' %}?v=45"></script>
+<script src="{% static 'mainapp/js/tomato_garden.js' %}?v=46"></script>
 </body>
 </html>

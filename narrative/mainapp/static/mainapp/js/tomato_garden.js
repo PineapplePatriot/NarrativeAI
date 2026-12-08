@@ -1452,6 +1452,7 @@
         paintVillage();
         paintForest();
         paintLab();
+        paintTales();
         paintCrafts();
         paintFair();
         paintBadges();
@@ -1702,6 +1703,37 @@
         }
         box.innerHTML = html;
     }
+    // 📜 Story orders (mainapp/tomato_tales.py): a neighbour's small story, three chapters, one order each
+    function paintTales() {
+        const box = $('gTales'), t = st.tales;
+        if (!box || !t) return;
+        $('gTalesNote').textContent = `${t.done.length} of ${t.total} told`;
+        let html = '';
+        if (t.now) {
+            const n = t.now, all = n.needs.every(x => x.have);
+            html += `<div class="g-tale"><div class="g-tale-head"><span class="e">${esc(n.emoji)}</span><div><b>${esc(n.title)}</b>
+                <small class="muted">${esc(n.name)} · chapter ${n.chapter} of ${n.chapters}</small></div></div>
+                <div class="g-tale-pips">${Array.from({ length: n.chapters }, (_, i) => `<i class="${i < n.chapter - 1 ? 'done' : i === n.chapter - 1 ? 'now' : ''}"></i>`).join('')}</div>`;
+            if (n.waiting) html += '<p class="muted g-small">That chapter is done. The next one starts tomorrow: a story needs a little time to happen.</p>';
+            else html += `<p class="g-tale-said"><i>${esc(n.said)}</i></p>
+                <ul class="g-tale-needs">${n.needs.map(x => `<li class="${x.have ? 'ok' : ''}">${x.have ? '✓' : '○'} ${x.kind === 'crop' ? cropImg(x.id, 16) + ' ' : x.kind === 'bouquet' ? '💐 ' : '🍲 '}${esc(x.what)}</li>`).join('')}</ul>
+                <button type="button" class="na-btn" data-tale="give" ${all ? '' : 'disabled'}>📜 Hand it over</button>
+                ${all ? '' : '<small class="muted"> Crops from the shelf, dishes from the pantry, bouquets from the vase. No hurry: it waits.</small>'}`;
+            html += '</div>';
+        } else {
+            html += `<p class="muted g-small">Once a neighbour likes you a little (${t.start_hearts} hearts), they'll ask a favour that turns into a story: three chapters, one order each.${t.done.length >= t.total ? ' You\'ve heard them all.' : ''}</p>`;
+        }
+        if (t.done.length) html += `<details class="g-tale-done"><summary>Told (${t.done.length})</summary>${t.done.map(d =>
+            `<p class="g-small"><b>${esc(d.emoji)} ${esc(d.title)}</b> <span class="muted">${esc(d.ending)}</span></p>`).join('')}</details>`;
+        box.innerHTML = html;
+    }
+    $('gTales')?.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-tale]');
+        if (!b) return;
+        b.disabled = true;
+        try { take(await call({ action: 'tale_give' })); }
+        catch (err) { if (window.NADialog) NADialog.alert(err.message); b.disabled = false; }
+    });
     // 🧪 Il Dattore's experiment field (mainapp/tomato_lab.py): his journal of crosses
     function paintLab() {
         const box = $('gLab'), l = st.lab || {};

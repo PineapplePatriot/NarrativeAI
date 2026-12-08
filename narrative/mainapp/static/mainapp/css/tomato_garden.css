@@ -294,3 +294,20 @@
 .g-mood { margin: 6px 0; }
 .g-mood.happy b { color: #ff7aa8; }
 .g-mood.sulky b { color: #9aa3b2; }
+
+/* 📜 Story orders */
+.g-tale { padding: 10px; border: 1px solid rgba(148, 163, 184, .2); border-radius: 12px; background: rgba(255, 255, 255, .03); }
+.g-tale-head { display: flex; gap: 8px; align-items: center; }
+.g-tale-head .e { font-size: 1.6rem; }
+.g-tale-head > div { display: flex; flex-direction: column; }
+.g-tale-pips { display: flex; gap: 4px; margin: 8px 0; }
+.g-tale-pips i { flex: 1; height: 4px; border-radius: 999px; background: rgba(148, 163, 184, .25); }
+.g-tale-pips i.done { background: #86cf5e; }
+.g-tale-pips i.now { background: #f5cf3a; }
+.g-tale-said { margin: 6px 0; line-height: 1.45; }
+.g-tale-needs { list-style: none; padding: 0; margin: 6px 0 10px; display: flex; flex-direction: column; gap: 3px; font-size: .9rem; }
+.g-tale-needs li.ok { color: #86cf5e; }
+.g-tale-needs .g-ci { image-rendering: pixelated; vertical-align: -3px; }
+.g-tale-done { margin-top: 8px; }
+.g-tale-done summary { cursor: pointer; opacity: .8; }
+.g-tale > small { display: block; margin-top: 6px; }

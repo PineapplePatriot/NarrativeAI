@@ -827,6 +827,8 @@ def _locked(user, fn):
         _aura_tick(g, m)
         from mainapp import tomato_village as V
         V.tick(g, m)
+        from mainapp import tomato_tales as TA
+        TA.tick(g, m)
         from mainapp import tomato_fair as F
         F.tick(g, m)
         from mainapp import tomato_forest as FO
@@ -931,6 +933,9 @@ def act(user, body):
         if action == "help_visitor":
             return _locked(user, lambda g, m: V.help_visitor(g, m))
         return _locked(user, lambda g, m: V.read_letters(g))
+    if action == "tale_give":  # 📜 a story order's chapter (mainapp/tomato_tales.py)
+        from mainapp import tomato_tales as TA
+        return _locked(user, lambda g, m: TA.give(g, m))
     if action in ("forage", "dragon"):  # 🍄 the gloomy forest and its dragon (mainapp/tomato_forest.py)
         from mainapp import tomato_forest as FO
         if action == "forage":
@@ -1040,7 +1045,7 @@ def public(score):
     return {"crafts": crafts, "bouquets": crafts["vase"], "fair": F.public(g),"cols": COLS, "rows": rows(g), "tiles": tiles,
             "areas": [{"id": k, "name": a["name"], "emoji": a["emoji"], "cols": a["cols"], "rows": a.get("rows") or rows(g),
                        "grow": a.get("grow", 0), "trees": bool(a.get("trees")), "shade": bool(a.get("shade")), "lab": bool(a.get("lab"))} for k, a in AREAS.items() if area_open(g, k)], "house": H.public(g, m), "basket": basket, "compost": m["compost"],
-            "kitchen": K.public(g), "village": V.public(g), "forest": __import__("mainapp.tomato_forest", fromlist=["public"]).public(g, m), "lab": _LAB.public(g), "awards": __import__("mainapp.tomato_awards", fromlist=["public"]).public(g, m),
+            "kitchen": K.public(g), "village": V.public(g), "forest": __import__("mainapp.tomato_forest", fromlist=["public"]).public(g, m), "lab": _LAB.public(g), "tales": __import__("mainapp.tomato_tales", fromlist=["public"]).public(g, m), "awards": __import__("mainapp.tomato_awards", fromlist=["public"]).public(g, m),
             "gardeners": [{"id": pid, "about": GARDENERS[pid]} for pid in crew(m)],
             "crews": {a: [{"id": pid, "about": GARDENERS[pid]} for pid in crew(m, a)] for a in AREAS if area_open(g, a)},
             "shed": [{"id": pid, "about": about} for pid, about in GARDENERS.items()
