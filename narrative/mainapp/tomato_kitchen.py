@@ -206,6 +206,8 @@ def cook(g, m, needs):
     from mainapp import tomato_village as V
     if V.friend(g, "mirela"):  # 🥖 Mirela's tricks: a quarter faster
         minutes = max(1, minutes * 3 // 4)
+    if (m or {}).get("items") and G._anywhere(m, "gardener_beaver"):  # 🦫 Bertram's firewood: a quarter faster again
+        minutes = max(1, minutes * 3 // 4)
     g["pot"] = {"needs": needs, "recipe": _match(needs), "ready": int(G._now() + minutes * 60), "fine": fine}
     G._log(g, f"🍲 Into the pot: {G.describe(needs)}" + (f" ({fine} fine)" if fine else "") + f". Ready in {minutes} minutes.")
 
@@ -268,7 +270,8 @@ def collect(g, m, stir=None):
     from mainapp import tomato_house as H
     stirred = int(stir) if str(stir).isdigit() else 0
     fine = (bool(pot.get("fine")) or stirred >= STIR_ROUNDS
-            or (H.has(g, "spice_rack") and random.SystemRandom().random() < 1 / 3))  # 🧂
+            or (H.has(g, "spice_rack") and random.SystemRandom().random() < 1 / 3)  # 🧂
+            or ((m or {}).get("items") and G._anywhere(m, "gardener_chef") and random.SystemRandom().random() < 1 / 4))  # 👩‍🍳
     if g["pantry"].get(rid, 0) < PANTRY_MAX:
         g["pantry"][rid] = g["pantry"].get(rid, 0) + 1
         if fine:

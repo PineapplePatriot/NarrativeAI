@@ -10315,6 +10315,39 @@ for _name in [n for n in dir(BulbaTests) if n.startswith("test_")]:
 
 
 class GardenCrewTests(TomatoMachineTests):
+    def test_the_newer_gardeners_do_their_jobs(self):
+        from unittest import mock
+        from mainapp import tomato_garden as G, tomato_machine as M
+        self.assertEqual({M.BY_ID[p]["tier"] for p in ("gardener_kid", "gardener_hedgehog", "gardener_bees", "gardener_owl", "gardener_chef")},
+                         {"common", "rare", "legendary"})
+        m = M._state(self.score)
+        m["items"].update({"gardener_kid": 1, "gardener_bees": 1})
+        m["crew"] = ["gardener_kid", "gardener_bees"]
+        self.assertAlmostEqual(G.growth("seed_carrot", m), 1.10)  # Pip's small can
+        self.assertAlmostEqual(G.growth("seed_rose", m), 1.50)  # and Ottilie's bees, for flowers
+        g = G._state(self.score)
+        g["tiles"]["0,0"] = {"kind": "plant", "seed": "seed_rose", "at": 0, "boost": 0}
+        G._harvest(g, m, "0,0", rng=self.Rolls(.99, .1))  # no mutation; 1 in 3: honey
+        self.assertEqual(g["shelf"].get("honey"), 1)
+        m["items"]["gardener_hedgehog"] = 1
+        m["crew"] = ["gardener_hedgehog"]
+        before = m["items"].get("seed_tomato", 0)
+        g["tiles"]["0,0"] = {"kind": "plant", "seed": "seed_carrot", "at": 0, "boost": 0}
+        G._harvest(g, m, "0,0", rng=self.Rolls(.99, .1))  # 1 in 6: a seed in the hedge
+        self.assertEqual(m["items"]["seed_tomato"], before + 1)
+        m["items"]["gardener_owl"] = 1
+        m["crew"] = ["gardener_owl"]
+        g["tiles"]["0,0"] = {"kind": "plant", "seed": "seed_tomato", "at": 0, "boost": 0}
+        self.enterContext(mock.patch.object(G, "MUTATION_ODDS", 20))
+        with mock.patch.object(G, "_night", return_value=True):
+            G._harvest(g, m, "0,0", rng=self.Rolls(.08, .9))
+            self.assertIsNotNone(g.get("mutation"))  # 2 in 20 at night
+        with mock.patch.object(G, "_night", return_value=False):
+            g["tiles"]["0,0"] = {"kind": "plant", "seed": "seed_tomato", "at": 0, "boost": 0}
+            g["mutation"] = None
+            G._harvest(g, m, "0,0", rng=self.Rolls(.08, .9))
+            self.assertIsNone(g["mutation"])  # 1 in 20 by day
+
     def test_their_own_gardener_from_the_start(self):
         from mainapp import tomato_garden as G, tomato_machine as M
         self.score.machine = {"items": {}}

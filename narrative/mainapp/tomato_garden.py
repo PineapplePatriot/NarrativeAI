@@ -115,6 +115,13 @@ GARDENERS = {
     "gardener_witch": "Every second harvest gives the seed back. Nobody knows the song.",
     "gardener_death": "Every third harvest brings three extra compost: he collects his dues, very politely.",
     "gardener_babbo": "Once a day he leaves a present in the shed: a packet of seeds, wrapped badly, with love.",
+    # 🎰 the standard banner's newer ones, at every rarity (tomato_machine.PRIZES)
+    "gardener_kid": "Plants grow 10% faster: Pip waters them with a very small can, very often.",
+    "gardener_hedgehog": "1 in 6 harvests turns up a seed in the hedge (into the basket): Mr. Prickles roots about.",
+    "gardener_bees": "Flowers grow 40% faster, and 1 in 3 flower harvests puts a jar of honey on the shelf.",
+    "gardener_beaver": "Chops wood for the stove: dishes cook 25% faster (from whichever place he works in).",
+    "gardener_owl": "After dark (10 p.m. to 6 a.m.), mutations are twice as likely where Professor Hoot keeps watch.",
+    "gardener_chef": "One dish in four comes out fine, whatever went in (from whichever place she works in).",
     "gardener_mine": "Tomatoes grow 15% faster: they're its favourite. (Yours from the start; dress it up below.)",
 }
 ORDERS_OPEN = 3
@@ -358,6 +365,13 @@ def working_at(m, pid):
     return next((area for area in AREAS if pid in crew(m, area)), None)
 
 
+def _night(now=None):
+    """🦉 10 p.m. to 6 a.m. (the server's local time)."""
+    import datetime
+    hour = datetime.datetime.fromtimestamp(now or _now(), tz=timezone.get_current_timezone()).hour
+    return hour >= 22 or hour < 6
+
+
 def _has(m, pid, area="home"):
     if pid in GARDENERS:  # a gardener helps only while at work, and only in the place they work
         return pid in crew(m, area)
@@ -371,6 +385,10 @@ def _anywhere(m, pid):
 def growth(seed, m, area="home"):
     """How fast a crop grows with the gardeners at work there: Grandpa Pomodoro for everything, theirs for tomatoes."""
     speed = 1.25 if _has(m, "gardener_farmer", area) else 1.0
+    if _has(m, "gardener_kid", area):
+        speed += .10
+    if base(seed) in FLOWERS and _has(m, "gardener_bees", area):
+        speed += .40
     if base(seed) == "seed_tomato" and _has(m, MINE, area):
         speed += MINE_TOMATO
     return speed
@@ -564,6 +582,8 @@ def _harvest(g, m, key, by="", rng=None):
     area = split_key(key)[0]
     got = crop["compost"] + (1 if _has(m, "gardener_frog", area) else 0) + K.boost(g, "compost") + near["compost"]  # 🍞 🛒
     import random
+    if _has(m, "gardener_owl", area) and _night():  # 🦉 after dark, strange things are likelier
+        near = {**near, "mutation": near["mutation"] * 2}
     odd = _mutate(g, m, tile["seed"], rng, near)
     if odd and not odd["rare"]:
         got *= 3
@@ -588,6 +608,13 @@ def _harvest(g, m, key, by="", rng=None):
         _log(g, f"(The shelf is full of {crop['name'].lower()}s: that one went straight to the compost.)")
     elif near["extra"] and (rng or random.SystemRandom()).random() < near["extra"] and _shelve(g, base(tile["seed"])):
         _log(g, f"🌾 Nothing got pecked: a second {crop['name'].lower()} went on the shelf.")
+    roll = (rng or random.SystemRandom()).random
+    if base(tile["seed"]) in FLOWERS and _has(m, "gardener_bees", area) and roll() < 1 / 3 and _shelve(g, "honey"):
+        _log(g, "🍯 Ottilie's bees were busy: a jar of honey on the shelf.")
+    if _has(m, "gardener_hedgehog", area) and roll() < 1 / 6:  # 🦔
+        found = (rng or random.SystemRandom()).choice(EVERYDAY)
+        m["items"][found] = m["items"].get(found, 0) + 1
+        _log(g, f"🦔 Mr. Prickles found {CROPS[found]['name'].lower()} seeds in the hedge. Into the basket.")
     if base(tile["seed"]) in FLOWERS and "beehive" in near["by"] and _shelve(g, "honey"):  # 🐝
         _log(g, "🍯 The bees were busy: a jar of honey on the shelf.")
     return got

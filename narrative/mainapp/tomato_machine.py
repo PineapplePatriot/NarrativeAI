@@ -195,6 +195,21 @@ PRIZES = [
     {"id": "companion_globe", "tier": "rare", "kind": "companion", "emoji": "🌨️", "name": "Corner snow globe", "banner": "winter",
      "note": "A tiny snow globe sits in the corner of every page. Tap it, and it snows."},
 ]
+# --- 🧑‍🌾 More gardeners on the standard banner, at every rarity (what they do: tomato_garden.GARDENERS) ---
+PRIZES += [
+    {"id": "gardener_kid", "tier": "common", "kind": "gardener", "emoji": "🧒", "name": "Pip, aged seven",
+     "note": "Waters everything with a tiny can. Plants grow a little faster. Pip's own idea."},
+    {"id": "gardener_hedgehog", "tier": "common", "kind": "gardener", "emoji": "🦔", "name": "Mr. Prickles",
+     "note": "Roots about in the hedge and comes back with seeds. Do not pat against the grain."},
+    {"id": "gardener_bees", "tier": "rare", "kind": "gardener", "emoji": "🐝", "name": "Ottilie the beekeeper",
+     "note": "Flowers grow faster around her, and her bees bring honey home."},
+    {"id": "gardener_beaver", "tier": "rare", "kind": "gardener", "emoji": "🦫", "name": "Bertram the beaver",
+     "note": "Chops firewood for the kitchen stove. Dishes cook faster. The fence is a little shorter."},
+    {"id": "gardener_owl", "tier": "rare", "kind": "gardener", "emoji": "🦉", "name": "Professor Hoot",
+     "note": "Keeps watch at night. After dark, mutations are twice as likely where he works."},
+    {"id": "gardener_chef", "tier": "legendary", "kind": "gardener", "emoji": "👩‍🍳", "name": "Chef Marguerite",
+     "note": "Retired from a very famous kitchen she won't name. One dish in four comes out fine."},
+]
 # --- More to wear, from the standard banner ---
 PRIZES += [
     {"id": "trail_notes", "tier": "rare", "kind": "trail", "emoji": "🎵", "name": "Cursor trail: music notes",

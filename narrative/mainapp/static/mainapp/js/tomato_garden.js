@@ -253,6 +253,14 @@
                 '..rrrrrrrr..', '....wwwwRr..', '.b.wwwwwwwb.', '..bwwkwwwb..', '..wwwwwwww..', '..wwwkwwww..', '...wwwwww...'],
         gardener_babbo: ['.......w..', '....rrrr..', '...rrrrr..', '..rrrrrr..', '.wwwwwwww.', '..ssssss..', '..skssks..', '.wwssssww.',
                 '.wwwwwwww.', '..wwwwww..', '.rrwwwwrr.', 'srrrrrrrrs', '.kkkyykkk.', '.rrrrrrrr.'],
+        // 🎰 The newer standard-banner gardeners: Pip (a yellow cap, a striped shirt), Mr. Prickles (a hedgehog),
+        // Ottilie (a beekeeper's veil), Bertram (a beaver with a flat tail), Professor Hoot (an owl), Chef Marguerite (a toque)
+        gardener_kid: ['...yyyy...', '..yyyyyyY.', '..ssssss..', '..skssks..', '..smsssm..', '...ssss...', '..rwrwrw..', '.srwrwrws.', '..rwrwrw..'],
+        gardener_hedgehog: ['...T.T.T..', '..TtTtTtT.', '.TtTtTtTtT', '.TtTtTtzzz', 'TtTtTtzkzz', 'TtTtTtzzzk', '.tTtTtzzz.', '..zzzzzz..'],
+        gardener_bees: ['...hhhh...', '.hhhhhhhh.', '..nnnnnn..', '..nksskn..', '..nssssn..', '..nnnnnn..', '..cccccc..', '.cccyyccc.', 'sccyyyyccs', '.cccccccc.'],
+        gardener_beaver: ['..t....t..', '.tttttttt.', '.tkttttkt.', '..ttkktt..', '..ttwwtt..', '.tttttttt.', 'tttzzzzttT', '.ttzzzzTTT', '.tttttt.TT'],
+        gardener_owl: ['.B......B.', '.BbbbbbbB.', 'bwwwbbwwwb', 'bwkwbbwkwb', 'bwwwoowwwb', '.bbbbobbb.', '.bhhhhhhb.', 'bbhzhzhhbb', '.bhhhhhhb.', '..bbbbbb..'],
+        gardener_chef: ['...wwww...', '..wwwwww..', '..wwwwww..', '..cccccc..', '.nssssssn.', '.nskssksn.', '..ssssss..', '..rrrrrr..', '.wwwkwwww.', 'swwwkwwwws', '.wwwwwwww.'],
         // 🏡 The cottage's visitors: Il Dattore (pale teal hair, a dark mask across the eyes, a long white coat with dark
         // feathers at the collar) and Pantaleone (black hair with a violet streak, little glasses, a fur collar, a
         // black coat lined in violet, a gold coin pin)
@@ -306,6 +314,12 @@
         gardener_witch: [['..pp..pp..', '..kk..kk..'], ['...pp.pp..', '...kk.kk..']],
         gardener_death: [['.n.k..k...', '.n.k..k...'], ['.n..k.k...', '.n..k.k...']],
         gardener_babbo: [['..rr..rr..', '..kk..kk..'], ['...rr.rr..', '...kk.kk..']],
+        gardener_kid: [['..uu..uu..', '..kk..kk..'], ['...uu.uu..', '...kk.kk..']],
+        gardener_hedgehog: [['..b....b..', '..b....b..'], ['...b..b...', '...b..b...']],
+        gardener_bees: [['..cc..cc..', '..kk..kk..'], ['...cc.cc..', '...kk.kk..']],
+        gardener_beaver: [['..T....T..', '.TT...TT..'], ['...T..T...', '..TT.TT...']],
+        gardener_owl: [['...o..o...', '..oo..oo..'], ['...o..o...', '..oo..oo..']],
+        gardener_chef: [['..kk..kk..', '..kk..kk..'], ['...kk.kk..', '...kk.kk..']],
         visitor_dattore: [['..kk..kk..', '..kk..kk..'], ['...kk.kk..', '...kk.kk..']],
         visitor_pantaleone: [['..kk..kk..', '..PP..PP..'], ['...kk.kk..', '...PP.PP..']],
     };
@@ -426,6 +440,17 @@
                          'I collect only what is due. Compost, mostly.'],
         gardener_babbo: ['Ho ho... no. Buon Natale!', 'Not that one. The other one. The better-dressed one.',
                          'A present for the shed. Do not shake it.', 'Mamma mia, this soil is frozen.', 'Panettone after the harvest, sì?'],
+        gardener_kid: ['I watered it. And that one. And me.', 'Is it ready? Is it ready now?', 'I found a worm! His name is Kevin.',
+                       'When I grow up I want to be a pumpkin.', 'This one is my favourite. No, THIS one.'],
+        gardener_hedgehog: ['*snuffle snuffle*', '*rustles in the hedge*', '*sneezes at a dandelion*', '*finds a beetle, looks very pleased*'],
+        gardener_bees: ['Calm hands, calm bees.', 'Mind the lavender. The girls are working.', 'Bees don’t sting the polite ones. Mostly.',
+                        'Every flower is somebody’s lunch.', 'Bzz. Sorry. Habit.'],
+        gardener_beaver: ['Wood for the stove. Wood for the fence. Wood for me.', 'That plank was asking for it.', 'Dam fine weather.',
+                          'I could build you a shed. Or a dam. Mostly a dam.', '*chews thoughtfully*'],
+        gardener_owl: ['Hoo. Hoo-hoo. (Footnote.)', 'Statistically, strange things grow at night.', 'I have read every book on turnips. Twice.',
+                       'Do lower your voice. The moon is thinking.', 'A mutation is merely a plant with ambition.'],
+        gardener_chef: ['Taste. Always taste.', 'A tomato this ripe deserves respect.', 'In my kitchen we said “oui, chef”. Here, “oui, Bulba”.',
+                        'Salt, love, and a hot pan.', 'Basil goes in last. Last!'],
         visitor_dattore: ['Hm. This wall would be improved by a small reactor.', 'Do not touch the lightning rod. It bites.',
                           'Measure twice, cut once, electrify thrice.', 'Pantaleone calls it “a cottage”. I call it “phase one”.',
                           'Hand me the screwdriver. No, the other screwdriver. The one that hums.'],
@@ -478,6 +503,46 @@
             drag: ['Mamma mia! Not the sleigh way!', 'Too much panettone, eh? Heavy!', 'Ho ho — HO!'],
             drop: ['Bene, bene.', 'A good chimney spot. If there were a chimney.', 'I leave a present here later, sì?'],
             wave: ['Ciao! Come in, it\'s cold!', 'Presents in the shed!', 'Buon giorno! Or sera. Whatever!'],
+        },
+        gardener_kid: {
+            pet: ['Hehehe!', 'Again! Again!', 'Do it to Mr. Prickles too!', 'I was good today. Mostly.', 'Can I have a sweet now?', '*giggles*'],
+            drag: ['Wheee! Higher!', 'I can fly!', 'Weeee!'],
+            drop: ['Again!', 'That was the BEST.', 'I’m going to water this bit now.'],
+            wave: ['Hiii!', 'Look what I found!', 'Come and play!'],
+        },
+        gardener_hedgehog: {
+            pet: ['*happy snuffle*', '*curls up a little, uncurls*', '*tiny squeak*', '*leans into the pat (carefully)*', '*sniffs your finger*', '♥'],
+            drag: ['*curls into a ball*', '*indignant squeak*', '*becomes a spiky ball*'],
+            drop: ['*uncurls slowly*', '*sniffs the new spot*', '*trundles off*'],
+            wave: ['*pokes nose out of the hedge*', '*squeak?*', '*waves a very small paw*'],
+        },
+        gardener_bees: {
+            pet: ['Gently, gently. The bees are watching.', 'Oh! Thank you, dear.', 'You’ve a calm hand. Bees like that.',
+                  'Mind the veil, love.', 'That’s sweeter than honey.', 'Bzz. (That’s bee for “thanks”.)'],
+            drag: ['Oh my! The hive!', 'Steady, steady!', 'The bees won’t like this.'],
+            drop: ['Lovely clover here.', 'The girls will find me.', 'A nice sunny spot.'],
+            wave: ['The honey’s nearly ready!', 'Yoo-hoo!', 'The bees are asking after you.'],
+        },
+        gardener_beaver: {
+            pet: ['*proud tail slap*', 'Heh. Thanks, mate.', 'Mind the teeth.', 'Good grip you’ve got. Ever chopped wood?',
+                  '*happy chattering*', 'I’d build you a dam for that.'],
+            drag: ['Oi! My tail!', 'Put me down, I’ve got logs to do!', 'Whoa, whoa!'],
+            drop: ['Good wood round here.', 'I’ll build something here.', 'Right. Where’s a tree?'],
+            wave: ['Firewood’s stacked!', 'Oi! Come see the woodpile!', '*slaps tail for attention*'],
+        },
+        gardener_owl: {
+            pet: ['Hoo! Most irregular. Do continue.', 'A pat. How… scholarly.', 'Mind the feathers. They are alphabetised.',
+                  'I shall note this in my journal.', '*ruffles, pleased*', 'Hoo-hoo. Quite.'],
+            drag: ['Hoo! I can fly, you know!', 'Unhand me, I am a professor!', 'This is not how flight works!'],
+            drop: ['A fine vantage point.', 'Adequate. Very adequate.', 'Hoo. I shall observe from here.'],
+            wave: ['Hoo? Hoo-hoo?', 'Still awake? Good.', 'The night is young. Come.'],
+        },
+        gardener_chef: {
+            pet: ['Merci, chéri.', 'Ah! Like a soufflé, you are gentle.', 'Hands like that should be cooking.',
+                  'Mind the toque. It is older than you.', 'Bon. Now wash your hands.', 'Oui, oui. Enough, back to work.'],
+            drag: ['Non non non! My toque!', 'Careful! The sauce!', 'Mon dieu!'],
+            drop: ['Bon. A new station.', 'I can work anywhere. I have worked in Paris.', 'Hm. Closer to the basil. Good.'],
+            wave: ['Dinner is ready! Nearly!', 'Taste this! Come!', 'Allez, allez!'],
         },
         visitor_dattore: {
             pet: ['Do not touch the specimen.', 'Curious. Your hand is warmer than average. Noted.', 'Hm. A friendly gesture. Unnecessary.',
@@ -621,10 +686,10 @@
     }
     const bits = [];  // droplets, notes, sparks
     function act(w) {
-        const n = { gardener_farmer: 5, gardener_witch: 2, gardener_robot: 3, gardener_frog: 0, gardener_death: 2, gardener_babbo: 4, visitor_dattore: 3, gardener_mine: 3 }[w.id] || 0;
+        const n = { gardener_farmer: 5, gardener_witch: 2, gardener_robot: 3, gardener_frog: 0, gardener_death: 2, gardener_babbo: 4, visitor_dattore: 3, gardener_mine: 3, gardener_kid: 3, gardener_bees: 3, gardener_beaver: 2, gardener_owl: 1, gardener_chef: 2 }[w.id] || 0;
         for (let i = 0; i < n; i++) bits.push({ x: w.x + (w.flip ? -6 : 6), y: w.y - 10, vx: (Math.random() - .5) * 8 + (w.flip ? -8 : 8),
-            vy: -10 - Math.random() * 8, life: 1, kind: w.id === 'gardener_farmer' || w.id === 'gardener_mine' ? 'drop' : w.id === 'gardener_witch' ? 'note' : w.id === 'gardener_death' ? 'wisp' : w.id === 'gardener_babbo' ? 'snow' : 'spark' });
-        if (w.id === 'gardener_frog') w.hop = 1;
+            vy: -10 - Math.random() * 8, life: 1, kind: w.id === 'gardener_farmer' || w.id === 'gardener_mine' || w.id === 'gardener_kid' ? 'drop' : w.id === 'gardener_witch' ? 'note' : w.id === 'gardener_death' ? 'wisp' : w.id === 'gardener_babbo' ? 'snow' : 'spark' });
+        if (w.id === 'gardener_frog' || w.id === 'gardener_hedgehog' || w.id === 'gardener_kid') w.hop = 1;
         if (Math.random() < .3) { w.say = workLine(w); w.sayFor = 3.2; }
     }
     // 👋 Left alone for a while (no pointer, no keys), the gardeners wave at the screen now and then
