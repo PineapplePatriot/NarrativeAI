@@ -92,8 +92,8 @@ profile, and **?** (a tour of the page, or "What's this?": click anything to hav
   Bulba Watch noticed something), BG (background), Music (▶ plays it), Edit (the character).
 - Tracker strip above the messages: where and when the scene is, the weather, relationships. ↻ updates, ▤ opens
   the panel. Story systems (slow meters like Trust, a story clock, events) show at the top of that panel.
-- Pen menu (✏️) has two tabs: 🎬 Steer the story (the four ways to steer explained, a 🎭 Director mode switch, director's note with Word it for me and Be creative, redo, pinned note, memory) and ⚙ This chat (persona here, layout, Watch, mature content, scene, colour, spending).
-- Pen menu → ⚙ This chat → 🔞 Mature content (18+, all chats): switches the active preset's mature-content rule on, with a reminder before each reply so the model doesn't refuse (asks them to confirm they're 18+; a date of birth under 18 on the profile blocks it).
+- Pen menu (✏️) has two tabs, each made of sections that fold open and stay the way they were left. 🎬 Steer the story: 🎬 Director's note (Send, Word it for me, Be creative; the 🎭 Director mode switch under it; "? Four ways to steer" explains them), ↻ Redo the last reply, 📌 Pinned note (its first words show when it's folded), 🧠 Memory (Story memory, Summary, Trackers, Set up; 🔧 Under the hood holds other chats it remembers, What the AI saw and lore used), then Continue and Spellcheck. ⚙ This chat: 🙂 You & this story (persona here, outfit, story direction, matrix), 🎨 Look (style, speech colours, layout), ✨ Effects, 🧠 Replies (thinking, Bulba Watch, mature content, lore underline), ⭐ Favourites, and this month's spending in a thin line at the bottom.
+- Pen menu → ⚙ This chat → 🧠 Replies → 🔞 Mature content (18+, all chats): switches the active preset's mature-content rule on, with a reminder before each reply so the model doesn't refuse (asks them to confirm they're 18+; a date of birth under 18 on the profile blocks it).
 - Message box: Enter starts a new paragraph; the send button sends (Ctrl+Enter on a computer). 🥔 = three ideas when stuck. The pencil-square = Write my message (the AI writes your
   next message in your voice; nothing is sent until you press send). 🎤 = speak your message.
 - The pen ✎ menu: Director's note (steers the next reply; Word it for me, Be creative), Redo the last reply,
@@ -102,10 +102,10 @@ profile, and **?** (a tour of the page, or "What's this?": click anything to hav
   this chat, spending this month).
 - The picture on the right: the character's sprite, which changes with the mood of each reply when sprites are on
   (your persona picture stands beside it when you have one).
-- Pen menu → ⚙ This chat → 🎨 **Speech colours**: "Story colours" (the AI colours each speaker's lines itself, and
+- Pen menu → ⚙ This chat → 🎨 Look → 🎨 **Speech colours** (each palette shows only its current colour; tap it to change): "Story colours" (the AI colours each speaker's lines itself, and
   you can change each speaker's colour; "Tone marks" make whispers and shouts look different) or "One colour"
   (all speech the same colour; the AI isn't told about colours). Also 🙂 your own speech colour.
-- Pen menu → 🎬 Steer the story → 🧠 Story memory → 🔗 **Other chats this one remembers** (up to 3, any character):
+- Pen menu → 🎬 Steer the story → 🧠 Memory → 🔧 Under the hood → 🔗 **Other chats this one remembers** (up to 3, any character):
   the AI reads that chat's story as part of this one. 🔴 Live (the default, free) follows the other chat's story
   memory, or its summary, as that chat goes on; ❄ freezes it as it is now (▶ makes it live again). Or it's
   summarized anew / its summary plus the newer messages (a frozen copy; long chats go in pieces, it warns first).
@@ -120,7 +120,7 @@ profile, and **?** (a tour of the page, or "What's this?": click anything to hav
   don't fit are named) along with their onboarding answers, taste, modules, reply length and adult setting.
 - ⑂ Branching keeps the story memory up to that message (milestones, who's who, relationships rolled back to how
   they stood then), free; the branch dialog can start it empty instead.
-- Pen menu → ⚙ This chat → 📖 **Underline lore in replies**: the first mention of a lorebook keyword in a reply is
+- Pen menu → ⚙ This chat → 🧠 Replies → 📖 **Underline lore in replies**: the first mention of a lorebook keyword in a reply is
   underlined; hover or tap it to see what the lorebook says.
 - Regenerating or swiping a reply puts the trackers back to before it; they update from the version shown.
 - The character's Edit page → 🧩 **Sections**: the card as sections (one person, several, or a world), each with its

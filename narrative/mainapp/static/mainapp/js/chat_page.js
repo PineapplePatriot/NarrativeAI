@@ -1165,6 +1165,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const box = document.getElementById('pinnedNote');
     if (!box) return;
     box.value = window.PINNED_NOTE || '';
+    // the folded section shows the note's first words, so it's clear one is set
+    const preview = document.getElementById('pinnedPreview');
+    const showPreview = () => {
+        if (!preview) return;
+        const t = box.value.trim().replace(/\s+/g, ' ');
+        preview.textContent = t ? (t.length > 48 ? t.slice(0, 46) + '…' : t) : 'every reply in this chat';
+        preview.classList.toggle('set', !!t);
+    };
+    showPreview();
+    box.addEventListener('input', showPreview);
     box.addEventListener('change', () => {
         fetch(window.location.href, {
             method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
@@ -1900,6 +1910,7 @@ branchModal.addEventListener('click', (e) => { if (e.target === branchModal) clo
     const youBox = document.getElementById('youColors');
     const cast = document.getElementById('speechCast');
     let open = null;  // the cast member whose colour row is open
+    const wide = { app: false, you: false };  // a palette shows only its current colour until tapped
 
     const appName = () => names.find(n => palette[n][0].toLowerCase() === getComputedStyle(document.body).getPropertyValue('--dialogue-color').trim().toLowerCase()) || '';
     const draw = () => {
@@ -1907,9 +1918,12 @@ branchModal.addEventListener('click', (e) => { if (e.target === branchModal) clo
         document.getElementById('speechApp').hidden = state.mode !== 'app';
         document.getElementById('speechStory').hidden = state.mode !== 'story';
         const app = appName();
-        appBox.innerHTML = names.map(n => dot(n, n === app)).join('');
-        youBox.innerHTML = names.map(n => dot(n, n === state.you)).join('')
-            + `<button type="button" class="swatch none ${state.you ? '' : 'on'}" data-name="" title="None">✕</button>`;
+        const one = (n, which) => `<button type="button" class="swatch on" data-more="${which}" title="Change"
+            style="background:${n ? palette[n][0] : (which === 'app' ? 'var(--dialogue-color, #c4b5fd)' : 'transparent')}" aria-label="${n || 'None'}: change">${n || which === 'app' ? '' : '✕'}</button>
+            <button type="button" class="link-btn" data-more="${which}">${n || (which === 'app' ? 'Default' : 'None')} · change</button>`;
+        appBox.innerHTML = wide.app ? names.map(n => dot(n, n === app)).join('') : one(app, 'app');
+        youBox.innerHTML = wide.you ? names.map(n => dot(n, n === state.you)).join('')
+            + `<button type="button" class="swatch none ${state.you ? '' : 'on'}" data-name="" title="None">✕</button>` : one(state.you, 'you');
         const taken = Object.values(state.cast);
         cast.innerHTML = Object.entries(state.cast).map(([who, c]) => `<div class="speech-row" data-who="${esc(who)}">
             ${dot(c, false, 'data-pick')}<b style="color:${palette[c] ? palette[c][0] : 'inherit'}">${esc(who)}</b>
@@ -1942,15 +1956,18 @@ branchModal.addEventListener('click', (e) => { if (e.target === branchModal) clo
         if (b && b.dataset.mode !== state.mode) { state.mode = b.dataset.mode; save({ action: 'speech', mode: state.mode }); }
     });
     appBox.addEventListener('click', e => {
+        if (e.target.closest('[data-more]')) { wide.app = true; draw(); return; }
         const b = e.target.closest('[data-name]');
         if (!b) return;
+        wide.app = false;
         document.body.style.setProperty('--dialogue-color', palette[b.dataset.name][0]);
         document.body.style.setProperty('--dialogue-light', palette[b.dataset.name][1]);
         save({ action: 'appearance', dialogue_color: b.dataset.name });
     });
     youBox.addEventListener('click', e => {
+        if (e.target.closest('[data-more]')) { wide.you = true; draw(); return; }
         const b = e.target.closest('[data-name]');
-        if (b) { state.you = b.dataset.name; save({ action: 'speech', you: state.you }); }
+        if (b) { wide.you = false; state.you = b.dataset.name; save({ action: 'speech', you: state.you }); }
     });
     cast.addEventListener('click', e => {
         const row = e.target.closest('.speech-row');
@@ -2563,12 +2580,6 @@ document.getElementById('matureToggle')?.addEventListener('change', async (e) =>
     };
     tabs.forEach(t => t.addEventListener('click', () => show(t.dataset.pane)));
     if (store.get('na-tools-tab') === 'paneChat') show('paneChat');
-    // "Four ways to steer": open the first time, folded after that (a click opens it again)
-    const guide = document.getElementById('steerGuide');
-    if (guide) {
-        if (store.get('na-steer-guide-seen')) guide.open = false;
-        document.getElementById('toolsBtn')?.addEventListener('click', () => store.set('na-steer-guide-seen', '1'));
-    }
 })();
 
 // 🎭 Director mode: switched straight in the active preset (replies read as a book while it's on)
@@ -2888,7 +2899,7 @@ document.addEventListener('click', async (e) => {
     if (d.success) box.remove(); else showChatNotice(d.error || 'Could not delete them.');
 });
 
-// The pen menu's groups (Look, Effects, Replies) open the way they were left, in this browser
+// The pen menu's sections (note, redo, pinned, memory; you, look, effects, replies, favourites) open the way they were left, in this browser
 document.querySelectorAll('details.tool-group[data-group]').forEach(d => {
     const key = 'na-pen-group-' + d.dataset.group;
     try { const v = localStorage.getItem(key); if (v !== null) d.open = v === '1'; } catch (e) { /* private window */ }

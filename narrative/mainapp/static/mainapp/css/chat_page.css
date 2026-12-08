@@ -2689,3 +2689,18 @@ body.skin-lab .message-text .thought { color: #3d5a78; }
   padding: 6px 0; border-top: 1px solid var(--border-color); }
 .mem-filed span { flex: 1; }
 .mem-filed button { flex: none; }
+
+/* Pen menu, sectioned (December): folding sections on both tabs, a thin spending line at the bottom */
+.tools-pane > .tool-group:first-child { margin-top: 4px; }
+.tools-menu .director-switch { margin-top: 10px; }
+.tools-menu .steer-guide { margin-top: 8px; font-size: .82rem; }
+.tools-menu .steer-guide > summary { list-style: none; cursor: pointer; opacity: .8; }
+.tools-menu .steer-guide > summary::-webkit-details-marker { display: none; }
+.tools-menu .steer-guide .steer-ways { margin-top: 6px; }
+.tools-menu .hood > summary small { opacity: .6; font-size: .72rem; }
+.tools-menu .hood > .tool-details { margin-left: 12px; }
+.tools-menu .steer-actions { margin-top: 12px; }
+.tool-group > summary small#pinnedPreview.set { opacity: .9; font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
+.tools-menu .dialogue-colors .link-btn { font-size: .78rem; margin-left: 6px; align-self: center; }
+.tools-menu .pen-spend { margin-top: 14px; font-size: .72rem; opacity: .65; }
+.tools-menu .pen-spend + .spending-meter { height: 3px; margin-top: 4px; }

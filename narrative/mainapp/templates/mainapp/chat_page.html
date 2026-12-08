@@ -8,7 +8,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Narrative AI - Chat with {{character.name}}</title>
-    <link rel="stylesheet" href="{% static 'mainapp/css/chat_page.css' %}?v=54">
+    <link rel="stylesheet" href="{% static 'mainapp/css/chat_page.css' %}?v=55">
     <link rel="stylesheet" href="{% static 'mainapp/css/tracker_looks.css' %}?v=4">
     <link rel="stylesheet" href="{% static 'mainapp/css/chat_skins.css' %}?v=5">
     {% if look %}{% if look_fonts %}<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="{{ look_fonts }}">{% endif %}
@@ -181,26 +181,8 @@
                         <button type="button" class="tools-x" onclick="toggleTools()" title="Close">✕</button>
                     </div>
                     <div class="tools-pane" id="paneSteer">
-                    <details class="tool-section steer-guide" id="steerGuide" open>
-                        <summary class="tool-label">🧭 Four ways to steer: which is which?</summary>
-                        <div class="steer-ways">
-                            <div><b>✍️ Write for me</b> <small>(the square pen in the message box)</small>: the AI writes <i>your</i>
-                                next message, in your voice. You're still a character in the story.</div>
-                            <div><b>🎬 Director's note</b> <small>(below)</small>: one instruction from outside the story, for the next
-                                reply: <i>“the storm reaches the harbour”</i>. Nobody in the story hears it.</div>
-                            <div><b>✨ Be creative · 🥔 Word it for me</b>: Bulba writes that note for you: what could happen next,
-                                a twist, or your rough idea said clearly.</div>
-                            <div><b>🎭 Director mode</b> <small>(the switch)</small>: <i>every</i> message you send becomes a direction,
-                                and the AI narrates the whole scene, your character included, like a book. For when you'd rather
-                                direct the story than act in it.</div>
-                        </div>
-                    </details>
-                    <div class="tool-section">
-                        <label class="theme-check director-switch"><input type="checkbox" id="directorToggle" {% if director_on %}checked{% endif %}>
-                            🎭 <b>Director mode</b> <small>(all chats: your messages become directions; replies read as a book)</small></label>
-                    </div>
-                    <div class="tool-section">
-                        <span class="tool-label">🎬 Director's note <small>steers the next reply</small></span>
+                    <details class="tool-group" data-group="note" open>
+                        <summary>🎬 Director's note <small>steers the next reply</small></summary>
                         <textarea class="tool-input" id="guidanceInput" rows="3" placeholder="e.g. She dodges the question; the storm reaches the harbour"></textarea>
                         <div class="tool-grid three">
                             <button class="tool-action-btn" id="sendNoteBtn" title="Send it now: on its own, or with the message you wrote">▶ Send</button>
@@ -210,10 +192,26 @@
                         <div class="note-ideas" id="noteIdeas" hidden></div>
                         <p class="tool-help">Send it on its own and the story goes on without a message from you, or write your
                             message and it goes along with it.</p>
-                    </div>
+                        <label class="theme-check director-switch"><input type="checkbox" id="directorToggle" {% if director_on %}checked{% endif %}>
+                            🎭 <b>Director mode</b> <small>(all chats: your messages become directions; replies read as a book)</small></label>
+                        <details class="steer-guide" id="steerGuide">
+                            <summary class="link-btn">? Four ways to steer: which is which</summary>
+                            <div class="steer-ways">
+                                <div><b>✍️ Write for me</b> <small>(the square pen in the message box)</small>: the AI writes <i>your</i>
+                                    next message, in your voice. You're still a character in the story.</div>
+                                <div><b>🎬 Director's note</b> <small>(above)</small>: one instruction from outside the story, for the next
+                                    reply: <i>“the storm reaches the harbour”</i>. Nobody in the story hears it.</div>
+                                <div><b>✨ Be creative · 🥔 Word it for me</b>: Bulba writes that note for you: what could happen next,
+                                    a twist, or your rough idea said clearly.</div>
+                                <div><b>🎭 Director mode</b> <small>(the switch)</small>: <i>every</i> message you send becomes a direction,
+                                    and the AI narrates the whole scene, your character included, like a book. For when you'd rather
+                                    direct the story than act in it.</div>
+                            </div>
+                        </details>
+                    </details>
 
-                    <div class="tool-section">
-                        <span class="tool-label">↻ Redo the last reply</span>
+                    <details class="tool-group" data-group="redo">
+                        <summary>↻ Redo the last reply <small>what should change</small></summary>
                         <textarea class="tool-input" id="redoInput" rows="2" placeholder="What should change? e.g. Less description, more of her voice"></textarea>
                         <div class="chip-row">
                             <button class="preset-btn" onclick="setRedo('Describe the surroundings.')">🌲 Area</button>
@@ -228,23 +226,25 @@
                         </div>
                         <p class="tool-help">Keeps going wrong every time?
                             <button type="button" class="link-btn" id="askBulbaFromNote">Ask Bulba to fix it for good</button></p>
-                    </div>
+                    </details>
 
-                    <div class="tool-section">
-                        <span class="tool-label">📌 Pinned note <small>every reply in this chat</small></span>
+                    <details class="tool-group" data-group="pinned">
+                        <summary>📌 Pinned note <small id="pinnedPreview">every reply in this chat</small></summary>
                         <textarea class="tool-input" id="pinnedNote" rows="2" placeholder="e.g. It's winter; Rose doesn't know you're a royal"></textarea>
                         <p class="tool-help">For things the AI should keep in mind. Where you are, outfits, moods and injuries are kept by the
                             <a href="{% url 'tracker_setup' character.slug %}">story trackers</a>.</p>
-                    </div>
+                    </details>
 
-                    <div class="tool-section">
-                        <span class="tool-label">🧠 Story memory</span>
+                    <details class="tool-group" data-group="memory" open>
+                        <summary>🧠 Memory <small>what happened, summary, trackers</small></summary>
                         <button class="tool-action-btn memory-open" onclick="Summary.toggle(true); document.querySelector('.mem-tab[data-tab=memory]')?.click(); toggleTools()">🧠 Story memory: what happened, who knows what, relationships</button>
                         <div class="tool-grid three">
                             <button class="tool-action-btn" onclick="Summary.toggle(true); document.querySelector('.mem-tab[data-tab=manual]')?.click(); toggleTools()">📚 Summary</button>
                             <button class="tool-action-btn" onclick="window.Trackers && Trackers.open(); toggleTools()">📊 Trackers</button>
                             <a class="tool-action-btn" href="{% url 'tracker_setup' character.slug %}">⚙ Set up</a>
                         </div>
+                        <details class="tool-details hood" id="hoodBox">
+                            <summary>🔧 Under the hood <small>other chats it remembers, what the AI saw, lore used</small></summary>
                         <details class="tool-details" id="linkedBox">
                             <summary>🔗 Other chats this one remembers (up to 3)</summary>
                             <p class="tool-help">Bring in what happened in another chat, with any character: the AI reads it as part
@@ -261,28 +261,19 @@
                             <summary>📖 Lore used in the last reply</summary>
                             <div class="summary-box lore-box" id="loreDisplay">{% if character.worldbook %}Send a message to see which entries fire.{% else %}No worldbook attached to this character.{% endif %}</div>
                         </details>
+                        </details>
                         <div class="summary-box" id="summaryDisplay" hidden>{{ summary|default:"No summary yet." }}</div>
                         <div class="summary-coverage" id="summaryCoverage" data-upto="{{ summary_upto|default:0 }}" hidden></div>
-                    </div>
+                    </details>
 
-                    <div class="tool-section">
-                        <span class="tool-label">🔧 Actions</span>
-                        <div class="tool-grid two">
-                            <button class="tool-action-btn" onclick="continueGeneration()">⏯ Continue</button>
-                            <button class="tool-action-btn" onclick="spellcheckInput()">✅ Spellcheck</button>
-                        </div>
+                    <div class="tool-grid two steer-actions">
+                        <button class="tool-action-btn" onclick="continueGeneration()">⏯ Continue</button>
+                        <button class="tool-action-btn" onclick="spellcheckInput()">✅ Spellcheck</button>
                     </div>
 
                     </div>
                     <div class="tools-pane tool-section" id="paneChat" hidden>
-                        <details class="tool-details" id="favBox">
-                            <summary>⭐ Favourite messages <small id="favCount"></small></summary>
-                            <p class="tool-help">Star a message with ⭐ (beside ✏️ and the others) to keep it here and read it again.
-                                🥔 asks Bulba what made it work, and whether the preset should do more of that (you approve any change).</p>
-                            <div id="favList"></div>
-                        </details>
-                        {% if lore_terms %}<label class="lore-switch"><input type="checkbox" id="loreSwitch" checked>
-                            📖 Underline lore in replies <small>(hover or tap a word to see what the lorebook says)</small></label>{% endif %}
+                        <details class="tool-group" data-group="you" open><summary>🙂 You &amp; this story <small>persona, outfit, direction</small></summary>
                         <span class="tool-sublabel">🙂 You in this chat</span>
                         <div class="persona-line" id="personaLine">
                             {% if chat_persona.name %}<b>{{ chat_persona.name }}</b> (this chat only)
@@ -305,8 +296,8 @@
                         <div class="chip-row" id="dirBox" style="align-items:center;">
                             <select class="tool-input" id="dirMain" aria-label="Main direction" style="width:auto;"></select>
                             <select class="tool-input" id="dirSecond" aria-label="Side thread" style="width:auto;"></select>
-                            <button type="button" class="tool-action-btn" id="dirCard" title="Every chat with {{ character.name }} that doesn't pick its own">Make it the card's</button>
-                            <button type="button" class="tool-action-btn" id="dirReset">Use the card's</button>
+                            <button type="button" class="link-btn" id="dirCard" title="Every chat with {{ character.name }} that doesn't pick its own">Make it the card's</button>
+                            <button type="button" class="link-btn" id="dirReset">Use the card's</button>
                         </div>
                         <small class="tool-sublabel" id="dirNote" style="opacity:.75;"></small>
                         <span class="tool-sublabel">👗 {{ character.name }}'s outfit in this chat <small>(other pictures for an AU or another story)</small></span>
@@ -315,7 +306,8 @@
                             {% for o in outfits %}<button type="button" class="preset-btn {% if chat_outfit == o.id %}on{% endif %}" data-outfit="{{ o.id }}">{{ o.name }}</button>{% endfor %}
                             <a class="link-btn" href="{% url 'character' character.slug %}#outfitsSection">{% if outfits %}Manage outfits{% else %}+ Make an outfit{% endif %}</a>
                         </div>
-                        <details class="tool-group" data-group="look" open><summary>🎨 Look <small>chat style, speech colours, layout</small></summary>
+                        </details>
+                        <details class="tool-group" data-group="look"><summary>🎨 Look <small>chat style, speech colours, layout</small></summary>
 <span class="tool-sublabel">🖼 Chat style <small>(bubbles, buttons, a light effect)</small></span>
                         <div class="chip-row skin-choice" id="skinChoice">
                             <button type="button" class="preset-btn {% if not chat_skin_choice %}on{% endif %}" data-skin="">{{ character.name }}'s{% if character_skin %} ({{ character_skin_name }}){% else %} (plain){% endif %}</button>
@@ -413,7 +405,7 @@
                         <label class="theme-check"><input type="checkbox" id="skinFxToggle" checked> The chat style's light effect <small>(candle light, scanlines, grid, petals; off by itself if your device asks for less motion)</small></label>
                         </div>
                         </details>
-                        <details class="tool-group" data-group="replies"><summary>🧠 Replies <small>thinking, Bulba Watch, mature content</small></summary>
+                        <details class="tool-group" data-group="replies"><summary>🧠 Replies <small>thinking, Watch, 18+, lore</small></summary>
 {% if thinking_options|length > 1 %}
                         <span class="tool-sublabel">🧠 Thinking before replies <small>(all chats with this model)</small></span>
                         <div class="chip-row" id="thinkingChoice">
@@ -430,9 +422,16 @@
                         <span class="tool-sublabel">🔞 Mature content <small>(18+, all chats)</small></span>
                         <label class="theme-check"><input type="checkbox" id="matureToggle" {% if mature_on %}checked{% endif %}>
                             Allow adult scenes <small>(switches the preset's mature-content rule on, with a reminder before each reply so the model doesn't refuse)</small></label>
+                        {% if lore_terms %}<span class="tool-sublabel">📖 Lore</span><label class="theme-check lore-switch"><input type="checkbox" id="loreSwitch" checked>
+                            📖 Underline lore in replies <small>(hover or tap a word to see what the lorebook says)</small></label>{% endif %}
                         </details>
-                        <span class="tool-sublabel">💳 This month</span>
-                        <div class="spending-line" id="spendingLine" data-spent="{{ spending.spent }}" data-limit="{{ spending.limit }}">
+                        <details class="tool-group" id="favBox" data-group="favs">
+                            <summary>⭐ Favourites <small id="favCount"></small></summary>
+                            <p class="tool-help">Star a message with ⭐ (beside ✏️ and the others) to keep it here and read it again.
+                                🥔 asks Bulba what made it work, and whether the preset should do more of that (you approve any change).</p>
+                            <div id="favList"></div>
+                        </details>
+                                                <div class="spending-line pen-spend" id="spendingLine" data-spent="{{ spending.spent }}" data-limit="{{ spending.limit }}">
                             ${{ spending.spent|floatformat:2 }} of ${{ spending.limit|floatformat:2 }} used (chat, Bulba and background jobs)</div>
                         <div class="spending-meter"><div id="spendingFill" style="width: {% widthratio spending.spent spending.limit 100 %}%"></div></div>
                     </div>
