@@ -21,12 +21,51 @@ def linked_thread(user, scene):
     return MessengerThread.objects.filter(user=user, id=scene.get("thread_id")).first()
 
 
-def split_display_text(text, width=420):
-    """Wrap complete blocks for the screen, retaining every word and paragraph."""
+PAGE = 260       # 📖 about two sentences: what one visual-novel text box holds comfortably
+PAGE_MAX = 360   # a page may stretch this far to keep a sentence whole
+PAGE_TAIL = 80   # a last piece shorter than this joins the page before it instead of standing alone
+_SENTENCE_END = re.compile(r'(?<=[.!?…])["\'”’»)\]]*\s+')
+
+
+def _sentences(paragraph):
+    out, start = [], 0
+    for m in _SENTENCE_END.finditer(paragraph):
+        out.append(paragraph[start:m.end()].strip())
+        start = m.end()
+    out.append(paragraph[start:].strip())
+    return [x for x in out if x]
+
+
+def _even_pieces(sentence):
+    """One very long sentence: cut into even pieces at word breaks (no stray word on a page of its own)."""
+    if len(sentence) <= PAGE_MAX:
+        return [sentence]
+    n = -(-len(sentence) // PAGE)
+    return textwrap.wrap(sentence, width=-(-len(sentence) // n) + 12, break_long_words=False, break_on_hyphens=False)
+
+
+def split_display_text(text, width=PAGE):
+    """Pages for the screen, keeping every word: whole sentences, about two per page; a paragraph break always
+    starts a new page; a short leftover joins the page before it rather than standing alone."""
     boxes = []
     for paragraph in re.split(r"\n\s*\n", str(text).strip()):
-        boxes.extend(textwrap.wrap(paragraph, width=width, break_long_words=False,
-                                   break_on_hyphens=False, replace_whitespace=False))
+        paragraph = " ".join(paragraph.split())
+        if not paragraph:
+            continue
+        pages, cur = [], ""
+        for sentence in _sentences(paragraph):
+            for piece in _even_pieces(sentence):
+                if cur and len(cur) + 1 + len(piece) > width:
+                    pages.append(cur)
+                    cur = piece
+                else:
+                    cur = f"{cur} {piece}".strip()
+        if cur:
+            if pages and len(cur) < PAGE_TAIL and len(pages[-1]) + 1 + len(cur) <= PAGE_MAX:
+                pages[-1] = f"{pages[-1]} {cur}"
+            else:
+                pages.append(cur)
+        boxes.extend(pages)
     return boxes
 
 

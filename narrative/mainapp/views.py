@@ -124,7 +124,11 @@ def tomato_state(request):
                 if tomato_machine.add_golden(score, min(golden, wild)):  # 🌟 a free spin each
                     score.save(update_fields=["machine"])
     score = tomatoes.score_of(request.user)
-    return JsonResponse({**state, "wild": score.wild, "on_board": score.on_board,
+    badges = tomato_machine.give_throw_badges(score, state["ach"])  # 🍅 each achievement is a badge to wear
+    if badges:
+        score.save(update_fields=["machine"])
+    return JsonResponse({**state, "new_badges": [tomato_machine.BY_ID[b]["emoji"] + " " + tomato_machine.BY_ID[b]["name"] for b in badges],
+                         "wild": score.wild, "on_board": score.on_board,
                          "prize_skins": tomato_machine.owned_skins(score), "worn": tomato_machine.worn(score)})
 
 

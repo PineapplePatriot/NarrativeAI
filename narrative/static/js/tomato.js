@@ -233,6 +233,10 @@
     function save() { write(KEY, data); write(PENDING, pending); }
 
     function merge(server) {  // the account's state plus what's still on its way there
+        const badges = server.new_badges || [];  // 🏅 each achievement is also a badge to wear (in the Sauce-o-Matic)
+        delete server.new_badges;
+        if (badges.length === 1) toast('🏅 New badge', `${badges[0]}. Wear it next to your name in the Sauce-o-Matic.`);
+        else if (badges.length) toast(`🏅 ${badges.length} new badges`, `${badges.slice(0, 4).map(b => b.split(' ')[0]).join(' ')}${badges.length > 4 ? ' …' : ''} Wear one next to your name in the Sauce-o-Matic.`);
         const ach = Object.assign({}, data.ach, server.ach || {});
         const bySkin = data.bySkin || {};  // kept in this browser (what it unlocks is on the account)
         data = Object.assign(blank(), server, { bySkin,

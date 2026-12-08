@@ -1136,6 +1136,7 @@
        camera in front. Older episodes without per-passage looks show only the one on camera. */
     castOnStage(sc, beat) {
       const stage = beat.stage || {};
+      if (beat.empty_stage) return [];  // 🎞️ the place on its own, before anyone is shown
       const packs = TG.state.vn_scenes?.look_packs || {};
       const current = TG.state.vn_scenes?.looks || {};
       const camera = (this.activeSpriteBeat() || {}).speaker;
@@ -1157,6 +1158,15 @@
         const person = (TG.state.characters || []).find((c) => c.slug === key);
         out.push({key, url, speaking: key === talking, name: key === "user" ? (sc.user_participant?.name || "You") : (person?.display_name || person?.name || key)});
       });
+      // 🙋 You, in roleplay: on stage when it's your own line, or when nobody else is there
+      const me = sc.user_participant || {};
+      const myUrl = (me.sprites || {})[beat.user_face || "neutral"] || (me.sprites || {}).neutral || me.avatar_url || "";
+      if (sc.authoring_mode !== "director" && myUrl) {
+        const others = (sc.character_slugs || []).filter((k) => !Array.isArray(stage.present) || stage.present.includes(k));
+        if (beat.speaker === "user" || !others.length) {
+          out.push({key: "user", url: myUrl, speaking: beat.speaker === "user", name: me.name || "You"});
+        }
+      }
       return out;
     },
 
