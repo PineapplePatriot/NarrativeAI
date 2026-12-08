@@ -6,7 +6,7 @@
     get() {try {return JSON.parse(localStorage.getItem("na-alerts-cleared") || "[]");} catch (_) {return [];}},
     set(keys) {try {localStorage.setItem("na-alerts-cleared", JSON.stringify(keys.slice(-300)));} catch (_) { /* this visit only */ }},
   };
-  const APP = {chat: "messenger", call: "messenger", mail: "mail", subtext: "subtext", plan: "desk"};
+  const APP = {chat: "messenger", call: "messenger", mail: "mail", subtext: "subtext", moments: "moments", plan: "desk"};
   const ago = (ts, now) => {
     const s = Math.round(now - ts), f = s < 0;
     const a = Math.abs(s);
@@ -79,6 +79,7 @@
         call: i.ringing ? "is calling you" : "called you",
         mail: `${i.subject ? "“" + i.subject + "”" : "New mail"}`,
         subtext: i.what || "",
+        moments: i.what || "",
         plan: i.call ? "A call" : i.at < now ? "Started" : "Coming up",
       }[i.kind] || "";
       const acts = i.kind === "call"
@@ -123,6 +124,7 @@
       if (i.kind === "chat" || i.kind === "call") {TG.switchApp("messenger"); return TG.selectThread(i.thread_id);}
       if (i.kind === "mail") return MAIL.openConversation(i.id);
       if (i.kind === "plan") return TG.switchApp("desk");
+      if (i.kind === "moments") return MOMENTS.openPost(i.post);
       if (i.kind === "subtext") {
         TG.switchApp("subtext");
         for (let n = 0; n < 30 && !window.SUBTEXT?.data; n++) await new Promise((r) => setTimeout(r, 100));

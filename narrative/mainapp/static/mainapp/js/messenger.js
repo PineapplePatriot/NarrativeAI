@@ -1175,6 +1175,7 @@
   ];
 
   function renderMomentsFeed() {
+    if (window.MOMENTS) { window.MOMENTS.reload(); return; }  // 📸 the photo app draws itself (statuses are its stories)
     var box = document.getElementById("momentsFeedList");
     if (!box) return;
     var items = [];
@@ -1611,12 +1612,11 @@
       document.querySelectorAll(".screen-app-view").forEach(function (v) {
         v.classList.toggle("active", v.id === "app-" + appName);
       });
-      if (appName === "moments") renderMomentsFeed();
       if (appName === "files") renderHubFilesAndNotes();
-      if (appName === "gallery") TG.renderGallery();
     },
 
     renderGallery: function () {
+      if (window.GALLERY) return window.GALLERY.init();
       var box = document.getElementById("galleryGrid"); if (!box) return;
       box.innerHTML = '<div style="color:var(--tg-muted)">Loading…</div>';
       apiPost({ action: "gallery" }).then(function (res) {

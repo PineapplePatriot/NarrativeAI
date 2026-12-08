@@ -5489,6 +5489,13 @@ def messenger_api(request):
                 subtext_state = subtext.load(request.user)
             except Exception as e:  # noqa: BLE001 - the poll must answer
                 log.info("subtext: background step skipped: %s", e)
+            moments_unread = 0
+            try:  # 📸 Moments: a post on its own after a chat had enough going on (a daily cap)
+                from . import moments
+                moments.live_tick(request.user, threads)
+                moments_unread = sum(1 for n in moments.load(request.user)["notes"] if not n.get("seen"))
+            except Exception as e:  # noqa: BLE001 - the poll must answer
+                log.info("moments: background step skipped: %s", e)
             mail_unread = 0
             try:  # ✉️ replies that are due, and letters on their own where a chat said yes
                 from . import mail
@@ -5521,6 +5528,7 @@ def messenger_api(request):
                 "latest_unread": latest_unread,
                 "subtext_unread": subtext.unread(subtext_state) if subtext_state else 0,
                 "mail_unread": mail_unread,
+                "moments_unread": moments_unread,
                 "ringing": ringing,
                 "subtext_latest": next((n for n in (subtext_state or {}).get("notes") or [] if not n.get("seen")), None),
                 "in_app_toasts": u_prof.get("in_app_toasts", True),
@@ -6295,6 +6303,10 @@ def messenger_api(request):
 
     if action == "gallery":  # 🖼️ the photos of every chat
         return JsonResponse({"photos": messenger.gallery(request.user)})
+
+    if action == "gallery_people":  # 🖼️ everyone's pictures: profile, chat expressions, episode looks
+        from . import gallery
+        return JsonResponse({"people": gallery.people(request.user)})
 
     if action == "delete_story":  # ✨ a status taken down (the user's own or a character's)
         owner, sid = body.get("owner") or "user", str(body.get("story_id") or "")

@@ -1791,6 +1791,13 @@ def build_messenger_prompt(user, thread, extra_instruction=""):
         seen = ""
     if seen:
         sys_content += "\n\n" + seen
+    try:  # 📸 the Moments posts this chat's people saw
+        from mainapp import moments
+        posted = moments.seen_block(user, thread)
+    except Exception:
+        posted = ""
+    if posted:
+        sys_content += "\n\n" + posted
     try:  # ✉️ the emails in this chat's world
         from mainapp import mail
         letters_seen = mail.chat_block(thread)
@@ -3602,6 +3609,7 @@ def gallery(user, limit=400):
                 continue
             out.append({"url": ph["url"], "caption": str(ph.get("caption") or "")[:300], "thread_id": thread.id,
                         "chat": thread.title or "Chat", "message_id": m.get("id"), "ts": ts_of(m),
+                        "sender": "user" if m.get("role") == "user" else (m.get("sender_slug") or ""),
                         "from": "You" if m.get("role") == "user" else (m.get("sender_name") or thread.title or "")})
     out.sort(key=lambda x: x["ts"], reverse=True)
     return out[:limit]

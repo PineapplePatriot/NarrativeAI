@@ -1,6 +1,6 @@
 from django.urls import path, re_path, register_converter
 
-from . import views, screen_lore, screen_apps, mail, desk, calls, music, alerts
+from . import views, screen_lore, screen_apps, mail, desk, calls, music, alerts, moments
 
 urlpatterns = [
 path('api/media-resources/', views.get_media_resources, name='media_resources'),
@@ -62,6 +62,7 @@ path('worldbook_delete/<slug:slug>', views.worldbook_delete, name='worldbook_del
     path('screen/calls/api/', calls.api, name='screen_calls_api'),
     path('screen/wave/api/', music.api, name='screen_wave_api'),
     path('screen/alerts/api/', alerts.api, name='screen_alerts_api'),
+    path('screen/moments/api/', moments.api, name='screen_moments_api'),
     path('screen/api/', views.messenger_api, name='messenger_api'),
     path('screen/subtext/api/', views.subtext_api, name='subtext_api'),
     path('screen/scenes/api/', views.vn_scenes_api, name='vn_scenes_api'),

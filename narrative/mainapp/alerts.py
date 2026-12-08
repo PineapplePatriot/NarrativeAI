@@ -87,6 +87,19 @@ def _subtext_items(user, threads):
             for n in (state.get("notes") or []) if isinstance(n, dict) and not n.get("seen")][:20]
 
 
+def _moments_items(user, threads):
+    from mainapp import moments, subtext
+    state = moments.load(user)
+    chars = {c.slug: c for t in threads for c in t.characters.all()}
+    ppl = subtext.people(user, list(chars.values()))
+    labels = {"comment": "commented on your post", "like": "liked your post", "tag": "tagged you in a post"}
+    return [{"kind": "moments", "key": f"moments:{n.get('id')}", "id": n.get("id"), "post": n.get("post"),
+             "title": (ppl.get(n.get("by")) or {}).get("name") or str(n.get("by") or "Someone"),
+             "avatar": (ppl.get(n.get("by")) or {}).get("avatar") or "", "what": labels.get(n.get("kind"), "something new"),
+             "text": str(n.get("text") or "")[:160], "at": float(n.get("ts") or 0)}
+            for n in state["notes"] if not n.get("seen")][:20]
+
+
 def _plan_items(user, threads, now):
     from mainapp import desk
     return [{"kind": "plan", "key": f"plan:{e['key']}", "thread_id": e["thread_id"], "title": e["title"] or "A plan",
@@ -100,7 +113,7 @@ def feed(user):
     threads = list(MessengerThread.objects.filter(user=user).prefetch_related("characters"))
     items, failed = [], []
     for name, fn in (("chats", lambda: _chat_items(user, threads, now)), ("mail", lambda: _mail_items(user, now)),
-                     ("subtext", lambda: _subtext_items(user, threads)), ("plans", lambda: _plan_items(user, threads, now))):
+                     ("subtext", lambda: _subtext_items(user, threads)), ("moments", lambda: _moments_items(user, threads)), ("plans", lambda: _plan_items(user, threads, now))):
         try:
             items += fn()
         except Exception:  # noqa: BLE001 - one app failing still shows the rest

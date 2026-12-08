@@ -11,7 +11,7 @@
     desk: {name: "Desk", tile: "#b9935b", accent: "#e8c48a", strong: "#946624", icon: "M4 5h16v16H4z M4 10h16 M8 3v4 M16 3v4 M8 14h4 M8 17h7"},
     mail: {name: "Mail", tile: "#708bb2", accent: "#a9c2ea", strong: "#3f66a6", icon: "M3 5h18v14H3z M3 6l9 7 9-7"},
     wave: {name: "Wave", tile: "#967b95", accent: "#e0b0da", strong: "#8a4d86", icon: "M4 14v-3a8 8 0 0 1 16 0v3 M4 12h3v8H4z M17 12h3v8h-3z"},
-    moments: {name: "Moments", tile: "#9b778f", accent: "#eaaccf", strong: "#96477a", icon: "M12 3l3 6 6 3-6 3-3 6-3-6-6-3 6-3z"},
+    moments: {name: "Moments", tile: "#9b778f", accent: "#eaaccf", strong: "#96477a", icon: "M4 8h3l2-3h6l2 3h3v11H4z M12 10.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"},
     gallery: {name: "Gallery", tile: "#64869e", accent: "#9ccbe8", strong: "#356f93", icon: "M3 5h18v14H3z M3 16l5-5 4 4 3-3 6 5 M15 9.5a1.5 1.5 0 1 0 0-.01"},
     files: {name: "Drive", tile: "#6b7a8f", accent: "#b2c0d4", strong: "#4f6077", icon: "M3 6V4h7l2 3h9v13H3V6z M3 10h18"},
     pulse: {name: "Plans", tile: "#6b7a8f", accent: "#b2c0d4", strong: "#4f6077", icon: "M4 5h16v16H4z M4 10h16 M8 3v4 M16 3v4 M8 14h1 M12 14h1 M16 14h1 M8 18h1 M12 18h1"},
