@@ -32,7 +32,7 @@
     Object.keys(APPS).forEach((id) => {const v = document.getElementById("app-" + id); if (v) {v.dataset.os = id; v.style.cssText += ";" + vars(id);}});
     // the rail: the same line icons as Home, in each app's colour
     document.querySelectorAll(".screen-dock .dock-app-btn").forEach((b) => {
-      const id = b.dataset.app || (b.getAttribute("onclick") || "").includes("openDrawer") && "alerts";
+      const id = b.dataset.app || b.dataset.osIco;
       const ico = b.querySelector(".dock-ico");
       if (!id || !APPS[id] || !ico) return;
       ico.innerHTML = svg(id, 21, 1.6); b.style.cssText += ";" + vars(id);

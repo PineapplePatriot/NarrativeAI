@@ -75,6 +75,7 @@
           mBadge.textContent = mc;
           if (window.MAIL && window.MAIL.onUnread) window.MAIL.onUnread(mc);
         }
+        if (window.ALERTS) window.ALERTS.setCount((data.total_unread || 0) + (data.mail_unread || 0) + (data.subtext_unread || 0));  // 🔔
         var ring = data.ringing;  // 📞 they're calling: the call screen rings (once per call)
         if (ring && ring.id && window.CALL) {
           var seenRing = "";
