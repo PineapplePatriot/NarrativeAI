@@ -249,10 +249,13 @@ Current Real-World Clock: {clock}
 {model_rules}
 
 VISUAL NOVEL ENGINE RULES:
-1. WRITE COMPLETE NARRATIVE BLOCKS; DISPLAY SPLITTING IS THE ENGINE'S JOB:
-   - Let the user's requested length and style guide the prose. Descriptive narration, asides and substantial dialogue are welcome when they fit.
-   - Never shorten or stretch a passage to reach a line count. There is no required number of blocks or sentences.
-   - Keep each speaker's dialogue separate from narration; a block may contain multiple paragraphs.
+1. PACE IT LIKE A VISUAL NOVEL:
+   - Each block is one text box on screen: one to three sentences, about 250 characters at most. A longer passage is several blocks in a row, each one a complete thought; never end a block mid-sentence.
+   - Dialogue carries the scene. Narration comes in short strokes between lines: an action, a look, one detail of the place, a sound. A reaction that matters (a silent look, a pause, a hand that stops) gets its own small block.
+   - Don't stack more than three narration blocks in a row, except to set a new place (see 1c).
+   - HOW MANY BLOCKS follows the moment: a tense back-and-forth hands over after a few blocks; an arrival, a walk, a new place or a long explanation can take more. Stop at the first natural point where {user} would want to act or answer. Never pad or cut to reach a number.
+   - The user's requested length and style (below) still apply on top of this.
+   - Keep each speaker's dialogue separate from narration.
    - Preserve each character's current intention, knowledge, voice and relationship. Do not add hostility, attraction or a confession to manufacture drama.
    - Follow the explicit interaction and authorship mode below; it defines who the model may write for.
    - You are in person now. Characters can perceive what is present, but cannot know private thoughts or events they did not witness.
@@ -266,11 +269,12 @@ VISUAL NOVEL ENGINE RULES:
    - Just like a real visual novel, each item in `"beats"` must be EITHER:
      * A **Narration / Action block** (`"speaker_slug": "narrator"`, `"speaker": "Narrator"`, `"emotion": "neutral"`, `"text": "Complete narration or action, without dialogue quote marks"`), OR
      * A **Character Dialogue block** (`"speaker_slug": "<character slug>"`, `"speaker": "<character name>"`, `"emotion": "<specific expression mood>"`, `"text": "Their complete spoken dialogue without narration tags"`).
-   - Return 6–10 complete beats per request, ending at a natural input point. Continue in the next request.
 1a. CAMERA: for a charged moment (a quiet threat, a confession, leaning in), add `"camera": "close"` to that block's `stage`: the view moves in on the speaker's face for that block only. Rarely; never for narration.
 1b. WHO IS PRESENT:
    - Only people who are present speak, act or are seen. When someone arrives, add to THAT block's `stage`: `"enter": ["<slug>"]`; when someone goes, `"leave": ["<slug>"]` on the block where they go.
    - Someone who left is gone until an "enter" brings them back; don't write them as present.
+1c. SETTING THE PLACE (ESTABLISHING SHOT): when the scene opens, and whenever it moves to a new place, begin with one or two short narration blocks of the place itself, with nobody shown: set `"character_slug": "none"` on them and give what is seen and heard, the light, the mood. Then the people: the next block shows who is there (and `"enter"` brings in anyone who arrives later).
+1d. NEW PLACES: pick `background` from AVAILABLE BACKGROUNDS only when one truly fits where they are. When none fits (the story opens in, or moves to, a place not on the list), set the background to "new" and put `"new_place": {{"name": "short name of the place", "time": "time of day", "light": "the light", "weather": "if outdoors", "layout": "what is where, in a sentence", "details": ["fixed details that will stay"]}}` in THAT block's `stage` (and top-level `new_place` too when it's the opening place). It is drawn and kept for later scenes.
 2. EXPRESSIONS AND OUTFITS:
    - On every block with character speech or a silent reaction, set `"emotion"` to the face they show right now, chosen ONLY from that character's own mood list in PARTICIPATING CHARACTER(S). Do not invent moods; pick the closest listed one.
    - Each character wears exactly the outfit written under their name. Describe it only with those items. Clothes change only when the story makes them change.
@@ -522,6 +526,7 @@ def _enrich_beats(user, chars, raw_beats, looks=None, continuity=None, initial_s
                 patch["outfits"] = {**(patch.get("outfits") if isinstance(patch.get("outfits"), dict) else {}),
                                     **{c["slug"]: c["outfit"] for c in outfit_changes}}
                 change = {**change, "continuity": patch}
+        wanted = clean_new_place(change.get("new_place")) if change.get("new_place") or change.get("background") == "new" else None
         current = vn_story.advance_stage(current, change, tracks, bgs)
         present = list(current.get("present") or [c.slug for c in chars])
         known = set(char_by_slug) | ({"user"} if authoring_mode == "director" else set())
@@ -548,7 +553,10 @@ def _enrich_beats(user, chars, raw_beats, looks=None, continuity=None, initial_s
             txt = f"{sp_raw}: {txt}"
             narrator = True
         side_character = speaker_char is None and not user_speaks and not sp_low in ("narrator", "narration", "system", "")
+        empty_stage = narrator and str(rb.get("character_slug") or "").strip().lower() in ("none", "nobody", "empty")
         stage_slug = str(rb.get("character_slug") or ("user" if user_speaks else speaker_char.slug if speaker_char else chars[0].slug))
+        if empty_stage:  # 🎞️ the place on its own: the establishing shot shows nobody
+            stage_slug = speaker_char.slug if speaker_char else chars[0].slug
         if stage_slug == "user" and authoring_mode != "director":
             stage_slug = speaker_char.slug if speaker_char else chars[0].slug
         emotion = sprites.clean_name(rb.get("emotion") or "neutral") or "neutral"
@@ -575,7 +583,10 @@ def _enrich_beats(user, chars, raw_beats, looks=None, continuity=None, initial_s
                           "speaker": speaker, "speaker_slug": speaker, "speaker_name": speaker_name,
                           "character_slug": stage_slug, "character_name": stage_name, "emotion": sp_info["emotion"],
                           "asked_emotion": sp_info["asked"], "look_id": sp_info["look_id"],
-                          "sprite_url": "" if side_character else sp_info["url"], "hide_sprite": side_character,
+                          "sprite_url": "" if side_character or empty_stage else sp_info["url"],
+                          "hide_sprite": side_character or empty_stage,
+                          **({"empty_stage": True} if empty_stage else {}),
+                          **({"place_wanted": wanted} if wanted and i == 0 else {}),
                           "text": part, "block_text": txt if i == 0 else "",
                           **({"outfit_change": outfit_changes} if outfit_changes and i == 0 else {}),
                           **({"auto_entered": True} if auto_entered and i == 0 else {}),
@@ -587,6 +598,55 @@ def _enrich_beats(user, chars, raw_beats, looks=None, continuity=None, initial_s
             if boxes:
                 boxes[-1]["left"] = leaving
     return boxes
+
+
+MAX_PLACES_PER_TURN = 2  # 🏞️ new places drawn in one step at most (each is one picture)
+
+
+def clean_new_place(raw):
+    """A place the storyteller asked for that no background fits: its card, as the casting writes places."""
+    if not isinstance(raw, dict) or not str(raw.get("name") or "").strip():
+        return None
+    t = lambda v, n: " ".join(str(v or "").split())[:n]
+    place = {k: t(raw.get(k), n) for k, n in (("name", 120), ("time", 80), ("light", 160), ("weather", 120), ("layout", 400))}
+    place["details"] = [t(d, 160) for d in (raw.get("details") or [])[:6] if t(d, 160)] if isinstance(raw.get("details"), list) else []
+    return {k: v for k, v in place.items() if v}
+
+
+def draw_wanted_places(user, beats, chars, setting=None):
+    """🏞️ A page that moved to a place no background fits gets that place drawn once and kept (the same name is
+    reused, in this story and later ones); from that page on, the new picture replaces the stand-in background.
+    A failed drawing keeps the stand-in. Returns the notes for the user (empty when all went well)."""
+    from mainapp import vn_casting
+    from mainapp.models import EpisodePlace
+    notes, drawn = [], 0
+    for k, beat in enumerate(beats):
+        place = beat.pop("place_wanted", None)
+        if not place:
+            continue
+        opening = place.pop("_opening", False)
+        kept = EpisodePlace.objects.filter(author=user, name__iexact=place["name"]).first()
+        if kept is None:
+            if drawn >= MAX_PLACES_PER_TURN:
+                continue
+            try:
+                kept, _ = vn_casting.draw_place(user, place, setting or scene_setting(chars))
+                drawn += 1
+            except Exception as exc:  # noqa: BLE001 - the scene goes on with the closest background
+                log.info("vn: new place not drawn: %s", exc)
+                notes.append(f"{place['name']} couldn't be drawn ({exc}); the closest background stands in.")
+                continue
+        new_bg = {"id": f"place_{kept.pk}", "name": kept.name, "url": default_storage.url(kept.image), "kept": True}
+        stand_in = (beat["stage"].get("background") or {}).get("id")
+        for later in beats[k:]:
+            for key in ("stage", "stage_before"):
+                if later is beat and key == "stage_before" and not opening:
+                    continue
+                if (later.get(key) or {}).get("background", {}).get("id") == stand_in:
+                    later[key]["background"] = copy.deepcopy(new_bg)
+            if later is not beat and (later.get("stage") or {}).get("background", {}).get("id") not in (stand_in, new_bg["id"]):
+                break  # the story moved on to another backdrop
+    return notes
 
 
 LONG_SCENE = 16  # the user's turns after which a long scene offers a cut by itself
@@ -730,6 +790,10 @@ def start_scene(user, thread=None, characters=None, location_hint="", looks=None
                         authoring_mode=seed["authoring_mode"], user_participant=seed["user_participant"])
     if not beats:
         raise ai_client.AIError("The model returned no scene text. Try starting the episode again.")
+    opening_place = clean_new_place(parsed.get("new_place")) if not cast_bg and not generate_background else None
+    if opening_place and not any(b.get("place_wanted") for b in beats[:3]):
+        beats[0]["place_wanted"] = {**opening_place, "_opening": True}  # 🏞️ the scene opens somewhere not drawn yet
+    place_notes = draw_wanted_places(user, beats, chars)
 
     scene = {
         **seed,
@@ -786,6 +850,8 @@ def start_scene(user, thread=None, characters=None, location_hint="", looks=None
                         beat[key]["background"] = copy.deepcopy(generated_bg)
         except ai_client.AIError as exc:
             scene["background_error"] = "Episode ready, but the background could not be generated: " + str(exc)
+    if place_notes:
+        scene["background_error"] = " ".join(place_notes)
     scene["initial_stage"] = copy.deepcopy(beats[0]["stage_before"])
     scene["current_stage"] = vn_story.finish_timeline(beats, parsed.get("continuity"))
     scene["continuity"] = scene["current_stage"]["continuity"]
@@ -817,6 +883,7 @@ def step_scene(user, user_input="", base_scene=None, generation="normal", turn_d
     scene["context"] = context
     scene["continuity_before_turn"] = copy.deepcopy(scene.get("continuity") or {})  # what the Watch checks against
     scene.pop("watch", None)
+    scene.pop("background_error", None)  # (a place that couldn't be drawn last turn)
     u_name = context["user_name"]
     clock_str = (scene.get("continuity") or {}).get("time") or context["clock"]
 
@@ -902,6 +969,9 @@ def step_scene(user, user_input="", base_scene=None, generation="normal", turn_d
                             user_participant=scene.get("user_participant"))
     if not new_beats:
         raise ai_client.AIError("The model returned no scene text. Your previous turn is still saved; try again.")
+    place_notes = draw_wanted_places(user, new_beats, chars)
+    if place_notes:
+        scene["background_error"] = " ".join(place_notes)
     history.extend(new_beats)
     scene["current_beats"] = new_beats
     scene["beats"] = history

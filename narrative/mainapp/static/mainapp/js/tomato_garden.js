@@ -253,6 +253,14 @@
                 '..rrrrrrrr..', '....wwwwRr..', '.b.wwwwwwwb.', '..bwwkwwwb..', '..wwwwwwww..', '..wwwkwwww..', '...wwwwww...'],
         gardener_babbo: ['.......w..', '....rrrr..', '...rrrrr..', '..rrrrrr..', '.wwwwwwww.', '..ssssss..', '..skssks..', '.wwssssww.',
                 '.wwwwwwww.', '..wwwwww..', '.rrwwwwrr.', 'srrrrrrrrs', '.kkkyykkk.', '.rrrrrrrr.'],
+        // 🎰 The newer standard-banner gardeners: Pip (a yellow cap, a striped shirt), Mr. Prickles (a hedgehog),
+        // Ottilie (a beekeeper's veil), Bertram (a beaver with a flat tail), Professor Hoot (an owl), Chef Marguerite (a toque)
+        gardener_kid: ['...yyyy...', '..yyyyyyY.', '..ssssss..', '..skssks..', '..smsssm..', '...ssss...', '..rwrwrw..', '.srwrwrws.', '..rwrwrw..'],
+        gardener_hedgehog: ['...T.T.T..', '..TtTtTtT.', '.TtTtTtTtT', '.TtTtTtzzz', 'TtTtTtzkzz', 'TtTtTtzzzk', '.tTtTtzzz.', '..zzzzzz..'],
+        gardener_bees: ['...hhhh...', '.hhhhhhhh.', '..nnnnnn..', '..nksskn..', '..nssssn..', '..nnnnnn..', '..cccccc..', '.cccyyccc.', 'sccyyyyccs', '.cccccccc.'],
+        gardener_beaver: ['..t....t..', '.tttttttt.', '.tkttttkt.', '..ttkktt..', '..ttwwtt..', '.tttttttt.', 'tttzzzzttT', '.ttzzzzTTT', '.tttttt.TT'],
+        gardener_owl: ['.B......B.', '.BbbbbbbB.', 'bwwwbbwwwb', 'bwkwbbwkwb', 'bwwwoowwwb', '.bbbbobbb.', '.bhhhhhhb.', 'bbhzhzhhbb', '.bhhhhhhb.', '..bbbbbb..'],
+        gardener_chef: ['...wwww...', '..wwwwww..', '..wwwwww..', '..cccccc..', '.nssssssn.', '.nskssksn.', '..ssssss..', '..rrrrrr..', '.wwwkwwww.', 'swwwkwwwws', '.wwwwwwww.'],
         // 🏡 The cottage's visitors: Il Dattore (pale teal hair, a dark mask across the eyes, a long white coat with dark
         // feathers at the collar) and Pantaleone (black hair with a violet streak, little glasses, a fur collar, a
         // black coat lined in violet, a gold coin pin)
@@ -306,6 +314,12 @@
         gardener_witch: [['..pp..pp..', '..kk..kk..'], ['...pp.pp..', '...kk.kk..']],
         gardener_death: [['.n.k..k...', '.n.k..k...'], ['.n..k.k...', '.n..k.k...']],
         gardener_babbo: [['..rr..rr..', '..kk..kk..'], ['...rr.rr..', '...kk.kk..']],
+        gardener_kid: [['..uu..uu..', '..kk..kk..'], ['...uu.uu..', '...kk.kk..']],
+        gardener_hedgehog: [['..b....b..', '..b....b..'], ['...b..b...', '...b..b...']],
+        gardener_bees: [['..cc..cc..', '..kk..kk..'], ['...cc.cc..', '...kk.kk..']],
+        gardener_beaver: [['..T....T..', '.TT...TT..'], ['...T..T...', '..TT.TT...']],
+        gardener_owl: [['...o..o...', '..oo..oo..'], ['...o..o...', '..oo..oo..']],
+        gardener_chef: [['..kk..kk..', '..kk..kk..'], ['...kk.kk..', '...kk.kk..']],
         visitor_dattore: [['..kk..kk..', '..kk..kk..'], ['...kk.kk..', '...kk.kk..']],
         visitor_pantaleone: [['..kk..kk..', '..PP..PP..'], ['...kk.kk..', '...PP.PP..']],
     };
@@ -426,6 +440,17 @@
                          'I collect only what is due. Compost, mostly.'],
         gardener_babbo: ['Ho ho... no. Buon Natale!', 'Not that one. The other one. The better-dressed one.',
                          'A present for the shed. Do not shake it.', 'Mamma mia, this soil is frozen.', 'Panettone after the harvest, sì?'],
+        gardener_kid: ['I watered it. And that one. And me.', 'Is it ready? Is it ready now?', 'I found a worm! His name is Kevin.',
+                       'When I grow up I want to be a pumpkin.', 'This one is my favourite. No, THIS one.'],
+        gardener_hedgehog: ['*snuffle snuffle*', '*rustles in the hedge*', '*sneezes at a dandelion*', '*finds a beetle, looks very pleased*'],
+        gardener_bees: ['Calm hands, calm bees.', 'Mind the lavender. The girls are working.', 'Bees don’t sting the polite ones. Mostly.',
+                        'Every flower is somebody’s lunch.', 'Bzz. Sorry. Habit.'],
+        gardener_beaver: ['Wood for the stove. Wood for the fence. Wood for me.', 'That plank was asking for it.', 'Dam fine weather.',
+                          'I could build you a shed. Or a dam. Mostly a dam.', '*chews thoughtfully*'],
+        gardener_owl: ['Hoo. Hoo-hoo. (Footnote.)', 'Statistically, strange things grow at night.', 'I have read every book on turnips. Twice.',
+                       'Do lower your voice. The moon is thinking.', 'A mutation is merely a plant with ambition.'],
+        gardener_chef: ['Taste. Always taste.', 'A tomato this ripe deserves respect.', 'In my kitchen we said “oui, chef”. Here, “oui, Bulba”.',
+                        'Salt, love, and a hot pan.', 'Basil goes in last. Last!'],
         visitor_dattore: ['Hm. This wall would be improved by a small reactor.', 'Do not touch the lightning rod. It bites.',
                           'Measure twice, cut once, electrify thrice.', 'Pantaleone calls it “a cottage”. I call it “phase one”.',
                           'Hand me the screwdriver. No, the other screwdriver. The one that hums.'],
@@ -434,6 +459,156 @@
         bulba: ["I'm not a gardener. I'm a vegetable with opinions.", 'Plant something. I’m bored.', 'Those are my cousins. Be nice.',
                 'The pumpkin is judging you. So am I.', 'Throw tomatoes at slow replies. It waters this place.'],
     };
+
+    // 🗣️ What each one says when patted, picked up, put down, or waving at an idle screen. Your own gardener keeps the
+    // plain defaults (PET and friends); everyone else speaks like themselves.
+    const SAY = {
+        gardener_farmer: {
+            pet: ['Ha! Steady hands, you.', 'Don\'t pat me, pat the tomatoes.', 'Mm. Good. Now fetch the watering can.',
+                  'My knees thank you.', 'Forty years of farming and nobody pats me.', 'That\'s the spot. Right in the back.'],
+            drag: ['Oi! Put me down!', 'My back!', 'I\'m not a sack of potatoes!'],
+            drop: ['Hm. Soil\'s different here.', 'Fine. I\'ll water this bit.', 'Could\'ve walked, you know.'],
+            wave: ['Weather\'s turning. Come look.', 'The beans won\'t pick themselves!', 'Oi! Over here!'],
+        },
+        gardener_frog: {
+            pet: ['Ribbit!', '*proud croak*', 'Ribbit. (Thank you.)', 'The basket and I appreciate it.', '*blinks slowly*', 'Croak. (Happy.)'],
+            drag: ['Ribbit?!', '*alarmed croak*', 'The basket! Mind the basket!'],
+            drop: ['*plop*', 'Ribbit. (Acceptable.)', 'Good hopping ground.'],
+            wave: ['Ribbit?', '*hops on the spot*', 'Croak. (Come back.)'],
+        },
+        gardener_robot: {
+            pet: ['AFFECTION RECEIVED. LOGGING.', 'BEEP BOOP. (FONDLY.)', 'PAT COUNT: INCREMENTED.', 'SENSORS REPORT: NICE.',
+                  'THIS UNIT IS NOT TICKLISH. HEHE.', 'MORALE: 112%.'],
+            drag: ['WARNING: UNSCHEDULED FLIGHT.', 'GYROSCOPE PANIC.', 'PUT. ME. DOWN. PLEASE.'],
+            drop: ['RECALIBRATING.', 'NEW COORDINATES ACCEPTED.', 'LANDING: SUBOPTIMAL BUT FINE.'],
+            wave: ['PING.', 'USER IDLE. WAVING.', 'HELLO, HUMAN. THE TOMATOES MISS YOU.'],
+        },
+        gardener_witch: {
+            pet: ['Oh, you\'re sweet. The nettles are not.', '♪ la la ♪', 'You\'ve warm hands. Good for seedlings.',
+                  'The sunflowers saw that. They\'ll talk.', 'Bless your roots.', 'A pat for a pat. Here, a clover.'],
+            drag: ['Whoa! Is this a broom?', 'Mind the hat!', 'Ooh, flying again.'],
+            drop: ['The earth hums nicely here.', 'I\'ll sing to this patch, then.', 'Right where the moss wanted me.'],
+            wave: ['The moon\'s on your side today.', '♪ come back, come back ♪', 'The herbs are asking for you.'],
+        },
+        gardener_death: {
+            pet: ['How… unexpected. Thank you.', 'Nobody does that. It is pleasant.', 'Careful. I am mostly elbows.',
+                  'I will remember this. Not in the ominous way.', 'You are very much alive. I approve.', '*a polite rattle*'],
+            drag: ['I am not usually the one being collected.', 'Ah. So this is how it feels.', 'Gently. My scythe is sharp.'],
+            drop: ['A fine plot. Quiet.', 'I shall wait here.', 'Everything ends up somewhere.'],
+            wave: ['I am patient. The tomatoes are not.', 'Still here. Always still here.', 'A small wave. From the end of things.'],
+        },
+        gardener_babbo: {
+            pet: ['Ho ho! Grazie!', 'You are on the good list. For now.', 'Ah, like a nonna\'s hug.',
+                  'Careful, the beard has crumbs.', 'For you: one (1) imaginary panettone.', 'Che bello!'],
+            drag: ['Mamma mia! Not the sleigh way!', 'Too much panettone, eh? Heavy!', 'Ho ho — HO!'],
+            drop: ['Bene, bene.', 'A good chimney spot. If there were a chimney.', 'I leave a present here later, sì?'],
+            wave: ['Ciao! Come in, it\'s cold!', 'Presents in the shed!', 'Buon giorno! Or sera. Whatever!'],
+        },
+        gardener_kid: {
+            pet: ['Hehehe!', 'Again! Again!', 'Do it to Mr. Prickles too!', 'I was good today. Mostly.', 'Can I have a sweet now?', '*giggles*'],
+            drag: ['Wheee! Higher!', 'I can fly!', 'Weeee!'],
+            drop: ['Again!', 'That was the BEST.', 'I’m going to water this bit now.'],
+            wave: ['Hiii!', 'Look what I found!', 'Come and play!'],
+        },
+        gardener_hedgehog: {
+            pet: ['*happy snuffle*', '*curls up a little, uncurls*', '*tiny squeak*', '*leans into the pat (carefully)*', '*sniffs your finger*', '♥'],
+            drag: ['*curls into a ball*', '*indignant squeak*', '*becomes a spiky ball*'],
+            drop: ['*uncurls slowly*', '*sniffs the new spot*', '*trundles off*'],
+            wave: ['*pokes nose out of the hedge*', '*squeak?*', '*waves a very small paw*'],
+        },
+        gardener_bees: {
+            pet: ['Gently, gently. The bees are watching.', 'Oh! Thank you, dear.', 'You’ve a calm hand. Bees like that.',
+                  'Mind the veil, love.', 'That’s sweeter than honey.', 'Bzz. (That’s bee for “thanks”.)'],
+            drag: ['Oh my! The hive!', 'Steady, steady!', 'The bees won’t like this.'],
+            drop: ['Lovely clover here.', 'The girls will find me.', 'A nice sunny spot.'],
+            wave: ['The honey’s nearly ready!', 'Yoo-hoo!', 'The bees are asking after you.'],
+        },
+        gardener_beaver: {
+            pet: ['*proud tail slap*', 'Heh. Thanks, mate.', 'Mind the teeth.', 'Good grip you’ve got. Ever chopped wood?',
+                  '*happy chattering*', 'I’d build you a dam for that.'],
+            drag: ['Oi! My tail!', 'Put me down, I’ve got logs to do!', 'Whoa, whoa!'],
+            drop: ['Good wood round here.', 'I’ll build something here.', 'Right. Where’s a tree?'],
+            wave: ['Firewood’s stacked!', 'Oi! Come see the woodpile!', '*slaps tail for attention*'],
+        },
+        gardener_owl: {
+            pet: ['Hoo! Most irregular. Do continue.', 'A pat. How… scholarly.', 'Mind the feathers. They are alphabetised.',
+                  'I shall note this in my journal.', '*ruffles, pleased*', 'Hoo-hoo. Quite.'],
+            drag: ['Hoo! I can fly, you know!', 'Unhand me, I am a professor!', 'This is not how flight works!'],
+            drop: ['A fine vantage point.', 'Adequate. Very adequate.', 'Hoo. I shall observe from here.'],
+            wave: ['Hoo? Hoo-hoo?', 'Still awake? Good.', 'The night is young. Come.'],
+        },
+        gardener_chef: {
+            pet: ['Merci, chéri.', 'Ah! Like a soufflé, you are gentle.', 'Hands like that should be cooking.',
+                  'Mind the toque. It is older than you.', 'Bon. Now wash your hands.', 'Oui, oui. Enough, back to work.'],
+            drag: ['Non non non! My toque!', 'Careful! The sauce!', 'Mon dieu!'],
+            drop: ['Bon. A new station.', 'I can work anywhere. I have worked in Paris.', 'Hm. Closer to the basil. Good.'],
+            wave: ['Dinner is ready! Nearly!', 'Taste this! Come!', 'Allez, allez!'],
+        },
+        visitor_dattore: {
+            pet: ['Do not touch the specimen.', 'Curious. Your hand is warmer than average. Noted.', 'Hm. A friendly gesture. Unnecessary.',
+                  'If you want to help, hold this wire. No, the other end.', 'I am not a pet. I am a consultant.',
+                  'Patting the scientist does not speed up the science.'],
+            drag: ['Unhand me! I am mid-calculation!', 'Put me down, or I put you in a jar.', 'Fascinating. And unacceptable.'],
+            drop: ['Fine. This spot has interesting soil.', 'I will be logging this incident.', 'Rude. Efficient, but rude.'],
+        },
+        visitor_pantaleone: {
+            pet: ['That is not in the contract.', 'A pat is free. A second costs a tomato.', 'How… familiar of you.',
+                  'Please do not crease the jacket.', 'I will add this to your goodwill account.', 'Mm. Noted, and appreciated. Slightly.'],
+            drag: ['I am a guest, not cargo.', 'Mind the ledger!', 'This is highly irregular.'],
+            drop: ['Hm. The accounts look the same from here.', 'Next time, ask.', 'Unexpected, but not unprofitable.'],
+        },
+    };
+    // 🏡 The two visitors talk about the part of the cottage being built right now (and the village when it's all done).
+    const STAGE_SAY = {
+        visitor_dattore: {
+            foundation: ['A foundation is just an experiment that holds still.', 'Dig deeper. The good minerals are lower.',
+                         'I have reinforced it. Against what? You will see.'],
+            walls: ['Walls keep things in. Or out. Depends on the experiment.', 'Brick, brick, brick, copper coil, brick.'],
+            roof: ['A roof is a lid. Every good jar needs a lid.', 'The rain barrel collects data. And water.'],
+            kitchen: ['A kitchen is a lab where the results are edible.', 'The chimney draws beautifully. Something is in it now.'],
+            porch: ['A porch is for watching. I am excellent at watching.', 'Sit, observe, take notes. That is a porch.'],
+            field: ['The far field: more space for controlled trials.', 'Forty more patches. Forty more variables.'],
+            greenhouse: ['Glass, heat, humidity. My natural habitat.', 'Under glass, everything grows faster. Including my curiosity.'],
+            mill: ['Gears! At last, a structure with ambition.', 'The millstone turns. I may have overgeared it.'],
+            orchard: ['Trees: very slow experiments. I admire their patience.', 'I grafted one branch. Do not ask what onto.'],
+            bakery: ['An oven at the correct temperature is a beautiful thing.', 'Bread is chemistry you can butter.'],
+            balcony: ['The balcony will carry a soprano. I have done the maths.', 'Acoustics are just physics with feelings.'],
+            stall: ['A stall: public results. How nerve-racking.', 'Customers are test subjects who pay.'],
+            spices: ['Spices: tiny compounds, vast effects.', 'I labelled every jar. Some labels are warnings.'],
+            feast: ['A feast: the final trial. Everyone eats the results.', 'One long table. Measured to the millimetre.'],
+            done: ['Phase one complete. Pantaleone does not know about phase two.', 'The village works. Suspiciously well.',
+                   'I stayed for the tomatoes. Purely research.'],
+        },
+        visitor_pantaleone: {
+            foundation: ['A sound foundation. The only kind I invest in.', 'Every venture starts with a hole in the ground and a receipt.'],
+            walls: ['Walls. Finally, something with resale value.', 'Bricks are cheaper by the hundred. I bought ninety-nine.'],
+            roof: ['A roof protects the asset. I approve.', 'Rain is free. I like free.'],
+            kitchen: ['A kitchen doubles the value of an order. My favourite word: double.', 'Smells like profit. And soup.'],
+            porch: ['A porch is where one counts sunsets. And coins.', 'Lovely. Seasonal decorations are an extra, naturally.'],
+            field: ['More land. Land does not go out of fashion.', 'The far field: a sensible expansion.'],
+            greenhouse: ['Glass is expensive. Faster growth is more expensive to skip.', 'Growth under glass. Like a good portfolio.'],
+            mill: ['A mill: daily returns. Exactly my kind of building.', 'Wheat every day. Compound interest, but crunchy.'],
+            orchard: ['Fruit trees: plant once, collect for years. Beautiful.', 'An orchard is a dividend with leaves.'],
+            bakery: ['The bakery reopens, and so does credit in this village.', 'Fresh bread sells itself. I still invoice it.'],
+            balcony: ['A concert. I have already sold the front-row seats.', 'Rosa sings for free. I find that suspicious.'],
+            stall: ['A stall! At last, a proper business.', 'Price it high. They can always haggle down.'],
+            spices: ['Spices once built empires. Let us start with a rack.', 'Saffron is worth more than gold. Do not tell Dattore.'],
+            feast: ['A village feast. Everyone fed, everyone owes us a favour.', 'The table is long. The guest list is longer.'],
+            done: ['The books balance. I am almost moved.', 'A village in good health is a village in good credit.',
+                   'I came for an audit. I stayed for the pie.'],
+        },
+    };
+    const pick = a => a[Math.floor(Math.random() * a.length)];
+    function sayLine(w, kind) {  // a line of this kind for this one, or the plain default
+        const own = (SAY[w.id] || {})[kind];
+        if (own && own.length) return pick(own);
+        return pick({ pet: PET, drag: ['Wheee!'], drop: ['New spot. Nice.'], wave: WAVE_HI }[kind] || PET);
+    }
+    function workLine(w) {  // while working; the visitors talk about the cottage half the time
+        const hs = (st && st.house) || {}, at = (hs.stages || [])[hs.stage], key = at ? at.id : (hs.stages && hs.stage >= hs.stages.length ? 'done' : null);
+        const stage = key && (STAGE_SAY[w.id] || {})[key];
+        return stage && Math.random() < .5 ? pick(stage) : pick(LINES[w.id] || PET);
+    }
 
     // --- State from the server, grown on the page between visits ---
     let st = null, gotAt = 0, sel = null, hover = null;
@@ -511,11 +686,11 @@
     }
     const bits = [];  // droplets, notes, sparks
     function act(w) {
-        const n = { gardener_farmer: 5, gardener_witch: 2, gardener_robot: 3, gardener_frog: 0, gardener_death: 2, gardener_babbo: 4, visitor_dattore: 3, gardener_mine: 3 }[w.id] || 0;
+        const n = { gardener_farmer: 5, gardener_witch: 2, gardener_robot: 3, gardener_frog: 0, gardener_death: 2, gardener_babbo: 4, visitor_dattore: 3, gardener_mine: 3, gardener_kid: 3, gardener_bees: 3, gardener_beaver: 2, gardener_owl: 1, gardener_chef: 2 }[w.id] || 0;
         for (let i = 0; i < n; i++) bits.push({ x: w.x + (w.flip ? -6 : 6), y: w.y - 10, vx: (Math.random() - .5) * 8 + (w.flip ? -8 : 8),
-            vy: -10 - Math.random() * 8, life: 1, kind: w.id === 'gardener_farmer' || w.id === 'gardener_mine' ? 'drop' : w.id === 'gardener_witch' ? 'note' : w.id === 'gardener_death' ? 'wisp' : w.id === 'gardener_babbo' ? 'snow' : 'spark' });
-        if (w.id === 'gardener_frog') w.hop = 1;
-        if (Math.random() < .3) { w.say = LINES[w.id][Math.floor(Math.random() * LINES[w.id].length)]; w.sayFor = 3.2; }
+            vy: -10 - Math.random() * 8, life: 1, kind: w.id === 'gardener_farmer' || w.id === 'gardener_mine' || w.id === 'gardener_kid' ? 'drop' : w.id === 'gardener_witch' ? 'note' : w.id === 'gardener_death' ? 'wisp' : w.id === 'gardener_babbo' ? 'snow' : 'spark' });
+        if (w.id === 'gardener_frog' || w.id === 'gardener_hedgehog' || w.id === 'gardener_kid') w.hop = 1;
+        if (Math.random() < .3) { w.say = workLine(w); w.sayFor = 3.2; }
     }
     // 👋 Left alone for a while (no pointer, no keys), the gardeners wave at the screen now and then
     let lastActive = Date.now();
@@ -528,7 +703,7 @@
         if (w.hop > 0) w.hop = Math.max(0, w.hop - dt * 2.5);
         if (!w.visitor && Date.now() - lastActive > 20000 && !(w.wave > 0) && Math.random() < dt / 9) {
             w.wave = 2.4; w.wait = Math.max(w.wait, 2.6); w.flip = false;
-            if (Math.random() < .5) { w.say = WAVE_HI[Math.floor(Math.random() * WAVE_HI.length)]; w.sayFor = 2.4; }
+            if (Math.random() < .5) { w.say = sayLine(w, 'wave'); w.sayFor = 2.4; }
             return;
         }
         if (w.wave > 0) return;
@@ -882,7 +1057,7 @@
         if (!drag) return;
         const p = at(e);
         if (!drag.moved && Math.hypot(p.x - drag.x0, p.y - drag.y0) < 3) return;
-        if (!drag.moved) { drag.moved = true; drag.w.held = true; drag.w.say = drag.w.visitor ? 'Oh! Careful.' : 'Wheee!'; drag.w.sayFor = 1.5; }
+        if (!drag.moved) { drag.moved = true; drag.w.held = true; drag.w.say = sayLine(drag.w, 'drag'); drag.w.sayFor = 1.5; }
         e.preventDefault();
         drag.w.x = Math.max(6, Math.min(W - 6, p.x));
         drag.w.y = Math.max(30, Math.min(H - 2, p.y + 8));  // the feet just under the finger
@@ -890,8 +1065,7 @@
     function pat(w) {  // hearts, a happy hop and a word
         for (let i = 0; i < 5; i++) bits.push({ x: w.x + (Math.random() - .5) * 8, y: w.y - 22, vx: (Math.random() - .5) * 10, vy: -16 - Math.random() * 10, life: 1.1, kind: 'heart' });
         w.hop = 1;
-        const lines = Math.random() < .5 ? PET : LINES[w.id] || PET;
-        w.say = lines[Math.floor(Math.random() * lines.length)]; w.sayFor = 2.6;
+        w.say = sayLine(w, 'pet'); w.sayFor = 2.6;
     }
     const letGo = () => {
         if (!drag) return;
@@ -905,7 +1079,7 @@
                 w.tx = GX + c.x * TT + TT / 2 + (w.x < GX + c.x * TT + TT / 2 ? -9 : 9); w.ty = GY + c.y * TT + TT - 1;
                 w.goal = 'tend'; w.wait = 0;
                 w.say = (st.crops[t.seed] || {}).name ? `On it: the ${st.crops[t.seed].name.toLowerCase()}!` : 'On it!'; w.sayFor = 2.4;
-            } else { w.wait = 2 + Math.random() * 2; w.say = w.visitor ? 'Hmph.' : 'New spot. Nice.'; w.sayFor = 2; }
+            } else { w.wait = 2 + Math.random() * 2; w.say = sayLine(w, 'drop'); w.sayFor = 2; }
         }
         drag = null;
     };
@@ -1684,7 +1858,14 @@
         // 🧺 the shelf: what's been harvested and not given yet
         const shelf = Object.entries(st.shelf || {});
         if ($('gShelf')) $('gShelf').innerHTML = shelf.length
-            ? `<div class="g-shelf">${shelf.map(([k, n]) => `<div class="g-jar" title="${esc(prizeOf(k).name.replace(/ seeds$/, ''))}"><span class="e">${icon(k)}</span><b>×${n}</b></div>`).join('')}</div>
+            ? `<div class="g-shelf">${shelf.map(([k, n]) => {
+                // 🧬 mutations sit in jars of their own, looking like themselves; the ordinary ones share a jar
+                const odd = (st.odd_shelf || {})[k] || [];
+                const plain = n - odd.reduce((t, o) => t + o.n, 0);
+                return (plain > 0 ? `<div class="g-jar" title="${esc(prizeOf(k).name.replace(/ seeds$/, ''))}"><span class="e">${icon(k)}</span><b>×${plain}</b></div>` : '')
+                    + odd.map(o => `<div class="g-jar is-odd${o.rare ? ' is-rare' : ''}" title="🧬 ${esc(o.name)}${o.rare ? ' (rare)' : ''}: a mutation. The kitchen uses it first, for a fine dish.">
+                        <span class="e">${icon(o.seed)}</span><b>×${o.n}</b><i class="g-jar-tag">${o.emoji}</i></div>`).join('');
+              }).join('')}</div>
                <p class="muted g-small">Harvests land here (up to ${st.shelf_max} of each; more goes to the compost). Hand them to an order or to the cottage.</p>`
             : '<p class="muted g-small">Empty. Harvest something ripe and it lands here, ready to give to an order.</p>';
         const al = st.almanac || [], found = al.filter(a => a.got);

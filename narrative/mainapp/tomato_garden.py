@@ -115,6 +115,13 @@ GARDENERS = {
     "gardener_witch": "Every second harvest gives the seed back. Nobody knows the song.",
     "gardener_death": "Every third harvest brings three extra compost: he collects his dues, very politely.",
     "gardener_babbo": "Once a day he leaves a present in the shed: a packet of seeds, wrapped badly, with love.",
+    # 🎰 the standard banner's newer ones, at every rarity (tomato_machine.PRIZES)
+    "gardener_kid": "Plants grow 10% faster: Pip waters them with a very small can, very often.",
+    "gardener_hedgehog": "1 in 6 harvests turns up a seed in the hedge (into the basket): Mr. Prickles roots about.",
+    "gardener_bees": "Flowers grow 40% faster, and 1 in 3 flower harvests puts a jar of honey on the shelf.",
+    "gardener_beaver": "Chops wood for the stove: dishes cook 25% faster (from whichever place he works in).",
+    "gardener_owl": "After dark (10 p.m. to 6 a.m.), mutations are twice as likely where Professor Hoot keeps watch.",
+    "gardener_chef": "One dish in four comes out fine, whatever went in (from whichever place she works in).",
     "gardener_mine": "Tomatoes grow 15% faster: they're its favourite. (Yours from the start; dress it up below.)",
 }
 ORDERS_OPEN = 3
@@ -238,7 +245,28 @@ def _state(score):
     g["orders"] = orders
     g["almanac"] = {k: int(v) for k, v in (g.get("almanac") or {}).items() if k in MUTANT}
     g["shelf"] = {k: int(v) for k, v in (g.get("shelf") or {}).items() if k in CROPS and int(v) > 0}
+    tidy_odd_shelf(g)
     return g
+
+
+def tidy_odd_shelf(g):
+    """🧬 Which mutations sit on the shelf ({crop: {mutation: n}}), never more than the fine ones of that crop
+    (a mutation used up in the pot, given or composted leaves; ordinary ones go first everywhere else)."""
+    fine = {k: min(int(v), g["shelf"].get(k, 0)) for k, v in (g.get("fine") or {}).items()}
+    out = {}
+    for crop, kinds in (g.get("odd_shelf") or {}).items():
+        room = fine.get(crop, 0)
+        kept = {}
+        for mid, n in sorted(((k, int(v)) for k, v in (kinds or {}).items() if k in MUTANT and int(v) > 0),
+                             key=lambda kv: MUTANT[kv[0]]["rare"], reverse=True):  # (the rare ones stay longest)
+            take = min(n, room)
+            if take:
+                kept[mid] = take
+                room -= take
+        if kept:
+            out[crop] = kept
+    g["odd_shelf"] = out
+    return out
 
 
 def _key(x, y, n_rows=ROWS, area="home", g=None):
@@ -337,6 +365,13 @@ def working_at(m, pid):
     return next((area for area in AREAS if pid in crew(m, area)), None)
 
 
+def _night(now=None):
+    """🦉 10 p.m. to 6 a.m. (the server's local time)."""
+    import datetime
+    hour = datetime.datetime.fromtimestamp(now or _now(), tz=timezone.get_current_timezone()).hour
+    return hour >= 22 or hour < 6
+
+
 def _has(m, pid, area="home"):
     if pid in GARDENERS:  # a gardener helps only while at work, and only in the place they work
         return pid in crew(m, area)
@@ -350,6 +385,10 @@ def _anywhere(m, pid):
 def growth(seed, m, area="home"):
     """How fast a crop grows with the gardeners at work there: Grandpa Pomodoro for everything, theirs for tomatoes."""
     speed = 1.25 if _has(m, "gardener_farmer", area) else 1.0
+    if _has(m, "gardener_kid", area):
+        speed += .10
+    if base(seed) in FLOWERS and _has(m, "gardener_bees", area):
+        speed += .40
     if base(seed) == "seed_tomato" and _has(m, MINE, area):
         speed += MINE_TOMATO
     return speed
@@ -543,6 +582,8 @@ def _harvest(g, m, key, by="", rng=None):
     area = split_key(key)[0]
     got = crop["compost"] + (1 if _has(m, "gardener_frog", area) else 0) + K.boost(g, "compost") + near["compost"]  # 🍞 🛒
     import random
+    if _has(m, "gardener_owl", area) and _night():  # 🦉 after dark, strange things are likelier
+        near = {**near, "mutation": near["mutation"] * 2}
     odd = _mutate(g, m, tile["seed"], rng, near)
     if odd and not odd["rare"]:
         got *= 3
@@ -561,10 +602,19 @@ def _harvest(g, m, key, by="", rng=None):
                                                                      else "triple compost.") + " Into the almanac, and its seed into the basket.")
     if odd:  # ✨ a mutation is a fine one of its crop: the kitchen uses fine ones first (a fine dish)
         g.setdefault("fine", {})[base(tile["seed"])] = g.get("fine", {}).get(base(tile["seed"]), 0) + 1
+        kinds = g.setdefault("odd_shelf", {}).setdefault(base(tile["seed"]), {})  # 🧬 and it shows as itself
+        kinds[odd["id"]] = kinds.get(odd["id"], 0) + 1
     if not _shelve(g, base(tile["seed"])):
         _log(g, f"(The shelf is full of {crop['name'].lower()}s: that one went straight to the compost.)")
     elif near["extra"] and (rng or random.SystemRandom()).random() < near["extra"] and _shelve(g, base(tile["seed"])):
         _log(g, f"🌾 Nothing got pecked: a second {crop['name'].lower()} went on the shelf.")
+    roll = (rng or random.SystemRandom()).random
+    if base(tile["seed"]) in FLOWERS and _has(m, "gardener_bees", area) and roll() < 1 / 3 and _shelve(g, "honey"):
+        _log(g, "🍯 Ottilie's bees were busy: a jar of honey on the shelf.")
+    if _has(m, "gardener_hedgehog", area) and roll() < 1 / 6:  # 🦔
+        found = (rng or random.SystemRandom()).choice(EVERYDAY)
+        m["items"][found] = m["items"].get(found, 0) + 1
+        _log(g, f"🦔 Mr. Prickles found {CROPS[found]['name'].lower()} seeds in the hedge. Into the basket.")
     if base(tile["seed"]) in FLOWERS and "beehive" in near["by"] and _shelve(g, "honey"):  # 🐝
         _log(g, "🍯 The bees were busy: a jar of honey on the shelf.")
     return got
@@ -872,7 +922,9 @@ def public(score):
             "water": int(WATER * (1.25 if H.has(g, "barrel") else 1)), "crops": CROPS, "now": int(now),
             "decor_effect": {d: e[2] for d, e in DECOR_EFFECT.items()},
             "orders": [{**o, "what": describe(o["needs"]), "left": max(0, o["due"] - int(now))} for o in g["orders"]],
-            "orders_max": order_slots(g), "filled": g["filled"], "shelf": g["shelf"], "shelf_max": SHELF_MAX, "mutation": g.get("mutation"), "mutation_odds": MUTATION_ODDS,
+            "orders_max": order_slots(g), "filled": g["filled"], "shelf": g["shelf"], "shelf_max": SHELF_MAX,
+            "odd_shelf": {crop: [{**MUTANT[mid], "n": n, "seed": f"seed_{mid}"} for mid, n in kinds.items()]
+                          for crop, kinds in tidy_odd_shelf(g).items()}, "mutation": g.get("mutation"), "mutation_odds": MUTATION_ODDS,
             "almanac": [{**v, "got": g["almanac"].get(mid, 0)} for mid, v in MUTANT.items()],
             "prizes": {**{p["id"]: {"name": p["name"], "emoji": p["emoji"], "img": p.get("img", "")} for p in M.PRIZES
                           if p["kind"] in ("seed", "decor", "gardener")},

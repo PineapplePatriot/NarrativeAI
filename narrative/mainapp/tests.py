@@ -8884,6 +8884,18 @@ class TomatoPitTests(TestCase):
         self.assertEqual(state["days"], ["2026-11-09", "2026-11-10"])
         self.assertTrue(state["found"])
 
+    def test_every_achievement_is_a_badge_to_wear_and_secrets_stay_hidden(self):
+        from mainapp import tomato_machine as M, tomatoes
+        self.assertEqual(len(M.THROW_BADGES), 26)
+        state = self.post({"ach": {"first": 1, "midnight": 2, "made_up": 3}})
+        self.assertEqual(sorted(state["new_badges"]), ["🍅 Badge: First blood", "🕛 Badge: Witching hour"])
+        self.assertEqual(self.post({"ach": {"first": 1}})["new_badges"], [])  # given once
+        prizes = {p["id"]: p for p in M.public(tomatoes.score_of(self.user))["prizes"]}
+        self.assertEqual(prizes["badge_throw_midnight"]["name"], "Badge: Witching hour")  # hers now: shown
+        self.assertEqual((prizes["badge_throw_leet"]["name"], prizes["badge_throw_leet"]["emoji"]), ("Badge: ???", "❔"))
+        self.assertEqual(M.equip(self.user, "badge", "badge_throw_first")["equipped"]["badge"], "badge_throw_first")
+        self.assertNotIn("badge_throw_first", [p["id"] for t in ("common", "rare", "legendary") for p in M.pool(t)])  # never pulled
+
     def test_the_pit_joins_the_menu_once_found(self):
         page = self.client.get(reverse("characters_list"))
         self.assertNotContains(page, "🍅 Pit")
@@ -10303,6 +10315,39 @@ for _name in [n for n in dir(BulbaTests) if n.startswith("test_")]:
 
 
 class GardenCrewTests(TomatoMachineTests):
+    def test_the_newer_gardeners_do_their_jobs(self):
+        from unittest import mock
+        from mainapp import tomato_garden as G, tomato_machine as M
+        self.assertEqual({M.BY_ID[p]["tier"] for p in ("gardener_kid", "gardener_hedgehog", "gardener_bees", "gardener_owl", "gardener_chef")},
+                         {"common", "rare", "legendary"})
+        m = M._state(self.score)
+        m["items"].update({"gardener_kid": 1, "gardener_bees": 1})
+        m["crew"] = ["gardener_kid", "gardener_bees"]
+        self.assertAlmostEqual(G.growth("seed_carrot", m), 1.10)  # Pip's small can
+        self.assertAlmostEqual(G.growth("seed_rose", m), 1.50)  # and Ottilie's bees, for flowers
+        g = G._state(self.score)
+        g["tiles"]["0,0"] = {"kind": "plant", "seed": "seed_rose", "at": 0, "boost": 0}
+        G._harvest(g, m, "0,0", rng=self.Rolls(.99, .1))  # no mutation; 1 in 3: honey
+        self.assertEqual(g["shelf"].get("honey"), 1)
+        m["items"]["gardener_hedgehog"] = 1
+        m["crew"] = ["gardener_hedgehog"]
+        before = m["items"].get("seed_tomato", 0)
+        g["tiles"]["0,0"] = {"kind": "plant", "seed": "seed_carrot", "at": 0, "boost": 0}
+        G._harvest(g, m, "0,0", rng=self.Rolls(.99, .1))  # 1 in 6: a seed in the hedge
+        self.assertEqual(m["items"]["seed_tomato"], before + 1)
+        m["items"]["gardener_owl"] = 1
+        m["crew"] = ["gardener_owl"]
+        g["tiles"]["0,0"] = {"kind": "plant", "seed": "seed_tomato", "at": 0, "boost": 0}
+        self.enterContext(mock.patch.object(G, "MUTATION_ODDS", 20))
+        with mock.patch.object(G, "_night", return_value=True):
+            G._harvest(g, m, "0,0", rng=self.Rolls(.08, .9))
+            self.assertIsNotNone(g.get("mutation"))  # 2 in 20 at night
+        with mock.patch.object(G, "_night", return_value=False):
+            g["tiles"]["0,0"] = {"kind": "plant", "seed": "seed_tomato", "at": 0, "boost": 0}
+            g["mutation"] = None
+            G._harvest(g, m, "0,0", rng=self.Rolls(.08, .9))
+            self.assertIsNone(g["mutation"])  # 1 in 20 by day
+
     def test_their_own_gardener_from_the_start(self):
         from mainapp import tomato_garden as G, tomato_machine as M
         self.score.machine = {"items": {}}
@@ -10485,6 +10530,21 @@ class OrderBoardTests(TestCase):
         state = G.public(self.score)
         self.assertEqual(sum(1 for a in state["almanac"] if a["got"]), 2)
         self.assertEqual(state["mutation_odds"], 20)
+
+    def test_mutations_sit_on_the_shelf_as_themselves_until_used(self):
+        from mainapp import tomato_machine as M, tomato_garden as G
+        m, g = M._state(self.score), G._state(self.score)
+        for roll in (.01, .01, .1):  # two heart-shaped, one golden
+            g["tiles"]["0,0"] = {"kind": "plant", "seed": "seed_tomato", "at": 0, "boost": 0}
+            G._harvest(g, m, "0,0", rng=self.Rolls(.01, .9 if roll == .01 else .1))
+        self.assertEqual(g["odd_shelf"]["seed_tomato"], {"heart_tomato": 2, "golden_tomato": 1})
+        g["shelf"]["seed_tomato"] = 2  # one used up in the pot: the rare one stays longest
+        self.assertEqual(G.tidy_odd_shelf(g), {"seed_tomato": {"golden_tomato": 1, "heart_tomato": 1}})
+        self.score.machine, self.score.garden = m, g
+        self.score.save()
+        jars = G.public(self.score)["odd_shelf"]["seed_tomato"]
+        self.assertEqual({(j["id"], j["n"], j["seed"]) for j in jars},
+                         {("golden_tomato", 1, "seed_golden_tomato"), ("heart_tomato", 1, "seed_heart_tomato")})
 
     def test_a_mutation_gives_its_seed_and_a_planted_one_can_come_out_as_itself(self):
         from mainapp import tomato_machine as M, tomato_garden as G
