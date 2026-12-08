@@ -5,7 +5,7 @@ emoji that looks different on every device. Run again after adding or redrawing 
 
     python manage.py gardener_portraits
 
-Writes static/img/tomato/gardeners/<gardener id>.png: the sprite on a square, with a soft dark outline, SCALE× the pixel size.
+Writes static/img/tomato/gardeners/<gardener id>.png (and static/img/tomato/people/<who>.png for the village): the sprite on a square, with a soft dark outline, SCALE× the pixel size.
 """
 import re
 from pathlib import Path
@@ -61,3 +61,11 @@ class Command(BaseCommand):
             portrait(art[p["id"]] + feet.get(p["id"], []), pal).save(out / f"{p['id']}.png")
             done += 1
         self.stdout.write(f"{done} gardener portraits in {out}")
+        people = Path(settings.BASE_DIR) / "static/img/tomato/people"  # the village: neighbours and the cottage's visitors
+        people.mkdir(parents=True, exist_ok=True)
+        done = 0
+        for name, rows in art.items():
+            if name.startswith("visitor_"):
+                portrait(rows + feet.get(name, []), pal).save(people / f"{name[8:]}.png")
+                done += 1
+        self.stdout.write(f"{done} village portraits in {people}")

@@ -311,3 +311,7 @@
 .g-tale-done { margin-top: 8px; }
 .g-tale-done summary { cursor: pointer; opacity: .8; }
 .g-tale > small { display: block; margin-top: 6px; }
+
+/* 🏘️ Village portraits in place of emoji */
+.g-face { image-rendering: pixelated; vertical-align: middle; }
+.g-person .e .g-face, .g-visitor .e .g-face, .g-tale-head .e .g-face { display: block; }

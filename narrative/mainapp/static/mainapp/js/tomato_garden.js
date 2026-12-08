@@ -290,6 +290,20 @@
                 'kwwwUUwwwk', '.wwwyywww.', 'swwwUUwwws', '.wwwwwwww.', '.wwkwwkww.'],
         visitor_pantaleone: ['...kkkk...', '..kkkkkk..', '.kkpkkkkk.', '.kssssssk.', '.knnssnnk.', '..ssssss..', '.NNNNNNNN.',
                 'kPpkkkkpPk', 'kPpkyykpPk', 'sPpkkkkpPs', '.Ppkkkkpp.', '.PP.kk.PP.'],
+        // 🏘️ The neighbours (mainapp/tomato_village.py): Signora Rosa (black hair piled up with a red rose, red lips, a pink
+        // silk dressing gown), Old Man Pepper (grey flat cap, white beard, brown waistcoat with a bee pin), Mirela the
+        // baker (white kerchief, rosy cheeks, apron over blue), Sir Corvin (a crow in a navy top hat) and Nonna Lyuba
+        // (a red polka-dot headscarf, grey hair, a purple shawl)
+        visitor_rosa: ['...kkkr...', '..kkkkrr..', '.kkkkkkkk.', '.kssssssk.', '.kskssksk.', '..ssRRss..', '..mmssmm..',
+                '.mmmeemmm.', 'smmmeemmms', '.mmmeemmm.', '.mmmmmmmm.'],
+        visitor_pepper: ['..NNNNNN..', '.NNNNNNNNN', '..ssssss..', '..skssks..', '..nwwwwn..', '...wwww...', '..cbbbbc..',
+                '.cbbbybbc.', 'sbbbbbbbbs', '.bbbbbbbb.'],
+        visitor_mirela: ['..wwwwww..', '.wwwwwwww.', '.tsssssst.', '.tsksskst.', '..smssms..', '...ssss...', '..uuuuuu..',
+                '.uccccccu.', 'succzzccus', '.uccccccu.'],
+        visitor_corvin: ['...vvvv...', '...vrrv...', '..vvvvvv..', '...kkkk...', '..kkwkkk..', '..kkkkkoo.', '..kkkkkk..',
+                '.kkNNNNkk.', 'kkkNNNNkkk', '.kkNNNNkk.', '..kkkkkk..'],
+        visitor_lyuba: ['...rrrr...', '..rrwrrr..', '.rrrrrwrr.', '.rnssssnr.', '.rskssksr.', '..ssssss..', '...rrrr...',
+                '.pppppppp.', 'pppVVVVppp', 'spVVVVVVps', '.VVVVVVVV.'],
         ripe_seed_monster: ['..p.....p.......', '.pPp...pPp......', 'pPmPp.pPmPp.....', '.pPPPpPPPp......', '..pPwkwkPp......',
                 '..pPkkkkPp......', '..pPwkwkPp......', '...pPPPPp.......', '....g..g........', '..lgg..gg.l.....', '.lgl..g..lgl....',
                 '..l...g...l.....', '......g.........', '.....bgb........'],
@@ -345,6 +359,11 @@
         gardener_chef: [['..kk..kk..', '..kk..kk..'], ['...kk.kk..', '...kk.kk..']],
         visitor_dattore: [['..kk..kk..', '..kk..kk..'], ['...kk.kk..', '...kk.kk..']],
         visitor_pantaleone: [['..kk..kk..', '..PP..PP..'], ['...kk.kk..', '...PP.PP..']],
+        visitor_rosa: [['..mm..mm..', '..RR..RR..'], ['...mm.mm..', '...RR.RR..']],
+        visitor_pepper: [['..BB..BB..', '..kk..kk..'], ['...BB.BB..', '...kk.kk..']],
+        visitor_mirela: [['..uu..uu..', '..kk..kk..'], ['...uu.uu..', '...kk.kk..']],
+        visitor_corvin: [['...o..o...', '..oo..oo..'], ['...o..o...', '..oo..oo..']],
+        visitor_lyuba: [['..VV..VV..', '..kk..kk..'], ['...VV.VV..', '...kk.kk..']],
     };
     // Each crop's growing shape (ART <stage>_<shape>; none: the tomato's bush) and leaf colours
     const SHAPE = { seed_carrot: 'feather', seed_sunflower: 'stalk', seed_pumpkin: 'vine', seed_watermelon: 'vine', seed_monster: 'spiky',
@@ -482,6 +501,11 @@
         visitor_dattore: ['Hm. This wall would be improved by a small reactor.', 'Do not touch the lightning rod. It bites.',
                           'Measure twice, cut once, electrify thrice.', 'Pantaleone calls it “a cottage”. I call it “phase one”.',
                           'Hand me the screwdriver. No, the other screwdriver. The one that hums.'],
+        visitor_rosa: ['La la… la. Your beans are flat, cara.', 'Such a garden! Such an audience!', 'Brava, little tomatoes. Brava.'],
+        visitor_pepper: ['Hmph. Could use more bees.', 'Seen worse. Seen better. Mostly worse.', 'Mind the hive.'],
+        visitor_mirela: ['Is that wheat? Tell me that\'s wheat.', 'Flour on everything. Sorry!', 'Mm, smells like bread weather.'],
+        visitor_corvin: ['Caw. Pardon me. Caw.', 'Anything shiny in the beds? Asking for a friend.', 'Splendid soil. Splendid worms.'],
+        visitor_lyuba: ['Too thin, these carrots. Like you.', 'In my day we had beetroot this big.', 'You\'ll come for soup.'],
         visitor_pantaleone: ['Every brick has a receipt. Every receipt has a brick.', 'Is that… a second lightning rod?',
                              'Lovely. Expensive, but lovely.', 'I am not here. I am auditing.', 'Bulba, stop eating the invoices.'],
         bulba: ["I'm not a gardener. I'm a vegetable with opinions.", 'Plant something. I’m bored.', 'Those are my cousins. Be nice.',
@@ -732,7 +756,9 @@
         // the cottage's visitors: Il Dattore while he's building it (and on the porch after); Pantaleone for a day after a scene
         const hs = st.house || {}, recent = hs.scene && hs.scene.at && (Date.now() / 1000 - hs.scene.at) < 86400;
         const people = [...here(), ...(view === 'home' && hs.stage !== undefined ? [{ id: 'visitor_dattore', visitor: true }] : []),
-                        ...(view === 'home' && recent ? [{ id: 'visitor_pantaleone', visitor: true }] : [])];
+                        ...(view === 'home' && recent ? [{ id: 'visitor_pantaleone', visitor: true }] : []),
+                        ...(view === 'home' && st.village && st.village.visitor && ART['visitor_' + st.village.visitor.who]
+                            ? [{ id: 'visitor_' + st.village.visitor.who, visitor: true }] : [])];
         const ids = new Set(people.map(x => x.id));
         people.forEach((x, i) => { if (!walkers.has(x.id)) walkers.set(x.id, { id: x.id, visitor: !!x.visitor, x: x.visitor ? 200 + i * 6 : 40 + i * 30, y: x.visitor ? 118 : 100, tx: 0, ty: 0, wait: 1 + i, frame: 0, flip: false, say: '', sayFor: 0, act: 0 }); });
         [...walkers.keys()].forEach(k => { if (!ids.has(k)) walkers.delete(k); });
@@ -1460,6 +1486,12 @@
     }
     // 🏡 The cottage: the stage being built, its builder's order, the last scene between Il Dattore and Pantaleone
     const WHO = { 'Il Dattore': '🔬', 'Pantaleone': '💰' };
+    // 🏘️ The village's own portraits (static/img/tomato/people, drawn by `manage.py gardener_portraits` from the sprites
+    // above): a face in place of the emoji wherever a neighbour or the cottage's visitors appear
+    const FACES = new Set(['rosa', 'pepper', 'mirela', 'corvin', 'lyuba', 'dattore', 'pantaleone']);
+    const FACE_OF = { 'Il Dattore': 'dattore', 'Pantaleone': 'pantaleone' };
+    const face = (who, emoji, size = 32) => FACES.has(who)
+        ? `<img class="g-face" src="/static/img/tomato/people/${who}.png" width="${size}" height="${size}" alt="">` : esc(emoji || '');
     function paintCottage() {
         const hs = st.house, box = $('gCottage');
         if (!hs || !box) return;
@@ -1493,7 +1525,7 @@
         const fresh = lines.length && String(sc.at) !== seen;
         box.innerHTML = `${head}${body}
             ${lines.length ? `<details class="g-scene"${fresh ? ' open' : ''}><summary>💬 ${esc(hs.builder)} and ${esc(hs.banker)}${fresh ? ' <span class="g-new">new</span>' : ''}</summary>
-                <div>${lines.map(l => `<p><span class="who">${WHO[l.who] || '🗨️'} ${esc(l.who)}</span> ${esc(l.text)}</p>`).join('')}</div></details>` : ''}`;
+                <div>${lines.map(l => `<p><span class="who">${FACE_OF[l.who] ? face(FACE_OF[l.who], '', 22) : WHO[l.who] || '🗨️'} ${esc(l.who)}</span> ${esc(l.text)}</p>`).join('')}</div></details>` : ''}`;
         const d = box.querySelector('.g-scene');
         if (d) d.addEventListener('toggle', () => { try { localStorage.setItem('na-cottage-scene', String(sc.at)); } catch (e) { /* this page only */ } });
     }
@@ -1654,11 +1686,11 @@
         $('gLetterCount').textContent = v.unread ? `💌 ${v.unread} new letter${v.unread > 1 ? 's' : ''}` : '';
         const hearts = (p) => heartsRow(p.hearts, p.max);
         const vis = v.visitor, gifts = giftOptions();
-        let html = vis ? `<div class="g-visitor${vis.done ? ' done' : ''}"><span class="e">${vis.emoji}</span><div><b>${esc(vis.name)} is here.</b>
+        let html = vis ? `<div class="g-visitor${vis.done ? ' done' : ''}"><span class="e">${face(vis.who, vis.emoji, 44)}</span><div><b>${esc(vis.name)} is here.</b>
                 <small>${esc(vis.hello)}</small><small class="muted">${vis.done ? 'You helped today. ❤️' : `Asks for: ${esc(vis.wants)}.`}</small></div>
                 ${!vis.done ? `<button type="button" class="na-btn na-primary" data-village="help" ${canGive(vis) ? '' : 'disabled title="You don\'t have it yet"'}>Give it</button>` : ''}</div>`
             : '<p class="muted g-small">Nobody has dropped by yet today.</p>';
-        html += `<div class="g-people">${v.people.map(p => `<div class="g-person"><span class="e">${p.emoji}</span><div class="g-person-main">
+        html += `<div class="g-people">${v.people.map(p => `<div class="g-person"><span class="e">${face(p.id, p.emoji, 40)}</span><div class="g-person-main">
                 <b>${esc(p.name)}</b> <span class="g-hearts" title="${p.hearts} of ${p.max}">${hearts(p)}</span>
                 <small class="muted">${esc(p.about)}</small>
                 ${p.likes.length ? `<small>Likes: ${esc(p.likes.join(', '))}</small>` : ''}${p.dislikes.length ? `<small>Not keen on: ${esc(p.dislikes.join(', '))}</small>` : ''}
@@ -1669,7 +1701,7 @@
                 ${p.next_letter ? `<small class="muted">A letter at ${p.next_letter} hearts.</small>` : ''}
                 ${p.perk ? `<small class="g-perk${p.helping ? ' on' : ''}">${p.helping ? '🤝 Helping:' : `🤝 At ${p.friend_at} hearts:`} ${esc(p.perk)}</small>` : ''}</div></div>`).join('')}</div>`;
         if ((v.letters || []).length) html += `<details class="g-letters"${v.unread ? ' open' : ''} data-letters><summary>💌 Letters (${v.letters.length})</summary>
-            ${v.letters.map(l => `<div class="g-letter"><b>${l.emoji} ${esc(l.title)}</b> <small class="muted">from ${esc(l.name)}</small><p>${esc(l.text)}</p></div>`).join('')}</details>`;
+            ${v.letters.map(l => `<div class="g-letter"><b>${face(l.who, l.emoji, 20)} ${esc(l.title)}</b> <small class="muted">from ${esc(l.name)}</small><p>${esc(l.text)}</p></div>`).join('')}</details>`;
         box.innerHTML = html;
         const letters = box.querySelector('[data-letters]');
         if (letters && v.unread) letters.addEventListener('toggle', () => { if (letters.open) call({ action: 'read_letters' }).then(take).catch(() => {}); }, { once: true });
@@ -1711,7 +1743,7 @@
         let html = '';
         if (t.now) {
             const n = t.now, all = n.needs.every(x => x.have);
-            html += `<div class="g-tale"><div class="g-tale-head"><span class="e">${esc(n.emoji)}</span><div><b>${esc(n.title)}</b>
+            html += `<div class="g-tale"><div class="g-tale-head"><span class="e">${face(n.who, n.emoji, 40)}</span><div><b>${esc(n.title)}</b>
                 <small class="muted">${esc(n.name)} · chapter ${n.chapter} of ${n.chapters}</small></div></div>
                 <div class="g-tale-pips">${Array.from({ length: n.chapters }, (_, i) => `<i class="${i < n.chapter - 1 ? 'done' : i === n.chapter - 1 ? 'now' : ''}"></i>`).join('')}</div>`;
             if (n.waiting) html += '<p class="muted g-small">That chapter is done. The next one starts tomorrow: a story needs a little time to happen.</p>';
@@ -1724,7 +1756,7 @@
             html += `<p class="muted g-small">Once a neighbour likes you a little (${t.start_hearts} hearts), they'll ask a favour that turns into a story: three chapters, one order each.${t.done.length >= t.total ? ' You\'ve heard them all.' : ''}</p>`;
         }
         if (t.done.length) html += `<details class="g-tale-done"><summary>Told (${t.done.length})</summary>${t.done.map(d =>
-            `<p class="g-small"><b>${esc(d.emoji)} ${esc(d.title)}</b> <span class="muted">${esc(d.ending)}</span></p>`).join('')}</details>`;
+            `<p class="g-small"><b>${face(d.who, d.emoji, 20)} ${esc(d.title)}</b> <span class="muted">${esc(d.ending)}</span></p>`).join('')}</details>`;
         box.innerHTML = html;
     }
     $('gTales')?.addEventListener('click', async (e) => {
@@ -2041,7 +2073,7 @@
         const when = f.open ? (f.days_left ? `Judging on Sunday, in ${f.days_left} day${f.days_left > 1 ? 's' : ''}.` : 'Judging today!') : 'This week is judged: the next fair opens on Monday.';
         let html = `<p class="muted g-small">${when}</p>`;
         if (f.theme) html += `<div class="g-theme"><b>${f.theme.emoji} This month: ${esc(f.theme.name)}</b><small class="muted">Entries that fit score +${f.theme.bonus}: ${f.theme.likes.map(esc).join(', ')}.</small></div>`;
-        html += `<div class="g-judges">${f.judges.map(j => `<div class="g-judge"><b>${j.emoji} ${esc(j.name)}</b> <span class="g-hearts" title="${j.hearts} of 10 hearts">${heartsRow(j.hearts, 10)}</span>
+        html += `<div class="g-judges">${f.judges.map(j => `<div class="g-judge"><b>${face(j.id, j.emoji, 22)} ${esc(j.name)}</b> <span class="g-hearts" title="${j.hearts} of 10 hearts">${heartsRow(j.hearts, 10)}</span>
             <small>${j.likes.length ? `Likes ${j.likes.map(esc).join(', ')}.` : '<span class="muted">Their taste is a mystery: give them things, or make friends.</span>'}${j.dislikes.length ? ` <span class="muted">Not ${j.dislikes.map(esc).join(', ')}.</span>` : ''}</small></div>`).join('')}</div>`;
         html += `<div class="g-contests">${f.contests.map(c => {
             const opts = fairOptions(c.id);
