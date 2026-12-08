@@ -269,3 +269,4 @@
 .g-giftrow select:hover { border-color: rgba(127,127,127,.6); }
 .g-giftrow select:focus-visible { outline: 2px solid var(--accent-color, #e8574a); outline-offset: 1px; }
 .g-giftrow select option { background: var(--card-bg, #1e2230); color: var(--text-primary, inherit); }
+.g-gi { width: auto; image-rendering: pixelated; vertical-align: middle; }

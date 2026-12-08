@@ -288,3 +288,18 @@ body.mach-open { overflow: hidden; }
 .mb-feat.rare b { font-size: .8rem; font-weight: 600; color: #e6f2ff; }
 .mb-tier { font-size: .62rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: #7cc3ff; }
 .mb-feat.rare .mb-got { position: static; font-size: .7rem; }
+
+/* 🏅 Badges: a small grid of their own, out of the winnings */
+.mach-badge-note { font-size: .8rem; margin: 6px 0 8px; }
+.mach-badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+.mach-badge { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .04); color: inherit; font: inherit; text-align: center; }
+button.mach-badge { cursor: pointer; transition: transform .1s, border-color .15s; }
+button.mach-badge:hover { border-color: rgba(255, 255, 255, .35); transform: translateY(-1px); }
+.mach-badge.rare { border-color: rgba(78, 168, 255, .45); }
+.mach-badge.legendary { border-color: rgba(255, 197, 49, .6); }
+.mach-badge.on { outline: 2px solid #f2b72c; background: rgba(242, 183, 44, .12); }
+.mach-badge.locked { opacity: .38; filter: grayscale(1); border-style: dashed; }
+.mach-badge .e { font-size: 1.5rem; line-height: 1.1; }
+.mach-badge small { font-size: .68rem; line-height: 1.15; overflow-wrap: break-word; hyphens: auto; }
+.pe-img { image-rendering: pixelated; }

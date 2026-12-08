@@ -73,7 +73,7 @@
         if (sel.dataset.banner !== B.id) {
             sel.dataset.banner = B.id;
             sel.innerHTML = `<option value="">${seasonal ? 'Either featured one' : 'Nothing in particular'}</option>`;
-            const list = seasonal ? (B.featured.legendary || []).map(prize) : s.prizes.filter(p => p.tier === 'legendary' && !p.banner);
+            const list = seasonal ? (B.featured.legendary || []).map(prize) : s.prizes.filter(p => p.tier === 'legendary' && !p.banner && !p.earned);  // (badges are earned, not promised)
             list.forEach(p => {
                 const o = document.createElement('option');
                 o.value = p.id;
@@ -156,9 +156,10 @@
             <li>Seasonal: ${season ? `${season.emoji} ${esc(season.name)} is in the machine this ${s.season}` : 'nothing this season'}. The others wait for their season.</li></ul>`;
     }
     function paintShelf() {
-        const s = state, mine = s.prizes.filter(p => s.items[p.id] > 0);  // (garden-only seeds aren't prizes)
-        $('machShelfCount').textContent = `${mine.length} of ${s.prizes.length} found`;
-        const groups = Object.keys(KINDS).map(kind => {
+        const s = state, things = s.prizes.filter(p => p.kind !== 'badge'), mine = things.filter(p => s.items[p.id] > 0);  // (garden-only seeds aren't prizes)
+        $('machShelfCount').textContent = `${mine.length} of ${things.length} found`;
+        paintBadges();
+        const groups = Object.keys(KINDS).filter(kind => kind !== 'badge').map(kind => {
             const got = s.prizes.filter(p => p.kind === kind && s.items[p.id]);
             if (!got.length) return '';
             return `<h3>${KINDS[kind]}</h3><div class="mach-shelf">${got.map(p => {
@@ -172,6 +173,19 @@
             }).join('')}</div>`;
         }).join('');
         $('machShelf').innerHTML = groups || '<p class="muted">Nothing yet. The machine is waiting.</p>';
+    }
+    function paintBadges() {  // 🏅 every badge in one small grid: yours lit (tap to wear), the rest dim with how to get them
+        const s = state, all = s.prizes.filter(p => p.kind === 'badge'), got = all.filter(p => s.items[p.id]);
+        $('machBadgeCount').textContent = `${got.length} of ${all.length}`;
+        $('machBadges').innerHTML = all.map(p => {
+            const have = !!s.items[p.id], on = s.equipped.badge === p.id;
+            const how = p.earned || 'From the machine.', name = p.name.replace(/^Badge: /, '');
+            const tip = `${name}: ${how}${have ? (on ? ' (wearing: tap to take off)' : ' (tap to wear)') : ''}`;
+            return have
+                ? `<button type="button" class="mach-badge ${p.tier}${on ? ' on' : ''}" data-equip="badge" data-id="${on ? '' : p.id}" title="${esc(tip)}" aria-pressed="${on}">
+                     <span class="e">${pe(p)}</span><small>${esc(name)}</small></button>`
+                : `<div class="mach-badge locked" title="${esc(tip)}"><span class="e">${pe(p)}</span><small>${esc(name)}</small></div>`;
+        }).join('');
     }
     function paintHistory() {
         const h = state.history || [];

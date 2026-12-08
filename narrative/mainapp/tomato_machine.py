@@ -249,7 +249,7 @@ THROW_BADGES = [  # (achievement id, emoji, name, how, tier, secret)
     ("fiftyk", "🌾", "Harvest season", "Throw 50,000 tomatoes.", "legendary", False),
     ("hundredk", "🪴", "Greenhouse", "Throw 100,000 tomatoes.", "legendary", False),
     ("patient", "⏳", "Patient critic", "Throw something during 10 real waits.", "rare", False),
-    ("long", "⌛", "Long haul", "Keep throwing through a wait over a minute.", "rare", False),
+    ("long", "🚚", "Long haul", "Keep throwing through a wait over a minute.", "rare", False),
     ("marathon", "🏃", "Marathon", "Keep throwing through a wait over three minutes.", "legendary", False),
     ("rage", "😤", "Rage", "Throw 30 times in 10 seconds.", "rare", False),
     ("berserk", "🌋", "Berserk", "Throw 60 times in 10 seconds.", "legendary", False),
@@ -277,6 +277,10 @@ for _p in PRIZES:
 for _p in PRIZES:
     if _p["kind"] == "seed" and not _p.get("img"):
         _p["img"] = f"/static/img/tomato/seeds/{_p['id']}.png"
+# 🧑‍🌾 a gardener shows its own garden sprite (`manage.py gardener_portraits`), not an emoji
+for _p in PRIZES:
+    if _p["kind"] == "gardener" and not _p.get("img"):
+        _p["img"] = f"/static/img/tomato/gardeners/{_p['id']}.png"
 BY_ID = {p["id"]: p for p in PRIZES}
 STACKS = ("seed", "decor")          # you can own many
 EQUIP = ("badge", "trail", "hat", "companion")   # one of each worn at a time

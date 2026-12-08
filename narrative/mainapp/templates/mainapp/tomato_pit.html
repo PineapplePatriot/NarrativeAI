@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=9">
   <link rel="stylesheet" href="{% static 'css/base.css' %}?v=5">
   <link rel="stylesheet" href="{% static 'mainapp/css/tomato_pit.css' %}?v=9">
-  <link rel="stylesheet" href="{% static 'mainapp/css/tomato_machine.css' %}?v=5">
+  <link rel="stylesheet" href="{% static 'mainapp/css/tomato_machine.css' %}?v=6">
 </head>
 <body class="na-body">
 {% include "partials/topbar.html" with active="tomatoes" %}
@@ -99,6 +99,11 @@
     <details class="mach-more" id="machShelfBox">
       <summary>🧺 Your winnings <span class="muted" id="machShelfCount"></span></summary>
       <div id="machShelf"></div>
+    </details>
+    <details class="mach-more" id="machBadgeBox">
+      <summary>🏅 Badges <span class="muted" id="machBadgeCount"></span></summary>
+      <p class="muted mach-badge-note">One at a time, next to your name on the leaderboard. Most are earned (throwing, the garden), a few come from the machine. Tap one you have to wear it.</p>
+      <div class="mach-badges" id="machBadges"></div>
     </details>
     <details class="mach-more">
       <summary>📜 Recent pulls</summary>
@@ -193,6 +198,6 @@
 {{ radio|json_script:"radioData" }}
 <script src="{% static 'mainapp/js/pit_sound.js' %}?v=2" data-music="{% static 'defaults/music/pit/' %}"></script>
 <script src="{% static 'mainapp/js/tomato_pit.js' %}?v=14"></script>
-<script src="{% static 'mainapp/js/tomato_machine.js' %}?v=8"></script>
+<script src="{% static 'mainapp/js/tomato_machine.js' %}?v=9"></script>
 </body>
 </html>

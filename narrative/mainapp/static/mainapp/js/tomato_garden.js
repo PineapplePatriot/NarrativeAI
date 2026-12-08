@@ -103,6 +103,12 @@
         if (!iconCache[seed]) iconCache[seed] = sprite('ripe_' + base + (v ? '_' + c.variant : ''), marked(art, v), v ? v.ripe : {}).toDataURL();
         return `<img class="g-ci" src="${iconCache[seed]}" width="${size}" height="${size}" alt="">`;
     }
+    function gardenerImg(id, size = 26) {  // 🧑‍🌾 a gardener as they look in the garden (their own sprite, feet and all)
+        if (!ART[id]) return prizeOf(id).emoji;
+        const key = id === 'gardener_mine' ? mineKey : id;
+        if (!iconCache[key]) iconCache[key] = sprite(key, [...ART[id], ...((LEGS[id] || [])[0] || [])]).toDataURL();
+        return `<img class="g-ci g-gi" src="${iconCache[key]}" height="${size}" alt="">`;
+    }
     const ART = {
         seed: ['.......l........', '......lgl.......', '.....BBBBBB.....', '....BBkBBkBB....'],
         sprout: ['......l...l.....', '.....lgl.lgl....', '......lgggl.....', '........g.......', '.......bgb......'],
@@ -1276,13 +1282,13 @@
         const everyone = [...crewHere.map(x => ({ ...x, on: true })), ...shed.map(x => ({ ...x, on: false }))];
         if (!everyone.some(x => x.id === gardPick)) gardPick = '';
         const chip = (x) => `<button type="button" class="g-gchip${x.on ? '' : ' resting'}${gardPick === x.id ? ' on' : ''}" data-gpick="${x.id}"
-            title="${esc(prizeOf(x.id).name)}" aria-pressed="${gardPick === x.id}"><span class="e">${prizeOf(x.id).emoji}</span><small>${esc(prizeOf(x.id).name.replace(/^(your|the|a|mr\.|sir) /i, '').split(/[ ,]/)[0])}</small></button>`;
+            title="${esc(prizeOf(x.id).name)}" aria-pressed="${gardPick === x.id}"><span class="e">${gardenerImg(x.id)}</span><small>${esc(prizeOf(x.id).name.replace(/^(your|the|a|mr\.|sir) /i, '').split(/[ ,]/)[0])}</small></button>`;
         const pick = everyone.find(x => x.id === gardPick), full = crewHere.length >= st.crew_max;
         $('gGardeners').innerHTML = everyone.length || elsewhere.length
             ? `<div class="g-crewrow"><small class="muted" title="Each gardener helps only the place they work in, one place at a time.">${place.emoji} ${esc(place.name)} · at work ${crewHere.length} of ${st.crew_max}</small><div>${crewHere.map(x => chip({ ...x, on: true })).join('') || '<span class="muted g-small">Nobody works here yet: bring someone from the shed.</span>'}</div></div>
                ${elsewhere.length ? `<p class="muted g-small">🗺️ Working elsewhere<br>${elsewhere.join('<br>')}</p>` : ''}
                <div class="g-shedhouse" aria-label="The shed"><div class="g-shedroof"></div><div class="g-shedwall">${shed.length ? shed.map(x => chip({ ...x, on: false })).join('') : '<span class="g-shedempty">empty</span>'}</div></div>
-               ${pick ? `<div class="g-gpick"><b>${prizeOf(pick.id).emoji} ${esc(prizeOf(pick.id).name)}</b><span class="muted">${esc(pick.about)}</span>
+               ${pick ? `<div class="g-gpick"><b>${gardenerImg(pick.id, 20)} ${esc(prizeOf(pick.id).name)}</b><span class="muted">${esc(pick.about)}</span>
                  <div><button type="button" class="na-btn g-crew" data-crew="${pick.id}" data-on="${pick.on ? '' : '1'}" ${!pick.on && full ? 'disabled' : ''}>${pick.on ? '🛖 Send to the shed' : `🌱 Bring to work here`}</button>
                  ${pick.id === 'gardener_mine' ? '<button type="button" class="na-btn g-crew" data-maker="1">✏️ Dress up</button>' : ''}</div>
                  ${!pick.on && full ? '<small class="muted">The crew here is full: send one to the shed first.</small>' : ''}</div>`
