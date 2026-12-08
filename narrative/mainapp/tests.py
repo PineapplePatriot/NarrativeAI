@@ -8884,6 +8884,18 @@ class TomatoPitTests(TestCase):
         self.assertEqual(state["days"], ["2026-11-09", "2026-11-10"])
         self.assertTrue(state["found"])
 
+    def test_every_achievement_is_a_badge_to_wear_and_secrets_stay_hidden(self):
+        from mainapp import tomato_machine as M, tomatoes
+        self.assertEqual(len(M.THROW_BADGES), 26)
+        state = self.post({"ach": {"first": 1, "midnight": 2, "made_up": 3}})
+        self.assertEqual(sorted(state["new_badges"]), ["🍅 Badge: First blood", "🕛 Badge: Witching hour"])
+        self.assertEqual(self.post({"ach": {"first": 1}})["new_badges"], [])  # given once
+        prizes = {p["id"]: p for p in M.public(tomatoes.score_of(self.user))["prizes"]}
+        self.assertEqual(prizes["badge_throw_midnight"]["name"], "Badge: Witching hour")  # hers now: shown
+        self.assertEqual((prizes["badge_throw_leet"]["name"], prizes["badge_throw_leet"]["emoji"]), ("Badge: ???", "❔"))
+        self.assertEqual(M.equip(self.user, "badge", "badge_throw_first")["equipped"]["badge"], "badge_throw_first")
+        self.assertNotIn("badge_throw_first", [p["id"] for t in ("common", "rare", "legendary") for p in M.pool(t)])  # never pulled
+
     def test_the_pit_joins_the_menu_once_found(self):
         page = self.client.get(reverse("characters_list"))
         self.assertNotContains(page, "🍅 Pit")

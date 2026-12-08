@@ -222,6 +222,39 @@ PRIZES += [
     {"id": "trail_petals", "tier": "rare", "kind": "trail", "emoji": "🌸", "name": "Cursor trail: rose petals", "earned": "Give Signora Rosa her balcony concert."},
     {"id": "companion_crow", "tier": "rare", "kind": "companion", "emoji": "🐦‍⬛", "name": "Sir Corvin, perched", "earned": "Reach 6 hearts with Sir Corvin."},
 ]
+# --- 🍅 Earned by throwing: one badge for each throw achievement (static/js/tomato.js ACHIEVEMENTS; given when the
+# browser syncs them: views.tomato_state). The secret ones stay hidden in the collection until they're yours. ---
+THROW_BADGES = [  # (achievement id, emoji, name, how, tier, secret)
+    ("first", "🍅", "First blood", "Throw your first tomato.", "rare", False),
+    ("pit", "🕳️", "Down the pit", "Find the Tomato Pit.", "rare", False),
+    ("hundred", "🥫", "Sauce", "Throw 100 tomatoes.", "rare", False),
+    ("thousand", "🫙", "Passata", "Throw 1,000 tomatoes.", "rare", False),
+    ("fivek", "🏭", "Ketchup factory", "Throw 5,000 tomatoes.", "rare", False),
+    ("tenk", "🥗", "Salad bar", "Throw 10,000 tomatoes.", "rare", False),
+    ("fiftyk", "🌾", "Harvest season", "Throw 50,000 tomatoes.", "legendary", False),
+    ("hundredk", "🪴", "Greenhouse", "Throw 100,000 tomatoes.", "legendary", False),
+    ("patient", "⏳", "Patient critic", "Throw something during 10 real waits.", "rare", False),
+    ("long", "⌛", "Long haul", "Keep throwing through a wait over a minute.", "rare", False),
+    ("marathon", "🏃", "Marathon", "Keep throwing through a wait over three minutes.", "legendary", False),
+    ("rage", "😤", "Rage", "Throw 30 times in 10 seconds.", "rare", False),
+    ("berserk", "🌋", "Berserk", "Throw 60 times in 10 seconds.", "legendary", False),
+    ("night", "🦉", "Night owl", "Throw between 2 and 5 in the morning.", "rare", False),
+    ("regular", "📅", "Regular", "Throw on 7 different days.", "rare", False),
+    ("devoted", "💘", "Devoted critic", "Throw on 30 different days.", "legendary", False),
+    ("collector", "🎨", "Collector", "Unlock 10 skins.", "rare", False),
+    ("wardrobe", "👗", "Wardrobe", "Throw with 5 different skins.", "rare", False),
+    ("everything", "💯", "Completionist", "Unlock every skin (secrets aside).", "legendary", False),
+    ("lucky", "🍀", "Lucky splat", "Get a one-in-500 golden splat.", "rare", False),
+    ("million", "🤯", "A Million", "Throw 1,000,000 tomatoes.", "legendary", True),
+    ("traitor", "🥔", "Traitor", "Throw 100 potatoes. Bulba saw that.", "rare", True),
+    ("boo", "👻", "Boo", "Throw 100 ghost tomatoes.", "rare", True),
+    ("midnight", "🕛", "Witching hour", "Throw at exactly midnight.", "rare", True),
+    ("answer", "🌌", "The answer", "The 42nd throw of a single wait.", "rare", True),
+    ("leet", "💻", "1337", "Your 1,337th tomato.", "rare", True),
+]
+PRIZES += [{"id": f"badge_throw_{ach}", "tier": tier, "kind": "badge", "emoji": emoji, "name": f"Badge: {name}",
+            "earned": how, "throw": ach, **({"secret": True} if secret else {})}
+           for ach, emoji, name, how, tier, secret in THROW_BADGES]
 for _p in PRIZES:
     if _p.get("earned"):
         _p["note"] = f"Earned, not pulled: {_p['earned'][0].lower()}{_p['earned'][1:]}"
@@ -500,6 +533,24 @@ def owned_skins(score):
     return [pid for pid, n in m["items"].items() if n and (BY_ID.get(pid) or {}).get("kind") == "skin"]
 
 
+def _hidden(p):
+    """👻 A secret badge that isn't yours yet: shown as a mystery."""
+    return {**p, "emoji": "❔", "name": "Badge: ???", "earned": "A secret. Keep throwing.",
+            "note": "Earned, not pulled: a secret. Keep throwing."}
+
+
+def give_throw_badges(score, ach):
+    """🍅 The badge for every throw achievement this account has (ach: {achievement id: when}); the new ones' ids.
+    Saves nothing: the caller saves score.machine when this returns any."""
+    m = _state(score)
+    new = [f"badge_throw_{a}" for a, *_ in THROW_BADGES if a in (ach or {}) and not m["items"].get(f"badge_throw_{a}")]
+    for pid in new:
+        m["items"][pid] = 1
+    if new:
+        score.machine = m
+    return new
+
+
 def public(score, today=None):
     """What the Pit shows: spins, progress to the next one, pity, the promise, the collection, the odds."""
     m = _state(score)
@@ -511,7 +562,8 @@ def public(score, today=None):
         "promise": m["promise"], "promise_sure": m["promise_sure"],
         "items": m["items"], "equipped": m["equipped"], "history": m["history"][:20],
         "odds": ODDS, "season": now,
-        "prizes": [{**p, "now": not p.get("earned") and p.get("season") in (None, now) and (not p.get("banner") or banner_open(p["banner"], today))}
+        "prizes": [{**(_hidden(p) if p.get("secret") and not m["items"].get(p["id"]) else p),
+                    "now": not p.get("earned") and p.get("season") in (None, now) and (not p.get("banner") or banner_open(p["banner"], today))}
                    for p in PRIZES],
         "banners": [{"id": bid, "name": b["name"], "emoji": b["emoji"], "tagline": b["tagline"], "art": b.get("art", ""),
                      "featured": b.get("featured") or {}, "open": banner_open(bid, today),
