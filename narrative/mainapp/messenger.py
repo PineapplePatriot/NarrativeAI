@@ -4157,6 +4157,8 @@ def serialize_thread_full(thread, user):
     rt = real_time_context(thread)
     members = []
     stickers = list(BUILT_IN_STICKERS)
+    from mainapp import tomato_machine
+    stickers += tomato_machine.won_stickers(user)  # 💬 packs won at the Sauce-o-Matic
     for idx, c in enumerate(chars):
         prof = char_profile(c)
         members.append({

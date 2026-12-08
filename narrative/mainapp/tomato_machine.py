@@ -37,7 +37,8 @@ SEASONS = {"winter": (12, 1, 2), "spring": (3, 4, 5), "summer": (6, 7, 8), "autu
 
 # kind: oddity (a shelf of nonsense) · seed / decor (garden, stack) · skin (tomato.js SKINS has its look) ·
 # badge (by your name on the leaderboard) · trail (follows the cursor) · hat (on Bulba) · gardener (the garden) ·
-# frame (around your name, in the top bar and on the leaderboard: static/js/tomato.js draws it)
+# frame (around your name, in the top bar and on the leaderboard: static/js/tomato.js draws it) ·
+# stickers (a pack in the sticker tray of Screen chats: won_stickers below)
 PRIZES = [
     # --- Common ---
     {"id": "bean", "tier": "common", "kind": "oddity", "emoji": "🫘", "name": "A single bean",
@@ -210,6 +211,21 @@ PRIZES += [
      "note": "Keeps watch at night. After dark, mutations are twice as likely where he works."},
     {"id": "gardener_chef", "tier": "legendary", "kind": "gardener", "emoji": "👩‍🍳", "name": "Chef Marguerite",
      "note": "Retired from a very famous kitchen she won't name. One dish in four comes out fine."},
+]
+# --- 💬 A sticker pack for Screen chats, from the standard banner (the pictures: static/img/tomato/stickers) ---
+STICKER_PACKS = {"stickers_garden": ("Garden gossip", [  # (picture, name, what it shows: so the characters "see" it for free)
+    ("love", "Love it", "a delighted tomato with heart-shaped eyes and a big smile, 'LOVE IT'"),
+    ("ugh", "Ugh", "a sulky tomato under its own little grey rain cloud, 'UGH'"),
+    ("splat", "Splat", "a big red tomato splat bursting across the screen, 'SPLAT!'"),
+    ("hmm", "Hmm", "Bulba the potato, one eyebrow raised, deeply unconvinced, 'HMM.'"),
+    ("yay", "Yay", "Bulba the potato beaming with confetti flying, 'YAY!'"),
+    ("morning", "Good morning", "a cheerful sunflower smiling, 'GOOD MORNING'"),
+    ("omw", "On my way", "a very slow snail with a garden-brown shell, 'ON MY WAY'"),
+    ("oops", "Oops", "an embarrassed carrot with a sweat drop, 'OOPS'"),
+])}
+PRIZES += [
+    {"id": "stickers_garden", "tier": "rare", "kind": "stickers", "emoji": "💬", "img": "/static/img/tomato/stickers/garden_love.svg",
+     "name": "Sticker pack: Garden gossip", "note": "Eight garden stickers for your Screen chats: a lovestruck tomato, a sulky one, Bulba unconvinced, a very slow snail…"},
 ]
 # --- 🖼️ Frames for your name, from the standard banner ---
 PRIZES += [
@@ -571,6 +587,18 @@ def worn(score):
         if p and slot in EQUIP and m["items"].get(pid):
             out[slot] = pid if slot in ("trail", "companion", "frame") else p["emoji"]
     return out
+
+
+def won_stickers(user):
+    """💬 The sticker packs they've won, as sticker-tray items (mainapp/messenger.py adds them to every Screen chat)."""
+    from mainapp.models import TomatoScore
+    score = TomatoScore.objects.filter(user=user).first()
+    if not score:
+        return []
+    items = (score.machine or {}).get("items") or {}
+    return [{"id": f"prize_{pack}_{pic}", "pack": title, "name": name, "emoji": "💬", "seen": shows,
+             "url": f"/static/img/tomato/stickers/garden_{pic}.svg"}
+            for pack, (title, stickers) in STICKER_PACKS.items() if items.get(pack) for pic, name, shows in stickers]
 
 
 def owned_skins(score):

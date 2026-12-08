@@ -15,7 +15,7 @@
     const wait = (ms) => new Promise(r => setTimeout(r, calm() ? Math.min(ms, 60) : ms));
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const TIER = { common: 'Common', rare: 'Rare', legendary: 'Legendary' };
-    const KINDS = { gardener: 'Gardeners', skin: 'Things to throw', hat: "Bulba's hats", trail: 'Cursor trails', companion: 'Companions', frame: 'Name frames',
+    const KINDS = { gardener: 'Gardeners', skin: 'Things to throw', hat: "Bulba's hats", trail: 'Cursor trails', companion: 'Companions', frame: 'Name frames', stickers: 'Sticker packs',
                     badge: 'Badges', decor: 'Garden decorations', seed: 'Seeds', oddity: 'Oddities' };
     const WEAR = { hat: 'Put it on Bulba', trail: 'Use it', badge: 'Wear it', companion: 'Hang it up', frame: 'Wear it' };
     let state = null, busy = false;
