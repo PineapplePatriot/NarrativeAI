@@ -680,6 +680,7 @@
     // 🗺️ Places (the cottage garden, and what the cottage quest's second chapter opens): one shown at a time
     let view = 'home', TT = T;  // TT: a patch's size here (the orchard's are four times the room, for trees)
     try { view = localStorage.getItem('na-garden-view') || 'home'; } catch (e) { /* this page only */ }
+    const curArea = () => (st.areas || []).find(x => x.id === view) || {};
     function applyView() {
         const areas = st.areas || [{ id: 'home', cols: st.cols, rows: st.rows }];
         if (!areas.some(a => a.id === view)) view = 'home';
@@ -689,7 +690,7 @@
         const tabs = $('gAreas');
         if (tabs) {
             tabs.hidden = areas.length < 2;
-            tabs.innerHTML = areas.map(x => `<button type="button" class="g-area${x.id === view ? ' on' : ''}" data-area="${x.id}" aria-pressed="${x.id === view}">${x.emoji} ${esc(x.name)}${x.grow ? ` <small>+${Math.round(x.grow * 100)}% growth</small>` : ''}${x.trees ? ' <small>trees only</small>' : ''}</button>`).join('');
+            tabs.innerHTML = areas.map(x => `<button type="button" class="g-area${x.id === view ? ' on' : ''}" data-area="${x.id}" aria-pressed="${x.id === view}"${x.about ? ` title="${esc(x.about)}"` : ''}>${x.owner ? face(x.owner, x.emoji, 18) : x.emoji} ${esc(x.name)}${x.grow ? ` <small>+${Math.round(x.grow * 100)}% growth</small>` : ''}${x.trees ? ' <small>trees only</small>' : ''}</button>`).join('');
         }
     }
     $('gAreas')?.addEventListener('click', (e) => {
@@ -757,6 +758,7 @@
         const hs = st.house || {}, recent = hs.scene && hs.scene.at && (Date.now() / 1000 - hs.scene.at) < 86400;
         const people = [...here(), ...(view === 'home' && hs.stage !== undefined ? [{ id: 'visitor_dattore', visitor: true }] : []),
                         ...(view === 'home' && recent ? [{ id: 'visitor_pantaleone', visitor: true }] : []),
+                        ...(curArea().owner && ART['visitor_' + curArea().owner] ? [{ id: 'visitor_' + curArea().owner, visitor: true }] : []),
                         ...(view === 'home' && st.village && st.village.visitor && ART['visitor_' + st.village.visitor.who]
                             ? [{ id: 'visitor_' + st.village.visitor.who, visitor: true }] : [])];
         const ids = new Set(people.map(x => x.id));
@@ -901,6 +903,38 @@
                 b.fillStyle = c; b.fillRect(cx + dx, 82, 4, 4);
             });
             b.fillStyle = 'rgba(255,122,168,.35)'; b.fillRect(cx + 13, 72, 2, 2); b.fillRect(cx + 14, 69, 1, 1);  // a bubble
+        } else if (view === 'rosa') {  // 🌹 Signora Rosa's flower beds: a balcony with geraniums, rose bushes along the fence
+            const bx = GX + pw + 30;
+            b.fillStyle = '#efe9dc'; b.fillRect(bx, 34, 40, 30); b.fillStyle = '#c9b8a0'; b.fillRect(bx, 34, 40, 2);  // her wall
+            b.fillStyle = '#4f341f'; b.fillRect(bx + 12, 40, 14, 16); b.fillStyle = '#8fe3dc'; b.fillRect(bx + 14, 42, 10, 12);  // the window
+            b.fillStyle = '#1d1b26'; for (let x = bx - 2; x < bx + 42; x += 4) b.fillRect(x, 56, 1, 8); b.fillRect(bx - 2, 56, 44, 1); b.fillRect(bx - 2, 63, 44, 1);  // railings
+            for (let x = bx; x < bx + 40; x += 6) { b.fillStyle = '#3f9b3a'; b.fillRect(x, 53, 4, 3); b.fillStyle = '#e0352b'; b.fillRect(x + 1, 52, 2, 2); }  // geraniums
+            for (let x = 6; x < W - 4; x += 22) { b.fillStyle = '#2b6b27'; b.fillRect(x, 31, 9, 5); b.fillStyle = ['#e0352b', '#ff7aa8', '#ffd6e4'][x % 3]; b.fillRect(x + 1, 31, 2, 2); b.fillRect(x + 5, 33, 2, 2); }
+        } else if (view === 'pepper') {  // 🐝 Old Man Pepper's bee meadow: three hives, clover
+            for (let i = 0; i < 140; i++) { b.fillStyle = i % 3 ? '#ffffff' : '#ff7aa8'; b.fillRect(Math.floor(rnd() * W), 34 + Math.floor(rnd() * (H - 34)), 1, 1); }
+            [[GX + pw + 24, 60], [GX + pw + 46, 72], [GX + pw + 28, 94]].forEach(([x, y]) => {
+                b.fillStyle = '#4f341f'; b.fillRect(x + 1, y + 14, 2, 4); b.fillRect(x + 11, y + 14, 2, 4);
+                b.fillStyle = '#f2dc85'; b.fillRect(x, y + 3, 14, 11); b.fillStyle = '#c9971a'; b.fillRect(x, y + 7, 14, 1); b.fillRect(x, y + 10, 14, 1);
+                b.fillStyle = '#efe9dc'; b.fillRect(x - 1, y, 16, 3); b.fillStyle = '#1d1b26'; b.fillRect(x + 6, y + 11, 2, 1);
+            });
+        } else if (view === 'mirela') {  // 🌾 Mirela's wheat strip: tall grass gone gold, flour sacks, her bread cart
+            for (let i = 0; i < 220; i++) { b.fillStyle = i % 2 ? '#e1c35a' : '#c9a63e'; b.fillRect(Math.floor(rnd() * W), 34 + Math.floor(rnd() * (H - 34)), 1, 3); }
+            const cx = GX + pw + 26;
+            [[0, 0], [10, 2], [5, -6]].forEach(([dx, dy]) => { b.fillStyle = '#efe9dc'; b.fillRect(cx + dx, 92 + dy, 9, 10); b.fillStyle = '#c9b8a0'; b.fillRect(cx + dx, 92 + dy, 9, 2); });
+            b.fillStyle = '#8f6331'; b.fillRect(cx + 26, 70, 26, 12); b.fillStyle = '#4f341f'; b.fillRect(cx + 28, 82, 5, 5); b.fillRect(cx + 44, 82, 5, 5);  // the cart
+            b.fillStyle = '#c49155'; [cx + 28, cx + 35, cx + 42].forEach(x => b.fillRect(x, 66, 6, 4));  // loaves
+        } else if (view === 'corvin') {  // ✨ Sir Corvin's shiny patch: a nest in a dead tree, glints in the grass
+            const tx = GX + pw + 40;
+            b.fillStyle = '#4f341f'; b.fillRect(tx, 36, 5, 70); b.fillRect(tx - 10, 52, 12, 3); b.fillRect(tx + 4, 44, 12, 3);
+            b.fillStyle = '#8f6331'; b.fillRect(tx + 6, 38, 12, 6); b.fillStyle = '#c49155'; b.fillRect(tx + 7, 38, 10, 2);  // the nest
+            b.fillStyle = '#e8eef2'; b.fillRect(tx + 10, 36, 2, 2); b.fillStyle = '#f5cf3a'; b.fillRect(tx + 13, 36, 2, 2);  // a spoon, a coin
+            for (let i = 0; i < 26; i++) { b.fillStyle = i % 2 ? '#f5cf3a' : '#e8eef2'; b.fillRect(Math.floor(rnd() * W), 40 + Math.floor(rnd() * (H - 40)), 1, 1); }
+        } else if (view === 'lyuba') {  // 🥕 Nonna Lyuba's kitchen garden: a bench with jars, a pot on a little fire
+            const bx = GX + pw + 24;
+            b.fillStyle = '#8f6331'; b.fillRect(bx, 70, 34, 4); b.fillRect(bx + 2, 74, 2, 8); b.fillRect(bx + 30, 74, 2, 8);
+            [['#e0352b', 2], ['#f07b1d', 9], ['#8e3fb8', 16], ['#86cf5e', 23]].forEach(([c, dx]) => { b.fillStyle = '#e8eef2'; b.fillRect(bx + dx, 62, 5, 8); b.fillStyle = c; b.fillRect(bx + dx, 65, 5, 5); b.fillStyle = '#e0352b'; b.fillRect(bx + dx, 61, 5, 1); });
+            b.fillStyle = '#4f341f'; b.fillRect(bx + 8, 104, 12, 3); b.fillStyle = '#f07b1d'; b.fillRect(bx + 10, 101, 8, 3);  // the fire
+            b.fillStyle = '#1d1b26'; b.fillRect(bx + 7, 92, 14, 9); b.fillStyle = '#646d7a'; b.fillRect(bx + 7, 92, 14, 1);  // the pot
         } else if (view === 'orchard') {  // long grass, a ladder, a basket of fruit
             for (let i = 0; i < 200; i++) { b.fillStyle = i % 3 ? '#4c9431' : '#7ccc55'; b.fillRect(Math.floor(rnd() * W), 34 + Math.floor(rnd() * (H - 34)), 1, 3); }
             b.fillStyle = '#9a6b3f'; for (let y = 60; y < 120; y += 7) b.fillRect(176, y, 12, 1); b.fillRect(176, 56, 1, 66); b.fillRect(187, 56, 1, 66);
@@ -1382,14 +1416,15 @@
         if (!sel) { box.innerHTML = '<p class="muted">Tap a patch of soil to plant something, or a plant to see how it\'s doing.</p>'; return; }
         const t = tileAt(sel.x, sel.y);
         if (!t) {
-            const shade = view === 'forest', seeds = Object.keys(st.basket).filter(k => st.crops[k] && !!st.crops[k].mushroom === shade), decor = Object.keys(st.basket).filter(k => !st.crops[k]);
-            box.innerHTML = `<h3>An empty patch</h3>${seeds.length ? `<div class="g-small muted">Plant</div><div class="g-row">${seeds.map(k =>
+            const only = curArea().only || [], fits = (k) => !only.length || only.includes(k) || only.includes(st.crops[k].base);
+            const shade = view === 'forest', seeds = Object.keys(st.basket).filter(k => st.crops[k] && !!st.crops[k].mushroom === shade && fits(k)), decor = Object.keys(st.basket).filter(k => !st.crops[k]);
+            box.innerHTML = `<h3>An empty patch</h3>${curArea().about ? `<p class="muted g-small">${face(curArea().owner, '', 16)} ${esc(curArea().about)}</p>` : ''}${seeds.length ? `<div class="g-small muted">Plant</div><div class="g-row">${seeds.map(k =>
                 `<button type="button" class="na-btn" data-do="plant" data-id="${k}"${inSeason(k) ? ` title="In season: grows ${Math.round(st.season.grow * 100)}% faster"` : ''}>${cropImg(k)} ${esc(st.crops[k].name)} ×${st.basket[k]}${inSeason(k) ? ` <span class="g-season">${st.season.emoji}</span>` : ''}</button>`).join('')}</div>
                 ${seeds.some(inSeason) ? `<p class="muted g-small">${st.season.emoji} In season this ${esc(st.season.name)}: grows ${Math.round(st.season.grow * 100)}% faster, and orders for it pay more.</p>` : ''}` : ''}
                 ${decor.length ? `<div class="g-small muted">Place</div><div class="g-row">${decor.map(k =>
                 `<button type="button" class="na-btn" data-do="place" data-id="${k}" title="${esc((st.decor_effect || {})[k] || '')}">${prizePic(k)} ${esc(prizeOf(k).name)}</button>`).join('')}</div>
                 <p class="muted g-small">A decoration helps the 8 patches around it.</p>` : ''}
-                ${!seeds.length && !decor.length ? (shade ? '<p class="muted">No spores in the basket. Search the forest floor (🍄 The gloomy forest, below) once a day.</p>' : '<p class="muted">Your basket is empty. The Sauce-o-Matic gives out seeds and decorations.</p>') : ''}`;
+                ${!seeds.length && !decor.length ? (shade ? '<p class="muted">No spores in the basket. Search the forest floor (🍄 The gloomy forest, below) once a day.</p>' : only.length ? '<p class="muted">Nothing in the basket grows here yet.</p>' : '<p class="muted">Your basket is empty. The Sauce-o-Matic gives out seeds and decorations.</p>') : ''}`;
             return;
         }
         if (t.kind === 'decor') {

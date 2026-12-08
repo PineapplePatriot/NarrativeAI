@@ -98,6 +98,22 @@ AREAS = {
     # 🧪 built with the greenhouse: two different crops side by side here may cross (mainapp/tomato_lab.py)
     "lab": {"name": "Il Dattore's experiment field", "emoji": "🧪", "cols": 4, "rows": 2, "unlock": "greenhouse", "lab": True},
 }
+# 🏘️ The neighbours' fields: each lends you a small one once their story is told (mainapp/tomato_tales.py), with its
+# own rule. "only": what grows there ("flowers", or base crop ids); "aura": added to every harvest there, like a
+# decoration's (on top of the caps); "grow": faster, like the greenhouse.
+SOUP = ("seed_tomato", "seed_carrot", "seed_beet", "seed_pumpkin", "seed_garlic", "seed_peas", "seed_pepper")
+AREAS.update({
+    "rosa": {"name": "Signora Rosa's flower beds", "emoji": "🌹", "cols": 4, "rows": 2, "tale": "rosa", "grow": .3,
+             "only": "flowers", "about": "Flowers only, and they grow 30% faster: she sings to them from the balcony."},
+    "pepper": {"name": "Old Man Pepper's bee meadow", "emoji": "🐝", "cols": 4, "rows": 2, "tale": "pepper",
+               "aura": {"extra": .35}, "about": "His bees work it: about 1 in 3 harvests puts a second crop on the shelf."},
+    "mirela": {"name": "Mirela's wheat strip", "emoji": "🌾", "cols": 4, "rows": 2, "tale": "mirela", "grow": .5,
+               "only": ("seed_wheat", "seed_sunflower"), "about": "Wheat and sunflowers only, 50% faster: the best soil in the village, she says."},
+    "corvin": {"name": "Sir Corvin's shiny patch", "emoji": "✨", "cols": 4, "rows": 2, "tale": "corvin",
+               "aura": {"mutation": 3.0}, "about": "Mutations are three times as likely here: he buries shiny things under it."},
+    "lyuba": {"name": "Nonna Lyuba's kitchen garden", "emoji": "🥕", "cols": 4, "rows": 2, "tale": "lyuba", "only": SOUP,
+              "aura": {"compost": 2}, "about": "Soup vegetables only, and +2 compost a harvest: she knows her compost."},
+})
 MUSHROOMS = tuple(k for k, c in CROPS.items() if c.get("mushroom"))
 EVERYDAY = ("seed_tomato", "seed_carrot", "seed_sunflower")  # always on the order board; the rest once their seeds were had
 STAGES = ((0.15, "seed"), (0.4, "sprout"), (0.7, "leafy"), (1.0, "bloom"))
@@ -391,7 +407,17 @@ def split_key(key):
 def area_open(g, area):
     from mainapp import tomato_house as H
     a = AREAS.get(area)
+    if a and a.get("tale"):  # 🏘️ a neighbour's field: lent once their story is told
+        return a["tale"] in ((g.get("tales") or {}).get("done") or [])
     return bool(a) and (not a.get("unlock") or H.has(g, a["unlock"]))
+
+
+def grows_here(seed, area):
+    """A neighbour's field may take only some crops (AREAS "only")."""
+    only = AREAS.get(area, {}).get("only")
+    if not only:
+        return True
+    return base(seed) in FLOWERS if only == "flowers" else base(seed) in only
 
 
 CREW = 3  # gardeners working at once: they pick which, the others rest in the shed (no stacking every bonus)
@@ -534,6 +560,8 @@ def aura(g, key, n_rows=None):
     for k, cap in AURA_CAP.items():
         out[k] = min(cap, out[k])
     out["grow"] += AREAS[area].get("grow", 0)  # 🪟 the greenhouse, on top
+    for k, v in AREAS[area].get("aura", {}).items():  # 🏘️ a neighbour's field's own rule, on top too
+        out[k] = out[k] * v if k == "mutation" else out[k] + v
     # 🤝 neighbours who are friends help too (mainapp/tomato_village.py PERKS), on top of the decorations
     from mainapp import tomato_village as V
     own = base((g["tiles"].get(key) or {}).get("seed") or "")
@@ -985,6 +1013,8 @@ def act(user, body):
             if bool(CROPS[pid].get("tree")) != bool(AREAS[area].get("trees")):
                 raise ValueError("Trees go in the orchard, and only trees do." if AREAS[area].get("trees")
                                  else "A tree needs the orchard.")
+            if not grows_here(pid, area):
+                raise ValueError(f"Not in {AREAS[area]['name']}. {AREAS[area]['about']}")
             m["items"][pid] -= 1
             g["tiles"][key] = {"kind": "plant", "seed": pid, "at": int(_now()), "boost": 0}
             _log(g, f"You planted a {CROPS[pid]['name'].lower()}.")
@@ -1044,7 +1074,9 @@ def public(score):
     crafts = C.public(g)
     return {"crafts": crafts, "bouquets": crafts["vase"], "fair": F.public(g),"cols": COLS, "rows": rows(g), "tiles": tiles,
             "areas": [{"id": k, "name": a["name"], "emoji": a["emoji"], "cols": a["cols"], "rows": a.get("rows") or rows(g),
-                       "grow": a.get("grow", 0), "trees": bool(a.get("trees")), "shade": bool(a.get("shade")), "lab": bool(a.get("lab"))} for k, a in AREAS.items() if area_open(g, k)], "house": H.public(g, m), "basket": basket, "compost": m["compost"],
+                       "grow": a.get("grow", 0), "trees": bool(a.get("trees")), "shade": bool(a.get("shade")), "lab": bool(a.get("lab")),
+                       "only": (sorted(FLOWERS) if a.get("only") == "flowers" else list(a.get("only") or [])), "about": a.get("about", ""),
+                       "owner": a.get("tale", "")} for k, a in AREAS.items() if area_open(g, k)], "house": H.public(g, m), "basket": basket, "compost": m["compost"],
             "kitchen": K.public(g), "village": V.public(g), "forest": __import__("mainapp.tomato_forest", fromlist=["public"]).public(g, m), "lab": _LAB.public(g), "tales": __import__("mainapp.tomato_tales", fromlist=["public"]).public(g, m), "awards": __import__("mainapp.tomato_awards", fromlist=["public"]).public(g, m),
             "gardeners": [{"id": pid, "about": GARDENERS[pid]} for pid in crew(m)],
             "crews": {a: [{"id": pid, "about": GARDENERS[pid]} for pid in crew(m, a)] for a in AREAS if area_open(g, a)},

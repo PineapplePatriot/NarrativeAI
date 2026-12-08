@@ -6,7 +6,8 @@
   handed over together ("tale_give"); there's no deadline.
 - The next chapter opens the day after (a story needs time to happen); a finished story lets the next one start the
   day after that.
-- Every chapter: +1 heart and a few tomatoes; the last one: the story's ending, more tomatoes and a keepsake.
+- Every chapter: +1 heart and a few tomatoes; the last one: the story's ending, more tomatoes, a keepsake, and the
+  neighbour's own field to grow in (mainapp/tomato_garden.py AREAS, "tale").
 Kept in TomatoScore.garden["tales"]: {"now": {"who", "chapter", "ready" (day)}, "done": [who…], "next" (day)}.
 """
 from django.utils import timezone
@@ -162,6 +163,9 @@ def give(g, m):
     t["done"].append(who)
     t["now"] = None
     t["next"] = _tomorrow()
+    field = next((a for a in G.AREAS.values() if a.get("tale") == who), None)
+    if field:  # 🏘️ and they lend you a field of theirs (mainapp/tomato_garden.py AREAS)
+        G._log(g, f"{field['emoji']} {n['name']} lends you a corner of theirs: {field['name']}. {field['about']} (A new tab above the garden.)")
 
 
 def public(g, m):

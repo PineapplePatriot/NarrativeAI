@@ -81,7 +81,12 @@ profile, and **?** (a tour of the page, or "What's this?": click anything to hav
 - **🌻 Garden**: plant the machine's seeds; plants grow over real hours (faster while you chat); harvests make
   compost (10 = a spin) and go onto 🧺 the shelf, from where you give them to orders (🧺 Give). Gardeners help (three
   at work); the order board pays tomatoes toward spins; 1 harvest in 20 mutates (an almanac to fill); a cottage gets
-  built in stages by Il Dattore with Pantaleone's money (give him the crops, then 🔨 Build it).
+  built in stages by Il Dattore with Pantaleone's money (give him the crops, then 🔨 Build it). More places open
+  with the cottage (far field, greenhouse, orchard, gloomy forest for mushrooms, 🧪 Il Dattore's experiment field
+  where two crops side by side can cross into a hybrid). Seasons follow the calendar (crops in season grow faster);
+  plants have moods (companions, water and company make them happy and give more). 🏘️ Five neighbours visit, take
+  gifts and become friends; once one likes you, their 📜 story order starts (three chapters, one order each), and
+  when it's told they lend you their own small field with its own rule.
 - **Guide**: a written tour of everything. **Profile**: photo, first name, date of birth, login, email, password, Log out and Delete account, plus the persona (who they are in stories) and its pictures. Bulba can make the persona (setup, or in a chat), and each chat can use another one from the pen menu.
 
 **The chat page**
