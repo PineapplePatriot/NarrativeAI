@@ -231,6 +231,90 @@ def base(seed):
     return CROPS.get(seed, {}).get("base") or seed
 
 
+# 🍂 Seasons (the server's month, tomato_machine.SEASONS): a crop in season grows SEASON_GROW faster, and orders ask
+# for what's in season more often and pay SEASON_PAY for it. A hybrid is in season when either parent is.
+IN_SEASON = {
+    "spring": ("seed_peas", "seed_strawberry", "seed_basil", "seed_tulip", "seed_poppy", "seed_forgetmenot", "tree_cherry"),
+    "summer": ("seed_tomato", "seed_sunflower", "seed_watermelon", "seed_pepper", "seed_chili", "seed_eggplant",
+               "seed_blueberry", "seed_lavender", "seed_marigold", "seed_rose"),
+    "autumn": ("seed_pumpkin", "seed_beet", "seed_wheat", "seed_mandrake", "tree_apple", "tree_pear", "tree_plum",
+               "seed_chanterelle", "seed_porcini", "seed_inkcap", "seed_morel", "seed_glowcap"),
+    "winter": ("seed_carrot", "seed_garlic", "seed_snowdrop", "seed_monster"),
+}
+SEASON_GROW = .2
+SEASON_PAY = 1.2
+SEASON_EMOJI = {"spring": "🌸", "summer": "☀️", "autumn": "🍂", "winter": "❄️"}
+
+
+def season(today=None):
+    return M.season(today)
+
+
+def in_season(seed, today=None):
+    crop = CROPS.get(seed) or {}
+    now = IN_SEASON[season(today)]
+    return base(seed) in now or any(p in now for p in crop.get("parents") or ())
+
+
+# 😊 Crop moods: a plant is happy, content or sulky, from what grows beside it (the 8 around it), the watering and the
+# company. Happy: +MOOD_COMPOST compost and a MOOD_EXTRA chance of a second crop; sulky: −MOOD_COMPOST (at least 1).
+COMPANIONS = {frozenset(p) for p in (
+    ("seed_tomato", "seed_basil"), ("seed_tomato", "seed_marigold"), ("seed_carrot", "seed_peas"), ("seed_carrot", "seed_garlic"),
+    ("seed_beet", "seed_garlic"), ("seed_pumpkin", "seed_sunflower"), ("seed_pumpkin", "seed_peas"), ("seed_rose", "seed_garlic"),
+    ("seed_pepper", "seed_basil"), ("seed_eggplant", "seed_marigold"), ("seed_strawberry", "seed_forgetmenot"),
+    ("seed_blueberry", "seed_lavender"), ("seed_wheat", "seed_poppy"), ("seed_chanterelle", "seed_porcini"))}
+RIVALS = {frozenset(p) for p in (
+    ("seed_peas", "seed_garlic"), ("seed_watermelon", "seed_pumpkin"), ("seed_chili", "seed_strawberry"), ("seed_beet", "seed_tulip"))}
+MOOD_COMPOST = 1
+MOOD_EXTRA = .15
+WET_HOURS, DRY_HOURS = 3, 48
+MOODS = {"happy": "😊", "content": "🙂", "sulky": "😒"}
+
+
+def mood(g, m, key, now=None):
+    """(mood, reasons): what the plant on this patch feels, and why."""
+    t = g["tiles"].get(key) or {}
+    mine = base(t.get("seed") or "")
+    if not mine:
+        return "content", []
+    area, x, y = split_key(key)
+    pre = "" if area == "home" else f"{area}:"
+    score, why, friends = 0, [], set()
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            n = g["tiles"].get(f"{pre}{x + dx},{y + dy}")
+            if not (dx or dy) or not n or n.get("kind") != "plant":
+                continue
+            other = base(n.get("seed"))
+            pair = frozenset((mine, other))
+            if pair in COMPANIONS and other not in friends:
+                friends.add(other)
+            elif pair in RIVALS:
+                score -= 2
+                why.append(f"doesn't get on with the {CROPS[other]['name'].lower()} next to it")
+            elif other == "seed_mandrake" and mine != "seed_mandrake":
+                score -= 1
+                why.append("the mandrake next to it mutters all night")
+            elif other == "seed_monster" and mine in FLOWERS:
+                score -= 1
+                why.append("the monstrous flower next to it is showing off")
+    if friends:
+        score += min(2, len(friends))
+        why.append("likes growing beside " + " and ".join(f"the {CROPS[f]['name'].lower()}" for f in sorted(friends)))
+    now = now or _now()
+    wet = g.get("water_at")
+    if wet and now - wet < WET_HOURS * 3600:
+        score += 1
+        why.append("freshly watered")
+    elif wet and now - wet > DRY_HOURS * 3600 and not CROPS.get(mine, {}).get("mushroom"):
+        score -= 1
+        why.append("thirsty: no tomatoes thrown for two days")
+    if crew(m, area):
+        score += 1
+        why.append("enjoys the gardeners' chatter")
+    return ("happy" if score >= 2 else "sulky" if score <= -1 else "content"), why
+
+
 # Babbo Natale's presents: mostly everyday seeds, now and then a pumpkin
 GIFTS = (("seed_tomato", 3), ("seed_carrot", 3), ("seed_sunflower", 2), ("seed_pumpkin", 1))
 
@@ -407,6 +491,8 @@ def growth(seed, m, area="home"):
         speed += .40
     if base(seed) == "seed_tomato" and _has(m, MINE, area):
         speed += MINE_TOMATO
+    if in_season(seed):  # 🍂
+        speed += SEASON_GROW
     return speed
 
 
@@ -589,6 +675,7 @@ def _deliver(g, m, seed, by="", order=None):
 def _harvest(g, m, key, by="", rng=None):
     tile = g["tiles"][key]
     crop = CROPS[tile["seed"]]
+    feel, _why = mood(g, m, key)  # 😊 (while it's still in the ground, among its neighbours)
     if crop.get("tree"):  # 🌳 a tree stays, and fruits again in a while
         tile["at"], tile["boost"] = int(_now() - (crop["hours"] - crop["regrow"]) * 3600), 0
     else:
@@ -607,11 +694,16 @@ def _harvest(g, m, key, by="", rng=None):
     dues = _has(m, "gardener_death", area) and g["harvests"] % 3 == 0
     if dues:
         got += 3
+    if feel == "happy":  # 😊 a happy plant gives a little more; a sulky one, a little less
+        got += MOOD_COMPOST
+        near = {**near, "extra": near["extra"] + MOOD_EXTRA}
+    elif feel == "sulky":
+        got = max(1, got - MOOD_COMPOST)
     m["compost"] += got
     back = _has(m, "gardener_witch", area) and g["harvests"] % 2 == 0
     if back:  # (an ordinary seed: a variant's own seed only comes back when it comes out as itself)
         m["items"][base(tile["seed"])] = m["items"].get(base(tile["seed"]), 0) + 1
-    _log(g, f"{by or 'You'} harvested a {crop['name'].lower()}: ♻ +{got} compost" + (" and Basil hummed the seed back" if back else "")
+    _log(g, f"{by or 'You'} harvested a {'happy ' if feel == 'happy' else 'sulky ' if feel == 'sulky' else ''}{crop['name'].lower()}: ♻ +{got} compost" + (" and Basil hummed the seed back" if back else "")
          + (" (Mr. Death collected his dues: +3)" if dues else "") + ".")
     if odd:
         _log(g, f"🧬 A mutation! {odd['emoji']} {odd['name']}: " + ("a free spin at the Sauce-o-Matic." if odd["rare"]
@@ -692,10 +784,13 @@ def _orders(g, m, rng=None, today=None):
         hours = sum(CROPS[k]["hours"] * n for k, n in needs.items())
         reward = max(200, min(600, int(round(hours * 3.4 / 10)) * 20))
     else:
-        seed = rng.choice(crops)
+        fresh = [c for c in crops if in_season(c)]
+        seed = rng.choice(fresh if fresh and rng.random() < .5 else crops)  # 🍂 half the time, something in season
         n = rng.choice((1, 2, 2, 3)) if CROPS[seed]["hours"] <= 30 else 1
         needs = {seed: n}
         reward = max(100, min(300, int(round(CROPS[seed]["hours"] * n * 3.4 / 10)) * 10))
+        if in_season(seed):
+            reward = int(round(reward * SEASON_PAY / 10)) * 10
     g["order_seq"] += 1
     from mainapp import tomato_house as H
     if H.has(g, "table"):  # 🍽️ after the village feast: every order pays a quarter more
@@ -762,6 +857,7 @@ def water(score, n):
     for t in plants:
         t["boost"] = t.get("boost", 0) + n * each
     g["watered"] += n
+    g["water_at"] = int(_now())  # 😊 freshly watered plants are happier
     score.garden = g
 
 
@@ -930,6 +1026,8 @@ def public(score):
             crop = CROPS[t["seed"]]
             near = aura(g, key)
             speed = growth(t["seed"], m, area) + near["grow"]
+            feel, why = mood(g, m, key, now)
+            item.update(mood=feel, mood_why=why)
             item.update(near=[d for d in near["by"]], flowers=near.get("flowers", []), seed=t["seed"], look=base(t["seed"]), variant=crop.get("variant", ""), name=crop["name"], progress=round(p, 4), stage=stage(p),
                         left=int(max(0, (1 - p) * crop["hours"] * 3600 / speed)), rate=speed / (crop["hours"] * 3600))
         else:
@@ -967,4 +1065,8 @@ def public(score):
                                 "img": f"/static/img/tomato/seeds/{hid}.png"} for hid in HYBRIDS},
                        "honey": {"name": "Jar of honey", "emoji": "🍯", "img": ""},
                        "flour": {"name": "Bag of flour", "emoji": "🌾", "img": ""}},
-            "keep": {"common": KEEP[False], "rare": KEEP[True]}}
+            "keep": {"common": KEEP[False], "rare": KEEP[True]},
+            "moods": MOODS, "mood_effect": {"compost": MOOD_COMPOST, "extra": MOOD_EXTRA},
+            "companions": [sorted(p) for p in COMPANIONS], "rivals": [sorted(p) for p in RIVALS],
+            "season": {"name": season(), "emoji": SEASON_EMOJI[season()], "grow": SEASON_GROW,
+                       "crops": [c for c in CROPS if not CROPS[c].get("base") and not CROPS[c].get("product") and in_season(c)]}}

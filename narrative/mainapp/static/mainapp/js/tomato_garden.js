@@ -790,7 +790,7 @@
     }
     let bg = null, bgHour = -1;
     function background(h) {  // sky, fence, lawn and soil, redrawn when the hour changes
-        const key = h + '|' + (st ? st.rows : 5) + '|' + view;  // (the plot grows a row with the cottage's walls; each place looks different)
+        const key = h + '|' + (st ? st.rows : 5) + '|' + view + '|' + (st && st.season ? st.season.name : '');  // (the plot grows a row with the cottage's walls; each place looks different)
         if (bg && bgHour === key) return bg;
         bgHour = key;
         bg = document.createElement('canvas'); bg.width = W; bg.height = H;
@@ -816,6 +816,20 @@
             b.fillStyle = '#7d5834'; for (let r = 5; r < 15; r += 4) b.fillRect(px + 3, py + r, 10, 1);
         }
         const pw = (st ? st.cols : 8) * TT, ph = (st ? st.rows : 5) * TT;
+        const season = st && st.season ? st.season.name : '';
+        if (view !== 'forest' && view !== 'greenhouse') {  // 🍂 the season on the grass and the fence (between the beds)
+            const free = (x, y) => !(x >= GX - 2 && x < GX + pw + 2 && y >= GY - 2 && y < GY + ph + 2);
+            if (season === 'winter') {
+                b.fillStyle = '#f4f8ff'; b.fillRect(0, 22, W, 1); for (let x = 2; x < W; x += 10) b.fillRect(x, 19, 3, 1);  // snow on the fence
+                for (let i = 0; i < 260; i++) { const x = Math.floor(rnd() * W), y = 31 + Math.floor(rnd() * (H - 31)); if (free(x, y)) { b.fillStyle = i % 3 ? '#eef4fb' : '#d5e2ef'; b.fillRect(x, y, 2 + (i % 3), 1); } }
+            } else if (season === 'spring') {
+                for (let i = 0; i < 90; i++) { const x = Math.floor(rnd() * W), y = 33 + Math.floor(rnd() * (H - 33)); if (free(x, y)) { b.fillStyle = ['#ffd6e4', '#ffffff', '#ff7aa8'][i % 3]; b.fillRect(x, y, 1, 1); } }
+            } else if (season === 'summer') {
+                for (let i = 0; i < 60; i++) { const x = Math.floor(rnd() * W), y = 33 + Math.floor(rnd() * (H - 33)); if (free(x, y)) { b.fillStyle = i % 4 ? '#f5cf3a' : '#ffffff'; b.fillRect(x, y, 1, 1); } }
+            } else if (season === 'autumn') {
+                for (let i = 0; i < 120; i++) { const x = Math.floor(rnd() * W), y = 31 + Math.floor(rnd() * (H - 31)); if (free(x, y)) { b.fillStyle = ['#f07b1d', '#b4550f', '#e0352b', '#c9971a'][i % 4]; b.fillRect(x, y, 2, 1); } }
+            }
+        }
         if (view === 'greenhouse') {  // glass walls and a pitched glass roof around the beds
             b.fillStyle = 'rgba(190, 235, 255, .22)'; b.fillRect(GX - 6, GY - 22, pw + 12, ph + 26);
             b.fillStyle = '#e8eef2';
@@ -889,6 +903,23 @@
         const name = stg + '_' + kind + (v ? '_' + t.variant : '');
         if (stg === 'bloom') return sprite(name, ART['bloom' + shape] || ART.bloom, { ...swap, F: (v && v.flower) || FLOWER[kind] || 'y' });
         return sprite(name, ART[stg + shape] || ART[stg], swap);
+    }
+    // 😊 A plant's mood, drawn small over it: a little heart floats up from a happy one now and then; a sulky one has
+    // a small grey cloud over its head
+    function moodMark(mood, px, top, sec, moving) {
+        if (mood === 'happy') {
+            const k = moving ? ((sec * .6 + px * .13) % 4) : 0;
+            if (k > 2) return;
+            const x = px + TT - 5, y = Math.round(top - 2 - k * 2);
+            g.globalAlpha = 1 - k / 2.4;
+            g.fillStyle = PAL.m; g.fillRect(x, y, 1, 1); g.fillRect(x + 2, y, 1, 1); g.fillRect(x, y + 1, 3, 1); g.fillRect(x + 1, y + 2, 1, 1);
+            g.globalAlpha = 1;
+        } else if (mood === 'sulky') {
+            const x = px + TT - 7 + (moving && Math.floor(sec) % 2 ? 1 : 0), y = top - 4;
+            g.fillStyle = '#9aa3b2'; g.fillRect(x + 1, y, 3, 1); g.fillRect(x, y + 1, 5, 2);
+            g.fillStyle = '#6b7484'; g.fillRect(x, y + 2, 5, 1);
+            if (moving && Math.floor(sec * 2 + px) % 3 === 0) { g.fillStyle = PAL.u; g.fillRect(x + 2, y + 4, 1, 1); }
+        }
     }
     // 🧬 The mutation's little effect, drawn over (or around) its plant
     function variantFx(v, img, x, y, p, sec, moving, night) {
@@ -1005,6 +1036,7 @@
                     g.globalAlpha = 1;
                     variantFx(v, img, Math.round(ix), Math.round(iy), p, sec, moving, night);
                     if (stageOf(p) === 'ripe' && moving && Math.sin(sec * 3 + t.x * 2) > .92) { g.fillStyle = '#fff'; g.fillRect(px + 4 + (t.x * 5) % 8, py + 4, 1, 1); }
+                    if (stageOf(p) !== 'seed') moodMark(t.mood, px, Math.round(iy), sec, moving);
                 } });
             } else {
                 // a decoration stands on grass, not on dug soil
@@ -1119,7 +1151,7 @@
         g.setTransform(1, 0, 0, 1, 0, 0);
         walkers.forEach(w => { if (w.sayFor > 0) bubble(w.say, w.x * S, (w.y - 30) * S); });
         if (bulba.sayFor > 0) bubble(bulba.say, (bulba.x + 6) * S + 60, (bulba.y - 4) * S);
-        $('gClock').textContent = `${night > .3 ? '🌙' : h < 7 ? '🌅' : h >= 18 ? '🌇' : '☀️'} ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+        $('gClock').textContent = `${night > .3 ? '🌙' : h < 7 ? '🌅' : h >= 18 ? '🌇' : '☀️'} ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${st && st.season ? ` · ${st.season.emoji} ${st.season.name}` : ''}`;
     }
     function bubble(text, x, y) {
         g.font = '600 22px system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -1309,6 +1341,14 @@
     // ❤️ Friendship, drawn the same everywhere (the neighbours, the fair's judges): one heart for each, out of ten
     const heartsRow = (n, max = 10) => `<span class="g-hrow">${'<i class="on">♥</i>'.repeat(Math.max(0, Math.min(n, max)))}${'<i>♥</i>'.repeat(Math.max(0, max - n))}</span>`;
     const prizePic = (id, size = 22) => prizeOf(id).img ? `<img class="g-pi" src="${esc(prizeOf(id).img)}" width="${size}" height="${size}" alt="">` : prizeOf(id).emoji;
+    // 🌱 Who a crop likes (and can't stand) beside it, for the tile panel
+    function pals(seed) {
+        const b = (st.crops[seed] || {}).base || seed, of = list => (list || []).filter(p => p.includes(b)).map(p => p[0] === b ? p[1] : p[0]);
+        const good = of(st.companions), bad = of(st.rivals), nm = k => esc((st.crops[k] || {}).name || k).toLowerCase();
+        return (good.length ? `<span class="g-small">Likes growing beside ${good.map(k => `${cropImg(k, 14)} ${nm(k)}`).join(', ')}.</span> ` : '')
+            + (bad.length ? `<span class="g-small">Can't stand ${bad.map(k => `${cropImg(k, 14)} ${nm(k)}`).join(', ')}.</span> ` : '');
+    }
+    const inSeason = (k) => !!(st.season && (st.season.crops || []).includes((st.crops[k] || {}).base || k));
     let tileKey = '';
     function paintTile() {
         const box = $('gTile');
@@ -1318,7 +1358,8 @@
         if (!t) {
             const shade = view === 'forest', seeds = Object.keys(st.basket).filter(k => st.crops[k] && !!st.crops[k].mushroom === shade), decor = Object.keys(st.basket).filter(k => !st.crops[k]);
             box.innerHTML = `<h3>An empty patch</h3>${seeds.length ? `<div class="g-small muted">Plant</div><div class="g-row">${seeds.map(k =>
-                `<button type="button" class="na-btn" data-do="plant" data-id="${k}">${cropImg(k)} ${esc(st.crops[k].name)} ×${st.basket[k]}</button>`).join('')}</div>` : ''}
+                `<button type="button" class="na-btn" data-do="plant" data-id="${k}"${inSeason(k) ? ` title="In season: grows ${Math.round(st.season.grow * 100)}% faster"` : ''}>${cropImg(k)} ${esc(st.crops[k].name)} ×${st.basket[k]}${inSeason(k) ? ` <span class="g-season">${st.season.emoji}</span>` : ''}</button>`).join('')}</div>
+                ${seeds.some(inSeason) ? `<p class="muted g-small">${st.season.emoji} In season this ${esc(st.season.name)}: grows ${Math.round(st.season.grow * 100)}% faster, and orders for it pay more.</p>` : ''}` : ''}
                 ${decor.length ? `<div class="g-small muted">Place</div><div class="g-row">${decor.map(k =>
                 `<button type="button" class="na-btn" data-do="place" data-id="${k}" title="${esc((st.decor_effect || {})[k] || '')}">${prizePic(k)} ${esc(prizeOf(k).name)}</button>`).join('')}</div>
                 <p class="muted g-small">A decoration helps the 8 patches around it.</p>` : ''}
@@ -1331,9 +1372,12 @@
                 <button type="button" class="na-btn" data-do="remove">Back to the basket</button></div>`;
             return;
         }
-        box.innerHTML = `<h3>${cropImg(t.seed, 22)} ${esc(t.name)}</h3>${t.variant ? `<p class="muted g-small">A mutation's seed: it comes out as itself
+        box.innerHTML = `<h3>${cropImg(t.seed, 22)} ${esc(t.name)}${inSeason(t.seed) ? ` <span class="g-season" title="In season: grows faster">${st.season.emoji}</span>` : ''}</h3>${t.variant ? `<p class="muted g-small">A mutation's seed: it comes out as itself
             ${Math.round(st.keep[st.almanac.find(a => a.id === t.variant)?.rare ? 'rare' : 'common'] * 100)}% of the time (with its seed back), otherwise as an ordinary ${esc(prizeOf(st.crops[t.seed].base).name.replace(/ seeds$/, '').toLowerCase())}.</p>` : ''}
             ${(t.near || []).length ? `<div class="g-near"><span class="muted g-small">Helped by</span>${t.near.map(d => `<span class="g-chip" title="${esc((st.decor_effect || {})[d] || '')}">${prizePic(d, 18)} ${esc(prizeOf(d).name)}</span>`).join('')}</div>` : ''}
+            ${t.mood ? `<p class="g-small g-mood ${t.mood}">${(st.moods || {})[t.mood] || ''} <b>${t.mood === 'happy' ? 'Happy' : t.mood === 'sulky' ? 'Sulky' : 'Content'}</b>${(t.mood_why || []).length ? ': ' + esc(t.mood_why.join('; ')) + '.' : '.'}
+                <span class="muted">${t.mood === 'happy' ? `A happy plant gives +${st.mood_effect.compost} compost and sometimes a second crop.` : t.mood === 'sulky' ? `A sulky one gives ${st.mood_effect.compost} less compost.` : 'Good neighbours, fresh water and company make plants happy.'}</span></p>` : ''}
+            ${pals(t.seed) ? `<p class="g-small g-pals">${pals(t.seed)}</p>` : ''}
             ${(t.flowers || []).length ? `<div class="g-near"><span class="muted g-small">Flowers beside it</span>${t.flowers.map(f => `<span class="g-chip" title="${f === 'seed_marigold' ? 'Pollinates (mutations a little likelier) and keeps the pests off (a chance of a second crop)' : 'Pollinates: mutations a little likelier'}">${cropImg(f, 18)} ${esc(st.crops[f].name)}</span>`).join('')}</div>` : ''}<div id="gLive"></div>`;
         paintTileLive();
     }

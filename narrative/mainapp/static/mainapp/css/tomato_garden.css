@@ -290,3 +290,7 @@
 .g-lab-list .g-ci { image-rendering: pixelated; vertical-align: -2px; }
 .g-lab-dead { margin-top: 8px; font-size: .85rem; }
 .g-lab-dead summary { cursor: pointer; opacity: .8; }
+.g-season { font-size: .85em; }
+.g-mood { margin: 6px 0; }
+.g-mood.happy b { color: #ff7aa8; }
+.g-mood.sulky b { color: #9aa3b2; }
