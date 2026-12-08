@@ -280,3 +280,13 @@
 .g-embers { display: inline-flex; gap: 3px; align-items: center; }
 .g-ember { width: 9px; height: 9px; border-radius: 50%; background: rgba(127, 127, 127, .25); }
 .g-ember.on { background: radial-gradient(circle at 40% 40%, #ffd27a, #f07b1d 60%, #b4550f); box-shadow: 0 0 6px rgba(240, 123, 29, .6); }
+
+/* 🧪 Il Dattore's experiment field: the journal of hybrids */
+.g-lab-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.g-lab-list li { display: flex; gap: 8px; align-items: flex-start; padding: 8px; border: 1px solid rgba(148, 163, 184, .2); border-radius: 10px; background: rgba(255, 255, 255, .03); }
+.g-lab-list li > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.g-lab-list li.unknown { opacity: .55; }
+.g-lab-list .e { width: 30px; text-align: center; font-size: 1.3rem; }
+.g-lab-list .g-ci { image-rendering: pixelated; vertical-align: -2px; }
+.g-lab-dead { margin-top: 8px; font-size: .85rem; }
+.g-lab-dead summary { cursor: pointer; opacity: .8; }

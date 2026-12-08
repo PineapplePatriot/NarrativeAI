@@ -77,6 +77,10 @@ CROPS = {  # seed id → what grows
     "honey": {"name": "Jar of honey", "hours": 0, "compost": 0, "product": True, "one": "jar of honey", "plural": "jars of honey"},
     "flour": {"name": "Bag of flour", "hours": 0, "compost": 0, "product": True, "one": "bag of flour", "plural": "bags of flour"},
 }
+# 🧪 Il Dattore's hybrids (mainapp/tomato_lab.py): crossed in the experiment field, grown like any crop after that
+from mainapp import tomato_lab as _LAB  # noqa: E402
+CROPS.update(_LAB.crops())
+HYBRIDS = tuple(_LAB.HYBRIDS)
 FLOWERS = tuple(k for k, c in CROPS.items() if c.get("flower"))
 # 🐝 What a flower does for the patches next to it: every flower pollinates (mutations a little likelier), a marigold
 # keeps the pests off too (a chance of a second crop). A flower harvested next to a beehive brings a jar of honey.
@@ -91,6 +95,8 @@ AREAS = {
     "orchard": {"name": "The orchard", "emoji": "🌳", "cols": 4, "rows": 2, "unlock": "orchard", "trees": True},
     # 🍄 past the orchard, where Sir Corvin shows the way: mushrooms grow here and nowhere else (and only mushrooms)
     "forest": {"name": "The gloomy forest", "emoji": "🍄", "cols": 6, "rows": 3, "unlock": "orchard", "shade": True},
+    # 🧪 built with the greenhouse: two different crops side by side here may cross (mainapp/tomato_lab.py)
+    "lab": {"name": "Il Dattore's experiment field", "emoji": "🧪", "cols": 4, "rows": 2, "unlock": "greenhouse", "lab": True},
 }
 MUSHROOMS = tuple(k for k, c in CROPS.items() if c.get("mushroom"))
 EVERYDAY = ("seed_tomato", "seed_carrot", "seed_sunflower")  # always on the order board; the rest once their seeds were had
@@ -627,6 +633,10 @@ def _harvest(g, m, key, by="", rng=None):
         _log(g, f"🦔 Mr. Prickles found {CROPS[found]['name'].lower()} seeds in the hedge. Into the basket.")
     if base(tile["seed"]) in FLOWERS and "beehive" in near["by"] and _shelve(g, "honey"):  # 🐝
         _log(g, "🍯 The bees were busy: a jar of honey on the shelf.")
+    if crop.get("hybrid") and _LAB.seed_back(m, tile["seed"], rng):  # 🧪 a hybrid's line goes on
+        _log(g, f"🧪 The {crop['name'].lower()} left a seed behind. Into the basket.")
+    if AREAS.get(area, {}).get("lab"):  # 🧪 the experiment field: did it cross with a neighbour?
+        _LAB.after_harvest(g, m, key, tile["seed"], rng)
     return got
 
 
@@ -931,8 +941,8 @@ def public(score):
     crafts = C.public(g)
     return {"crafts": crafts, "bouquets": crafts["vase"], "fair": F.public(g),"cols": COLS, "rows": rows(g), "tiles": tiles,
             "areas": [{"id": k, "name": a["name"], "emoji": a["emoji"], "cols": a["cols"], "rows": a.get("rows") or rows(g),
-                       "grow": a.get("grow", 0), "trees": bool(a.get("trees")), "shade": bool(a.get("shade"))} for k, a in AREAS.items() if area_open(g, k)], "house": H.public(g, m), "basket": basket, "compost": m["compost"],
-            "kitchen": K.public(g), "village": V.public(g), "forest": __import__("mainapp.tomato_forest", fromlist=["public"]).public(g, m), "awards": __import__("mainapp.tomato_awards", fromlist=["public"]).public(g, m),
+                       "grow": a.get("grow", 0), "trees": bool(a.get("trees")), "shade": bool(a.get("shade")), "lab": bool(a.get("lab"))} for k, a in AREAS.items() if area_open(g, k)], "house": H.public(g, m), "basket": basket, "compost": m["compost"],
+            "kitchen": K.public(g), "village": V.public(g), "forest": __import__("mainapp.tomato_forest", fromlist=["public"]).public(g, m), "lab": _LAB.public(g), "awards": __import__("mainapp.tomato_awards", fromlist=["public"]).public(g, m),
             "gardeners": [{"id": pid, "about": GARDENERS[pid]} for pid in crew(m)],
             "crews": {a: [{"id": pid, "about": GARDENERS[pid]} for pid in crew(m, a)] for a in AREAS if area_open(g, a)},
             "shed": [{"id": pid, "about": about} for pid, about in GARDENERS.items()
@@ -953,6 +963,8 @@ def public(score):
                                 "img": f"/static/img/tomato/seeds/{sid}.png"} for sid, mid in VARIANT_SEEDS.items()},
                        **{sid: {"name": f"{CROPS[sid]['name']} spores", "emoji": "🍄", "img": f"/static/img/tomato/seeds/{sid}.png"}
                           for sid in MUSHROOMS},
+                       **{hid: {"name": f"{CROPS[hid]['name']} seeds", "emoji": _LAB.HYBRIDS[hid]["emoji"],
+                                "img": f"/static/img/tomato/seeds/{hid}.png"} for hid in HYBRIDS},
                        "honey": {"name": "Jar of honey", "emoji": "🍯", "img": ""},
                        "flour": {"name": "Bag of flour", "emoji": "🌾", "img": ""}},
             "keep": {"common": KEEP[False], "rare": KEEP[True]}}

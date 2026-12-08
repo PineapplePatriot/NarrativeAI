@@ -7,7 +7,7 @@ from django.test import SimpleTestCase
 from mainapp import tomato_garden as G, tomato_kitchen as K, tomato_machine as M, tomato_village as V, tomato_crafts as C
 
 JS = (Path(__file__).parent / "static/mainapp/js/tomato_garden.js").read_text(encoding="utf-8")
-BASE = [c for c in G.CROPS if not G.CROPS[c].get("base") and not G.CROPS[c].get("product")]  # (honey is made, not planted)
+BASE = [c for c in G.CROPS if not G.CROPS[c].get("base") and not G.CROPS[c].get("product") and not G.CROPS[c].get("hybrid")]  # (honey is made, not planted)
 
 
 class CropTests(SimpleTestCase):

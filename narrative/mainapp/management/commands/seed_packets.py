@@ -55,6 +55,24 @@ def tables():
 NOT_FRUIT = set(".lgGbBd")
 
 
+def _fruit_colours(rows):
+    n = {}
+    for ch in "".join(rows):
+        if ch not in ".lgGbBk":
+            n[ch] = n.get(ch, 0) + 1
+    return sorted(n, key=lambda c: (-n[c], c))
+
+
+def hybrid_rows(art, a, b):
+    """🧪 A hybrid's picture: a's shape in b's colours (the same as tomato_garden.js hybridArt; keep the two alike)."""
+    A, B = art.get("ripe_" + a), art.get("ripe_" + b)
+    if not A or not B:
+        return None
+    fa, fb = _fruit_colours(A), _fruit_colours(B)
+    swap = {c: fb[min(i, len(fb) - 1)] for i, c in enumerate(fa)} if fb else {}
+    return ["".join(swap.get(c, c) for c in r) for r in A]
+
+
 def marked(rows, fx="", scale=1.0):
     """The same marks tomato_garden.js `marked` draws into a mutation's ripe sprite (keep the two alike)."""
     fx = fx or ("giant" if scale > 1 else "tiny" if scale < 1 else "")
@@ -181,7 +199,7 @@ class Command(BaseCommand):
         for seed, crop in G.CROPS.items():
             if crop.get("base") or crop.get("variant") or crop.get("product"):  # a mutation's seed: drawn below, from its crop
                 continue
-            rows = art.get("ripe_" + seed) or art.get("leafy")
+            rows = (hybrid_rows(art, *crop["parents"]) if crop.get("hybrid") else None) or art.get("ripe_" + seed) or art.get("leafy")
             packet(rows, pal).save(out / f"{seed}.png")
             made += 1
             for vid, _emoji, _name, rare in G.MUTATIONS.get(seed, []):

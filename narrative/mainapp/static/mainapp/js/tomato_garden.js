@@ -676,10 +676,37 @@
         sel = null; hover = null; bg = null;
         applyView(); syncGardeners(); paintSide();
     });
+    // 🧪 Il Dattore's hybrids (mainapp/tomato_lab.py): drawn from their parents, the first one's shape in the second
+    // one's colours (the fruit colours, most used first, swapped for the other's; keep alike with seed_packets.hybrid_rows)
+    const NOT_FRUIT_H = '.lgGbBk';
+    function fruitColours(rows) {
+        const n = {};
+        rows.join('').split('').forEach(c => { if (!NOT_FRUIT_H.includes(c)) n[c] = (n[c] || 0) + 1; });
+        return Object.keys(n).sort((a, b) => n[b] - n[a] || (a < b ? -1 : 1));
+    }
+    function hybridArt(a, b) {
+        const A = ART['ripe_' + a], B = ART['ripe_' + b];
+        if (!A || !B) return null;
+        const fa = fruitColours(A), fb = fruitColours(B), map = {};
+        fa.forEach((c, i) => { if (fb.length) map[c] = fb[Math.min(i, fb.length - 1)]; });
+        return A.map(r => [...r].map(c => map[c] || c).join(''));
+    }
+    function learnHybrids(crops) {
+        Object.entries(crops || {}).forEach(([id, c]) => {
+            if (!c.hybrid || ART['ripe_' + id]) return;
+            const [a, b] = c.parents, art = hybridArt(a, b);
+            if (!art) return;
+            ART['ripe_' + id] = art;
+            if (SHAPE[a]) SHAPE[id] = SHAPE[a];
+            if (CROP_LEAF[a]) CROP_LEAF[id] = CROP_LEAF[a];
+            FLOWER[id] = FLOWER[b] || FLOWER[a] || 'y';
+        });
+    }
     function take(s) {
         const fresh = !st;
         st = s; gotAt = Date.now();
         st.all = s.tiles;
+        learnHybrids(st.crops);
         if (st.me) dressMine(st.me);
         applyView();
         syncGardeners();
@@ -817,6 +844,23 @@
                 b.fillStyle = 'rgba(20, 40, 18, .45)'; b.fillRect(px + 1, py + 1, 14, 14);
             }
             b.fillStyle = 'rgba(200, 220, 210, .07)'; for (let i = 0; i < 5; i++) b.fillRect(0, 60 + i * 18, W, 6);  // mist
+        } else if (view === 'lab') {  // 🧪 Il Dattore's experiment field: labelled stakes, a chalkboard of sums, a workbench with flasks
+            for (let y = 0; y < (st ? st.rows : 2); y++) for (let x = 0; x < (st ? st.cols : 4); x++) {
+                const px = GX + x * TT, py = GY + y * TT;
+                b.fillStyle = '#e8e2cf'; b.fillRect(px + 12, py - 3, 3, 4); b.fillStyle = '#8f6331'; b.fillRect(px + 13, py + 1, 1, 3);  // a label on a stake
+                b.fillStyle = '#1d1b26'; b.fillRect(px + 12, py - 2, 2, 1);
+            }
+            const cx = GX + pw + 14;
+            b.fillStyle = '#2f3b33'; b.fillRect(cx, 36, 34, 22); b.fillStyle = '#8f6331'; b.fillRect(cx - 1, 35, 36, 1); b.fillRect(cx - 1, 58, 36, 1);  // the chalkboard
+            b.fillRect(cx + 4, 59, 1, 10); b.fillRect(cx + 29, 59, 1, 10);
+            b.fillStyle = '#e8eef2'; [[3, 4, 8], [3, 8, 12], [3, 12, 6], [18, 4, 10], [18, 9, 5], [18, 13, 12]].forEach(([dx, dy, w]) => b.fillRect(cx + dx, 36 + dy, w, 1));
+            b.fillStyle = '#e8eef2'; b.fillRect(cx + 13, 40, 1, 5); b.fillRect(cx + 11, 42, 5, 1);  // a cross: ×
+            b.fillStyle = '#6b4a2b'; b.fillRect(cx - 2, 86, 38, 4); b.fillRect(cx, 90, 2, 12); b.fillRect(cx + 32, 90, 2, 12);  // the workbench
+            [['#8fe3dc', 2], ['#ff7aa8', 12], ['#f5cf3a', 22]].forEach(([c, dx]) => {
+                b.fillStyle = '#e8eef2'; b.fillRect(cx + dx + 1, 77, 2, 3); b.fillRect(cx + dx, 80, 4, 6);
+                b.fillStyle = c; b.fillRect(cx + dx, 82, 4, 4);
+            });
+            b.fillStyle = 'rgba(255,122,168,.35)'; b.fillRect(cx + 13, 72, 2, 2); b.fillRect(cx + 14, 69, 1, 1);  // a bubble
         } else if (view === 'orchard') {  // long grass, a ladder, a basket of fruit
             for (let i = 0; i < 200; i++) { b.fillStyle = i % 3 ? '#4c9431' : '#7ccc55'; b.fillRect(Math.floor(rnd() * W), 34 + Math.floor(rnd() * (H - 34)), 1, 3); }
             b.fillStyle = '#9a6b3f'; for (let y = 60; y < 120; y += 7) b.fillRect(176, y, 12, 1); b.fillRect(176, 56, 1, 66); b.fillRect(187, 56, 1, 66);
@@ -1363,6 +1407,7 @@
         paintKitchen();
         paintVillage();
         paintForest();
+        paintLab();
         paintCrafts();
         paintFair();
         paintBadges();
@@ -1611,6 +1656,31 @@
                        <small class="muted">The right thing lifts its mood a step; anything else it eats anyway, crossly (a step down). At ${f.max}, it wakes up for good.</small>`)
                 : '<small class="muted">Fast asleep.</small>'}</div></div>`;
         }
+        box.innerHTML = html;
+    }
+    // 🧪 Il Dattore's experiment field (mainapp/tomato_lab.py): his journal of crosses
+    function paintLab() {
+        const box = $('gLab'), l = st.lab || {};
+        const sec = box && box.closest('section');
+        if (!box || !sec) return;
+        sec.hidden = !l.open;
+        if (!l.open) return;
+        const name = id => (st.crops[id] || {}).name || id;
+        const found = (l.hybrids || []).filter(h => h.found);
+        $('gLabNote').textContent = `${found.length} of ${(l.hybrids || []).length} hybrids found`;
+        let html = `<p class="muted g-small">Plant two different crops side by side in the experiment field (the 🧪 tab above the garden):
+            up, down, left or right. When one is harvested, Il Dattore crosses it with its neighbours. A pair that works gives a new
+            seed about half the time. Some pairs never work, and now and then something goes bang.</p><ul class="g-lab-list">`;
+        (l.hybrids || []).forEach(h => {
+            html += h.found
+                ? `<li><span class="e">${cropImg(h.id, 26)}</span><div><b>${esc(h.name)}</b>
+                    <small class="muted">${cropImg(h.parents[0], 14)} ${esc(name(h.parents[0]))} × ${cropImg(h.parents[1], 14)} ${esc(name(h.parents[1]))} · made ${h.made}</small>
+                    <small>${esc(h.about)}</small></div></li>`
+                : `<li class="unknown"><span class="e">❔</span><div><b>???</b><small class="muted">Not found yet</small></div></li>`;
+        });
+        html += '</ul>';
+        if ((l.dead_ends || []).length) html += `<details class="g-lab-dead"><summary>✗ Dead ends (${l.dead_ends.length})</summary><small class="muted">${
+            l.dead_ends.map(([a, b]) => `${esc(name(a))} × ${esc(name(b))}`).join(' · ')}</small></details>`;
         box.innerHTML = html;
     }
     $('gForest')?.addEventListener('click', async (e) => {
