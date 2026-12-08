@@ -95,6 +95,23 @@ class DriveTests(DeskBase):
         self.assertEqual(self.desk(action="import_file", message_id="f1").json()["document"], doc.pk)
         self.assertEqual(self.desk(action="import_file", message_id="zz").status_code, 400)
 
+    def test_mail_attachments_show_and_open(self):
+        ScreenEntry.objects.create(owner=self.user, thread=self.thread, kind="mail", title="The invoice", data={"messages": [
+            {"id": "a", "sender": "You", "sender_slug": "user", "body": "Here.", "ts": 100,
+             "attachments": [{"kind": "file", "name": "notes.txt", "content": "Line one."}]},
+            {"id": "b", "sender": "Mira", "sender_slug": self.mira.slug, "body": "Look.", "ts": 200,
+             "attachments": [{"kind": "photo", "prompt": "a printed invoice"}]}]})
+        got = self.client.get(reverse("screen_desk_api"), {"what": "files", "thread_id": self.thread.id}).json()
+        self.assertEqual([(f["kind"], f["sender"], f["subject"]) for f in got["mail_files"]],
+                         [("photo", "Mira", "The invoice"), ("file", "user", "The invoice")])
+        self.assertEqual(got["mail_files"][0]["url"], "")
+        fid = got["mail_files"][1]["message_id"]
+        out = self.desk(action="import_file", message_id=fid).json()
+        doc = ScreenEntry.objects.get(pk=out["document"])
+        self.assertEqual((doc.title, doc.body), ("notes", "Line one."))
+        self.assertEqual(out["mail_files"][1]["doc"], doc.pk)
+        self.assertEqual(self.desk(action="import_file", message_id=got["mail_files"][0]["message_id"]).status_code, 400)
+
 
 REPLY = lambda say, **kw: json.dumps({"say": say, **kw})  # noqa: E731
 

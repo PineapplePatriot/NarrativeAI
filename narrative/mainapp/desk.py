@@ -123,7 +123,30 @@ def files(user, thread):
     from mainapp.models import ScreenDocumentProposal
     proposals = [screen_apps.proposal_payload(p) for p in ScreenDocumentProposal.objects.filter(
         document__owner=user, document__thread=thread, status="pending")[:20]]
-    return {"documents": [screen_apps.packed(d) for d in docs], "chat_files": chat, "proposals": proposals}
+    return {"documents": [screen_apps.packed(d) for d in docs], "chat_files": chat, "mail_files": mail_files(user, thread, imported),
+            "proposals": proposals}
+
+
+def _mail_attachments(user, thread):
+    """📧 Every photo and file sent in this chat's emails, either way: (id, entry, letter, attachment)."""
+    from mainapp import mail
+    for e in ScreenEntry.objects.filter(owner=user, thread=thread, kind="mail"):
+        for letter in mail.letters(e):
+            for i, a in enumerate(letter["attachments"]):
+                if a.get("kind") in ("photo", "file"):
+                    yield f"mail:{e.pk}:{letter['id']}:{i}", e, letter, a
+
+
+def mail_files(user, thread, imported=None):
+    """The attachments from Mail, newest first, with the subject they came with."""
+    out = []
+    for mid, e, letter, a in _mail_attachments(user, thread):
+        out.append({"message_id": mid, "kind": a["kind"], "source": "mail", "mail_id": e.pk, "subject": e.title,
+                    "sender": "user" if letter["sender_slug"] == "user" else letter["sender"], "ts": letter["ts"] or 0,
+                    "name": a.get("name") or a.get("prompt") or a["kind"], "content": a.get("content") or "",
+                    "url": a.get("url") or "", "doc": (imported or {}).get(mid)})
+    out.sort(key=lambda f: -f["ts"])
+    return out
 
 
 def import_file(user, thread, message_id):
@@ -131,15 +154,24 @@ def import_file(user, thread, message_id):
     existing = ScreenEntry.objects.filter(owner=user, thread=thread, kind="document", data__from_message=message_id).first()
     if existing:
         return existing
-    from mainapp import screen_apps
-    got, _ = screen_apps.receipts(thread)
-    r = next((r for r in got if r["id"] == message_id and r["kind"] == "file"), None)
-    if r is None:
-        raise ValueError("That file isn't in the chat any more.")
-    name = str(r["payload"].get("name") or "Shared file")
+    if message_id.startswith("mail:"):  # 📧 a file attached to an email
+        found = next(((e, letter, a) for mid, e, letter, a in _mail_attachments(user, thread)
+                      if mid == message_id and a["kind"] == "file"), None)
+        if found is None:
+            raise ValueError("That file isn't in Mail any more.")
+        e, letter, a = found
+        name, content, sender = str(a.get("name") or "Shared file"), a.get("content"), letter["sender"] or "user"
+        extra = {"from_mail": e.pk}
+    else:
+        from mainapp import screen_apps
+        got, _ = screen_apps.receipts(thread)
+        r = next((r for r in got if r["id"] == message_id and r["kind"] == "file"), None)
+        if r is None:
+            raise ValueError("That file isn't in the chat any more.")
+        name, content, sender, extra = str(r["payload"].get("name") or "Shared file"), r["payload"].get("content"), r["sender"], {}
     return ScreenEntry.objects.create(owner=user, thread=thread, kind="document", title=name.rsplit(".", 1)[0][:200] or name[:200],
-                                      body=str(r["payload"].get("content") or "")[:30000],
-                                      data={"scope": "shared", "from_message": message_id, "from": r["sender"]})
+                                      body=str(content or "")[:30000],
+                                      data={"scope": "shared", "from_message": message_id, "from": sender, **extra})
 
 
 # ---------------------------------------------------------------------------------------------------------------

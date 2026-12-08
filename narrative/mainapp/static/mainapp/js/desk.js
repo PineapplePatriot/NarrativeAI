@@ -194,20 +194,32 @@
       if (!this.files) return '<p class="dk-empty">Loading…</p>';
       const docs = this.files.documents, pending = {};
       this.files.proposals.forEach((p) => {(pending[p.document_id] ||= []).push(p);});
-      const chatFiles = this.files.chat_files;
+      const chatFiles = this.files.chat_files, mailFiles = this.files.mail_files || [];
       const list = `<aside class="dk-card dk-files ${this.doc ? "is-behind" : ""}">
         <div class="dk-agenda-head"><h2>Documents</h2><button type="button" class="dk-btn dk-primary" data-act="new-doc" ${this.busy ? "disabled" : ""}>+ New</button></div>
-        ${docs.length ? docs.map((d) => `<button type="button" class="dk-file ${this.doc === d.id ? "is-on" : ""}" data-act="open-doc" data-id="${d.id}"><span class="dk-file-ico">📝</span><span><b>${esc(d.title)}</b><small>${d.data.scope === "shared" ? "Shared with the chat" : "Private"}${d.data.from_message ? " · from the chat" : ""} · ${esc(new Date(d.updated).toLocaleDateString([], {day: "numeric", month: "short"}))}</small></span>${pending[d.id] ? `<i class="dk-pill">✍️ ${pending[d.id].length}</i>` : ""}</button>`).join("") : '<p class="dk-empty">No documents yet. Start one, or open a file from the chat.</p>'}
+        ${docs.length ? docs.map((d) => `<button type="button" class="dk-file ${this.doc === d.id ? "is-on" : ""}" data-act="open-doc" data-id="${d.id}"><span class="dk-file-ico">📝</span><span><b>${esc(d.title)}</b><small>${d.data.scope === "shared" ? "Shared with the chat" : "Private"}${d.data.from_mail ? " · from mail" : d.data.from_message ? " · from the chat" : ""} · ${esc(new Date(d.updated).toLocaleDateString([], {day: "numeric", month: "short"}))}</small></span>${pending[d.id] ? `<i class="dk-pill">✍️ ${pending[d.id].length}</i>` : ""}</button>`).join("") : '<p class="dk-empty">No documents yet. Start one, or open a file from the chat.</p>'}
         <h3 class="dk-sub">From the chat</h3>
         ${chatFiles.length ? chatFiles.map((f) => this.chatFile(f)).join("") : '<p class="dk-empty">Files, photos and voice notes sent in the chat show up here.</p>'}
+        <h3 class="dk-sub">From mail</h3>
+        ${mailFiles.length ? mailFiles.map((f) => this.chatFile(f)).join("") : '<p class="dk-empty">Photos and files sent by email in this chat show up here.</p>'}
       </aside>`;
       return `<div class="dk-drive">${list}<section class="dk-card dk-editor ${this.doc ? "is-front" : ""}">${this.editor(c, pending)}</section></div>`;
     },
     chatFile(f) {
       const who = f.sender === "user" ? "You" : f.sender;
-      if (f.kind === "photo") return `<div class="dk-file is-static"><img class="dk-thumb" src="${esc(f.url)}" alt="" onclick="TG.viewImage(this.src)"><span><b>${esc(f.name || "Photo")}</b><small>${esc(who)} · ${esc(f.time || "")}</small></span></div>`;
+      const when = f.source === "mail"
+        ? `${f.ts ? new Date(f.ts * 1000).toLocaleDateString([], {day: "numeric", month: "short"}) + " · " : ""}📧 ${f.subject || "(no subject)"}`
+        : f.time || "";
+      const meta = `${esc(who)} · ${esc(when)}`;
+      if (f.kind === "photo") {
+        if (f.url) return `<div class="dk-file is-static"><img class="dk-thumb" src="${esc(f.url)}" alt="" onclick="TG.viewImage(this.src)" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'dk-thumb is-blank',textContent:'📷'}))"><span><b>${esc(f.name || "Photo")}</b><small>${meta}</small></span></div>`;
+        const blank = `<span class="dk-thumb is-blank" aria-hidden="true">📷</span><span><b>${esc(f.name || "Photo")}</b><small>${meta} · not drawn yet${f.source === "mail" ? " — draw it in Mail" : ""}</small></span>`;
+        return f.source === "mail"
+          ? `<button type="button" class="dk-file" data-act="open-mail" data-id="${f.mail_id}" title="Open the email to draw it">${blank}</button>`
+          : `<div class="dk-file is-static" title="This photo hasn't been drawn">${blank}</div>`;
+      }
       if (f.kind === "voice") return `<div class="dk-file is-static"><span class="dk-file-ico">🎙️</span><span><b>Voice note</b><small>${esc(who)} · ${esc(f.time || "")}</small>${f.transcript ? `<em>“${esc(f.transcript.slice(0, 120))}”</em>` : ""}</span></div>`;
-      return `<button type="button" class="dk-file" data-act="import" data-id="${esc(f.message_id)}" title="${f.doc ? "Open the document" : "Open it to work on together"}"><span class="dk-file-ico">📄</span><span><b>${esc(f.name)}</b><small>${esc(who)} · ${esc(f.time || "")} · ${f.doc ? "open" : "open to edit together"}</small></span></button>`;
+      return `<button type="button" class="dk-file" data-act="import" data-id="${esc(f.message_id)}" title="${f.doc ? "Open the document" : "Open it to work on together"}"><span class="dk-file-ico">📄</span><span><b>${esc(f.name)}</b><small>${meta} · ${f.doc ? "open" : "open to edit together"}</small></span></button>`;
     },
     editor(c, pending) {
       const d = this.docById(this.doc);
@@ -293,11 +305,14 @@
           const out = await apps({action: "create", kind: "document", thread_id: c.id, title: "Untitled", body: "", data: {scope: "shared"}});
           await this.load(); return this.openDoc(out.entry.id);
         }
+        if (act === "open-mail") {
+          return MAIL.openConversation(+el.dataset.id);
+        }
         if (act === "import") {
-          const f = this.files.chat_files.find((x) => x.message_id === el.dataset.id);
+          const f = [...this.files.chat_files, ...(this.files.mail_files || [])].find((x) => x.message_id === el.dataset.id);
           if (f?.doc) return this.openDoc(f.doc);
           const out = await desk({action: "import_file", thread_id: c.id, message_id: el.dataset.id});
-          this.files = {documents: out.documents, chat_files: out.chat_files, proposals: out.proposals};
+          this.files = {documents: out.documents, chat_files: out.chat_files, mail_files: out.mail_files, proposals: out.proposals};
           return this.openDoc(out.document);
         }
         if (act === "save-doc") return this.saveDoc();

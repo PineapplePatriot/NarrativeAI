@@ -75,10 +75,10 @@
 /* Drive */
 .dk-drive { display: grid; grid-template-columns: minmax(250px, 330px) 1fr; gap: 14px; align-items: start; }
 .dk-files { max-height: calc(100vh - 170px); overflow-y: auto; }
-.dk-file { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; padding: 9px 10px; border-radius: 10px; background: none; border: 0; color: var(--tg-text); cursor: pointer; position: relative; }
+.dk-file { box-sizing: border-box; display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; padding: 9px 10px; border-radius: 10px; background: none; border: 0; color: var(--tg-text); cursor: pointer; position: relative; }
 .dk-file:hover:not(.is-static), .dk-file.is-on { background: rgba(167,139,250,.1); }
 .dk-file.is-static { cursor: default; }
-.dk-file > span:not(.dk-file-ico) { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.dk-file > span:not(.dk-file-ico):not(.dk-thumb) { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .dk-file b { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dk-file small, .dk-file em { font-size: 11.5px; color: var(--tg-muted); }
 .dk-file em { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -217,3 +217,7 @@ body.cl-open { overflow: hidden; }
   .cl-answer { gap: 56px; }
 }
 .tg-call-missed { font-size: 11.5px; opacity: .6; margin-left: 6px; }
+.dk-thumb.is-blank { display: grid; place-items: center; cursor: default; font-size: 17px;
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--tg-accent) 14%, transparent) 0 6px, color-mix(in srgb, var(--tg-accent) 6%, transparent) 6px 12px);
+  border: 1px dashed color-mix(in srgb, var(--tg-accent) 45%, transparent); }
+button.dk-file .dk-thumb.is-blank { cursor: pointer; }
