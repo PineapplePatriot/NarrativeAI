@@ -259,6 +259,22 @@
                 '..rrrrrrrr..', '....wwwwRr..', '.b.wwwwwwwb.', '..bwwkwwwb..', '..wwwwwwww..', '..wwwkwwww..', '...wwwwww...'],
         gardener_babbo: ['.......w..', '....rrrr..', '...rrrrr..', '..rrrrrr..', '.wwwwwwww.', '..ssssss..', '..skssks..', '.wwssssww.',
                 '.wwwwwwww.', '..wwwwww..', '.rrwwwwrr.', 'srrrrrrrrs', '.kkkyykkk.', '.rrrrrrrr.'],
+        // 🍄 The gloomy forest's mushrooms (ripe), and its dragon: asleep under the biggest tree, and once befriended,
+        // small enough to walk the garden (Smoulder: ember-red, a pale belly, little horns)
+        ripe_seed_chanterelle: ['................', '................', '.....yyyyyy.....', '...yyoooooyyy...', '..yooooooooooy..', '...OOooooooOO...',
+                '.....OOooOO.....', '.......oo.......', '.......oo.......', '......oooo......', '.....bbbbbb.....'],
+        ripe_seed_porcini: ['................', '.....tttttt.....', '...ttTTTTTTtt...', '..tTTTTTTTTTTt..', '..tTTTTTTTTTTt..', '...cccccccccc...',
+                '.....zzzzzz.....', '.....zzzzzz.....', '....zzzzzzzz....', '....zzzzzzzz....', '.....bbbbbb.....'],
+        ripe_seed_inkcap: ['.......cc.......', '......cccc......', '......cnnc......', '.....ccnncc.....', '.....cnnnnc.....', '.....nkknkn.....',
+                '.....k.k..k.....', '.......zz.......', '.......zz.......', '.......zz.......', '......bbbb......'],
+        ripe_seed_morel: ['.......HH.......', '......HhhH......', '.....HhTThH.....', '.....hTHHTh.....', '.....HhTThH.....', '.....hTHHTh.....',
+                '.....HhTThH.....', '......HhhH......', '.......zz.......', '.......zz.......', '......bbbb......'],
+        ripe_seed_glowcap: ['................', '.....qqqqqq.....', '...qqwqqqqwqq...', '..qqqqqqwqqqqq..', '..QqqqqqqqqqqQ..', '...QQQQQQQQQQ...',
+                '.......cc.......', '.......cc.......', '.......cc.......', '......cccc......', '.....bbbbbb.....'],
+        dragon_sleep: ['..........R...R...R.........', '.........RRRRRRRRRRR........', '..c.c...RRrrrrrrrrrRR.......', '.cRRRc.RRrrrrrrrrrrrRR......',
+                'RRRRRRRRrrrrrrrrrrrrrRR.....', 'RkkRRRRRrrrrrrrrrrrrrrRR....', 'RRRRRRhhhhhrrrrrrrrrrrRR....', '.RRRRhhhhhhhrrrrrrrrRRR.RR..',
+                '..oRRhhhhhhhhrrrrrrRRR.RRRR.', '...RRRhhhhhhhhRRRRRRRRRRRR..', '...RR.RRRRRRRRRRRRRRRRRR....', '..RRR.RRR............RRR....'],
+        gardener_dragon: ['..c..c....', '..RRRR....', '.RRkRRR...', '.RRRRRRo..', '..RRRR..R.', '.RRhhRR.R.', 'RRRhhRRRR.', '.RRhhRR...', '..RRRR....'],
         // 🎰 The newer standard-banner gardeners: Pip (a yellow cap, a striped shirt), Mr. Prickles (a hedgehog),
         // Ottilie (a beekeeper's veil), Bertram (a beaver with a flat tail), Professor Hoot (an owl), Chef Marguerite (a toque)
         gardener_kid: ['...yyyy...', '..yyyyyyY.', '..ssssss..', '..skssks..', '..smsssm..', '...ssss...', '..rwrwrw..', '.srwrwrws.', '..rwrwrw..'],
@@ -320,6 +336,7 @@
         gardener_witch: [['..pp..pp..', '..kk..kk..'], ['...pp.pp..', '...kk.kk..']],
         gardener_death: [['.n.k..k...', '.n.k..k...'], ['.n..k.k...', '.n..k.k...']],
         gardener_babbo: [['..rr..rr..', '..kk..kk..'], ['...rr.rr..', '...kk.kk..']],
+        gardener_dragon: [['..RR..RR..', '.RR...RR..'], ['...RR.RR..', '..RR.RR...']],
         gardener_kid: [['..uu..uu..', '..kk..kk..'], ['...uu.uu..', '...kk.kk..']],
         gardener_hedgehog: [['..b....b..', '..b....b..'], ['...b..b...', '...b..b...']],
         gardener_bees: [['..cc..cc..', '..kk..kk..'], ['...cc.cc..', '...kk.kk..']],
@@ -335,15 +352,18 @@
         seed_blueberry: 'shrub', seed_garlic: 'tuft', seed_wheat: 'tuft',
         seed_rose: 'stalk', seed_tulip: 'tuft', seed_lavender: 'tuft', seed_poppy: 'stalk', seed_marigold: 'rosette',
         seed_forgetmenot: 'rosette', seed_snowdrop: 'tuft',
-        tree_apple: 'tree', tree_pear: 'tree', tree_cherry: 'tree', tree_plum: 'tree' };
-    const CROP_LEAF = { seed_beet: { G: 'e' }, seed_eggplant: { G: 'P' }, seed_blueberry: { l: 'g', g: 'G', G: 'v' }, seed_garlic: { l: 'q', g: 'Q' },
+        tree_apple: 'tree', tree_pear: 'tree', tree_cherry: 'tree', tree_plum: 'tree',
+        seed_chanterelle: 'tuft', seed_inkcap: 'tuft', seed_porcini: 'tuft', seed_morel: 'tuft', seed_glowcap: 'tuft' };
+    const SPORE_LEAF = { l: 'z', g: 'c', G: 't' };  // 🍄 growing mushrooms: pale little stalks, not leaves
+    const CROP_LEAF = { seed_chanterelle: SPORE_LEAF, seed_inkcap: SPORE_LEAF, seed_porcini: SPORE_LEAF, seed_morel: SPORE_LEAF, seed_glowcap: SPORE_LEAF, seed_beet: { G: 'e' }, seed_eggplant: { G: 'P' }, seed_blueberry: { l: 'g', g: 'G', G: 'v' }, seed_garlic: { l: 'q', g: 'Q' },
         seed_mandrake: { l: 'g', g: 'G', G: 'T' }, seed_watermelon: { G: 'd' }, seed_chili: { g: 'G' }, seed_pepper: { l: 'g' },
         seed_strawberry: { G: 'g' }, seed_basil: { G: 'l' }, seed_monster: { l: 'p', G: 'P' },
         seed_wheat: { l: 'h', g: 'H' }, tree_pear: { G: 'd' }, tree_cherry: { G: 'e' }, tree_plum: { G: 'P' } };
     const FLOWER = { seed_tomato: 'y', seed_carrot: 'w', seed_sunflower: 'y', seed_pumpkin: 'y', seed_monster: 'm', seed_peas: 'w', seed_beet: 'y',
         seed_basil: 'w', seed_garlic: 'm', seed_strawberry: 'w', seed_eggplant: 'p', seed_pepper: 'w', seed_chili: 'w', seed_blueberry: 'a',
         seed_watermelon: 'y', seed_mandrake: 'p', seed_wheat: 'h', tree_apple: 'm', tree_pear: 'w', tree_cherry: 'a', tree_plum: 'w',
-        seed_rose: 'r', seed_tulip: 'm', seed_lavender: 'p', seed_poppy: 'r', seed_marigold: 'o', seed_forgetmenot: 'u', seed_snowdrop: 'w' };
+        seed_rose: 'r', seed_tulip: 'm', seed_lavender: 'p', seed_poppy: 'r', seed_marigold: 'o', seed_forgetmenot: 'u', seed_snowdrop: 'w',
+        seed_chanterelle: 'o', seed_inkcap: 'c', seed_porcini: 't', seed_morel: 'h', seed_glowcap: 'q' };
     // 🧬 A mutation looks like one from the sprout on: its leaves tinted (leaf), its ripe crop recoloured (ripe), its
     // flower (flower), a little effect (fx: glow, sparkle, stripes, legs, wink, face, zz, hat, twin,
     // notes, smoke, crown, scream) and a size (scale)
@@ -446,6 +466,8 @@
                          'I collect only what is due. Compost, mostly.'],
         gardener_babbo: ['Ho ho... no. Buon Natale!', 'Not that one. The other one. The better-dressed one.',
                          'A present for the shed. Do not shake it.', 'Mamma mia, this soil is frozen.', 'Panettone after the harvest, sì?'],
+        gardener_dragon: ['*warms the soil with a careful breath*', 'Mushrooms. Hrm. Miss them.', '*sniffs the pot from across the garden*',
+                          '*a small smoke ring*', 'Grow faster. *glares at a turnip*'],
         gardener_kid: ['I watered it. And that one. And me.', 'Is it ready? Is it ready now?', 'I found a worm! His name is Kevin.',
                        'When I grow up I want to be a pumpkin.', 'This one is my favourite. No, THIS one.'],
         gardener_hedgehog: ['*snuffle snuffle*', '*rustles in the hedge*', '*sneezes at a dandelion*', '*finds a beetle, looks very pleased*'],
@@ -549,6 +571,12 @@
             drag: ['Non non non! My toque!', 'Careful! The sauce!', 'Mon dieu!'],
             drop: ['Bon. A new station.', 'I can work anywhere. I have worked in Paris.', 'Hm. Closer to the basil. Good.'],
             wave: ['Dinner is ready! Nearly!', 'Taste this! Come!', 'Allez, allez!'],
+        },
+        gardener_dragon: {
+            pet: ['*rumbling purr*', '*a warm puff of smoke*', '*leans in. Very warm.*', 'Mm. Good.', '*tail thump*', '*sneezes a tiny flame. Sorry.*'],
+            drag: ['*indignant smoke*', 'HRMPH.', '*flaps tiny wings, uselessly*'],
+            drop: ['*circles three times, sits*', 'Mm. Warm spot.', '*scorches the grass a little*'],
+            wave: ['*a smoke ring*', 'Hrm. Food?', '*one eye opens, watches you*'],
         },
         visitor_dattore: {
             pet: ['Do not touch the specimen.', 'Curious. Your hand is warmer than average. Noted.', 'Hm. A friendly gesture. Unnecessary.',
@@ -692,7 +720,7 @@
     }
     const bits = [];  // droplets, notes, sparks
     function act(w) {
-        const n = { gardener_farmer: 5, gardener_witch: 2, gardener_robot: 3, gardener_frog: 0, gardener_death: 2, gardener_babbo: 4, visitor_dattore: 3, gardener_mine: 3, gardener_kid: 3, gardener_bees: 3, gardener_beaver: 2, gardener_owl: 1, gardener_chef: 2 }[w.id] || 0;
+        const n = { gardener_farmer: 5, gardener_witch: 2, gardener_robot: 3, gardener_frog: 0, gardener_death: 2, gardener_babbo: 4, visitor_dattore: 3, gardener_mine: 3, gardener_kid: 3, gardener_bees: 3, gardener_beaver: 2, gardener_owl: 1, gardener_chef: 2, gardener_dragon: 3 }[w.id] || 0;
         for (let i = 0; i < n; i++) bits.push({ x: w.x + (w.flip ? -6 : 6), y: w.y - 10, vx: (Math.random() - .5) * 8 + (w.flip ? -8 : 8),
             vy: -10 - Math.random() * 8, life: 1, kind: w.id === 'gardener_farmer' || w.id === 'gardener_mine' || w.id === 'gardener_kid' ? 'drop' : w.id === 'gardener_witch' ? 'note' : w.id === 'gardener_death' ? 'wisp' : w.id === 'gardener_babbo' ? 'snow' : 'spark' });
         if (w.id === 'gardener_frog' || w.id === 'gardener_hedgehog' || w.id === 'gardener_kid') w.hop = 1;
@@ -773,6 +801,22 @@
             for (let i = 0; i < 160; i++) { b.fillStyle = i % 2 ? '#b9c25a' : '#8fae44'; b.fillRect(140 + Math.floor(rnd() * (W - 140)), 34 + Math.floor(rnd() * (H - 34)), 1, 2); }
             [[200, 70], [222, 96], [190, 112]].forEach(([x, y]) => { b.fillStyle = '#e1c35a'; b.fillRect(x, y, 16, 10); b.fillStyle = '#b8972e'; b.fillRect(x, y + 3, 16, 1); b.fillRect(x, y + 7, 16, 1); b.fillStyle = '#f2dc85'; b.fillRect(x, y, 16, 1); });
             b.fillStyle = '#c49155'; b.fillRect(236, 18, 14, 2); b.fillRect(236, 24, 14, 2); b.fillRect(236, 30, 14, 2); b.fillRect(236, 18, 2, 15); b.fillRect(248, 18, 2, 15);
+        } else if (view === 'forest') {  // 🍄 the gloomy forest: dark moss, old trunks, roots, a low mist
+            b.fillStyle = 'rgba(6, 18, 11, .72)'; b.fillRect(0, 0, W, H);
+            b.fillStyle = '#0c1d10'; b.fillRect(0, 0, W, 34);  // no sky, no fence: a wall of dark leaves
+            for (let i = 0; i < 160; i++) { b.fillStyle = ['#132a17', '#0f2414', '#1a3a1e'][i % 3]; b.fillRect(Math.floor(rnd() * W), Math.floor(rnd() * 34), 4 + Math.floor(rnd() * 5), 3); }
+            for (let i = 0; i < 260; i++) { b.fillStyle = i % 3 ? '#1f3a22' : '#2d5130'; b.fillRect(Math.floor(rnd() * W), 30 + Math.floor(rnd() * (H - 30)), 1, 2); }
+            [[4, 16], [22, 10], [150, 14], [172, 20], [204, 12], [236, 18], [250, 10]].forEach(([x, w]) => {
+                b.fillStyle = '#2a1d14'; b.fillRect(x, 0, w, 40); b.fillStyle = '#3b2a1c'; b.fillRect(x + 2, 0, 2, 40);
+                b.fillStyle = '#2a1d14'; b.fillRect(x - 3, 36, w + 6, 4);  // roots
+            });
+            b.fillStyle = '#0f2414'; b.fillRect(0, 0, W, 8);  // the canopy
+            for (let i = 0; i < 40; i++) { b.fillStyle = i % 2 ? '#163019' : '#0c1d10'; b.fillRect(Math.floor(rnd() * W), 4 + Math.floor(rnd() * 10), 6, 3); }
+            for (let y = 0; y < (st ? st.rows : 3); y++) for (let x = 0; x < (st ? st.cols : 6); x++) {  // darker, mossier beds
+                const px = GX + x * TT, py = GY + y * TT;
+                b.fillStyle = 'rgba(20, 40, 18, .45)'; b.fillRect(px + 1, py + 1, 14, 14);
+            }
+            b.fillStyle = 'rgba(200, 220, 210, .07)'; for (let i = 0; i < 5; i++) b.fillRect(0, 60 + i * 18, W, 6);  // mist
         } else if (view === 'orchard') {  // long grass, a ladder, a basket of fruit
             for (let i = 0; i < 200; i++) { b.fillStyle = i % 3 ? '#4c9431' : '#7ccc55'; b.fillRect(Math.floor(rnd() * W), 34 + Math.floor(rnd() * (H - 34)), 1, 3); }
             b.fillStyle = '#9a6b3f'; for (let y = 60; y < 120; y += 7) b.fillRect(176, y, 12, 1); b.fillRect(176, 56, 1, 66); b.fillRect(187, 56, 1, 66);
@@ -897,8 +941,10 @@
         g.imageSmoothingEnabled = false;
         g.drawImage(background(h), 0, 0);
         const night = sky(h)[2];
-        if (night > .3) STARS.forEach(s => { g.fillStyle = `rgba(255,255,255,${.4 + .5 * Math.abs(Math.sin(sec + s.ph))})`; g.fillRect(s.x, s.y, 1, 1); });
-        sunMoon(h, mi);
+        if (view !== 'forest') {  // (no sky to see under the forest's leaves)
+            if (night > .3) STARS.forEach(s => { g.fillStyle = `rgba(255,255,255,${.4 + .5 * Math.abs(Math.sin(sec + s.ph))})`; g.fillRect(s.x, s.y, 1, 1); });
+            sunMoon(h, mi);
+        }
         // things on the plot, back to front
         const things = [];
         st.tiles.forEach(t => {
@@ -957,6 +1003,22 @@
             } });
         });
         if (view === 'home') things.push({ y: 104, f: () => cottage(sec, h, moving, sky(h)[2]) });  // the cottage sorts with the walkers
+        const fo = st.forest || {};
+        if (view === 'forest' && fo.open && !fo.awake) {  // 🐉 asleep under the biggest tree: breathing, dreaming, smoking a little
+            const dx = W - 92, dy = H - 30, breathe = moving ? Math.round(Math.sin(sec * 1.3)) : 0;
+            things.push({ y: dy + 12, f: () => {
+                const img = sprite('dragon_sleep', ART.dragon_sleep);  // (twice the size: it's a big dragon)
+                g.drawImage(img, dx, dy - img.height * 2 + 12 - (breathe > 0 ? 1 : 0), img.width * 2, img.height * 2);
+                g.font = '6px monospace'; g.fillStyle = 'rgba(220, 235, 255, .75)';
+                for (let i = 0; i < 3; i++) {  // z z z
+                    const t = ((sec * .4 + i / 3) % 1);
+                    g.globalAlpha = 1 - t; g.fillText('z', dx + 4 + i * 3 + t * 6, dy - 20 - t * 14); g.globalAlpha = 1;
+                }
+                if (moving && Math.sin(sec * .7) > .6) { g.fillStyle = 'rgba(180, 180, 180, .35)'; g.fillRect(dx - 4 - (sec * 6) % 6, dy - 12, 4, 3); }  // a wisp of smoke
+                const pips = fo.mood || 0;  // its mood, as little embers over its back
+                for (let i = 0; i < (fo.max || 5); i++) { g.fillStyle = i < pips ? '#f07b1d' : 'rgba(255,255,255,.15)'; g.fillRect(dx + 18 + i * 5, dy - img.height * 2 + 6, 3, 3); }
+            } });
+        }
         things.sort((a, b) => a.y - b.y).forEach(t => t.f());
         // Bulba in the corner, in their hat
         const blink = moving && (sec % 4.2) < .15;
@@ -1210,13 +1272,13 @@
         if (!sel) { box.innerHTML = '<p class="muted">Tap a patch of soil to plant something, or a plant to see how it\'s doing.</p>'; return; }
         const t = tileAt(sel.x, sel.y);
         if (!t) {
-            const seeds = Object.keys(st.basket).filter(k => st.crops[k]), decor = Object.keys(st.basket).filter(k => !st.crops[k]);
+            const shade = view === 'forest', seeds = Object.keys(st.basket).filter(k => st.crops[k] && !!st.crops[k].mushroom === shade), decor = Object.keys(st.basket).filter(k => !st.crops[k]);
             box.innerHTML = `<h3>An empty patch</h3>${seeds.length ? `<div class="g-small muted">Plant</div><div class="g-row">${seeds.map(k =>
                 `<button type="button" class="na-btn" data-do="plant" data-id="${k}">${cropImg(k)} ${esc(st.crops[k].name)} ×${st.basket[k]}</button>`).join('')}</div>` : ''}
                 ${decor.length ? `<div class="g-small muted">Place</div><div class="g-row">${decor.map(k =>
                 `<button type="button" class="na-btn" data-do="place" data-id="${k}" title="${esc((st.decor_effect || {})[k] || '')}">${prizePic(k)} ${esc(prizeOf(k).name)}</button>`).join('')}</div>
                 <p class="muted g-small">A decoration helps the 8 patches around it.</p>` : ''}
-                ${!seeds.length && !decor.length ? '<p class="muted">Your basket is empty. The Sauce-o-Matic gives out seeds and decorations.</p>' : ''}`;
+                ${!seeds.length && !decor.length ? (shade ? '<p class="muted">No spores in the basket. Search the forest floor (🍄 The gloomy forest, below) once a day.</p>' : '<p class="muted">Your basket is empty. The Sauce-o-Matic gives out seeds and decorations.</p>') : ''}`;
             return;
         }
         if (t.kind === 'decor') {
@@ -1300,6 +1362,7 @@
         paintCottage();
         paintKitchen();
         paintVillage();
+        paintForest();
         paintCrafts();
         paintFair();
         paintBadges();
@@ -1482,7 +1545,7 @@
     // 🏘️ The neighbours (mainapp/tomato_village.py): today's visitor, friendship, gifts, letters
     function giftOptions() {
         const out = [];
-        Object.entries(st.shelf || {}).forEach(([k, n]) => out.push({ v: `crop:${k}`, t: `${k === 'seed_tomato' ? '🍅' : prizeOf(k).emoji} ${prizeOf(k).name.replace(/ seeds$/, '')} (shelf, ${n})` }));
+        Object.entries(st.shelf || {}).forEach(([k, n]) => out.push({ v: `crop:${k}`, t: `${k === 'seed_tomato' ? '🍅' : prizeOf(k).emoji} ${prizeOf(k).name.replace(/ (seeds|spores)$/, '')} (shelf, ${n})` }));
         ((st.kitchen || {}).pantry || []).forEach(d => out.push({ v: `dish:${d.id}`, t: `${d.emoji} ${d.name} (pantry, ${d.n})` }));
         if ((st.bouquets || []).length) out.push({ v: 'bouquet:bouquet', t: `💐 “${st.bouquets[0].name}” ${'★'.repeat(st.bouquets[0].charm || 1)} (vase, ${st.bouquets.length})` });
         (st.almanac || []).forEach(a => { const n = (st.basket || {})['seed_' + a.id]; if (n) out.push({ v: `mutation:${a.id}`, t: `${a.emoji} ${a.name} seed (${n})` }); });
@@ -1522,6 +1585,46 @@
         if (letters && v.unread) letters.addEventListener('toggle', () => { if (letters.open) call({ action: 'read_letters' }).then(take).catch(() => {}); }, { once: true });
         if (letters && v.unread && letters.open) call({ action: 'read_letters' }).then(s => { st.village = s.village; $('gLetterCount').textContent = ''; }).catch(() => {});
     }
+    // 🍄 The gloomy forest (mainapp/tomato_forest.py): foraging, and the dragon's daily wish
+    function paintForest() {
+        const box = $('gForest'), f = st.forest || {};
+        const sec = box && box.closest('section');
+        if (!box || !sec) return;
+        sec.hidden = !f.open;
+        if (!f.open) return;
+        const pips = Array.from({ length: f.max }, (_, i) => `<span class="g-ember${i < f.mood ? ' on' : ''}"></span>`).join('');
+        const gifts = giftOptions().filter(o => !o.v.startsWith('mutation:'));
+        const wants = f.ask, ready = wants && canGive({ ...wants, kind: wants.kind });
+        let html = `<div class="g-forage"><button type="button" class="na-btn" data-forest="forage" ${f.can_forage ? '' : 'disabled'}>🍄 ${f.can_forage ? 'Search the forest floor' : 'Searched today'}</button>
+            <small class="muted">Spores, once a day. Mushrooms grow only in the forest (the 🍄 tab above the garden).</small></div>`;
+        if (f.awake) {
+            html += `<div class="g-dragon awake"><span class="e">${gardenerImg('gardener_dragon', 30)}</span><div><b>Smoulder is your friend.</b>
+                <small class="muted">It lives in the shed now. Put it to work, and once a day it breathes on the pot: whatever is cooking is ready at once.</small></div></div>`;
+        } else {
+            html += `<div class="g-dragon"><span class="e">🐉</span><div class="g-person-main"><b>The dragon</b>
+                <span class="g-embers" title="${f.mood} of ${f.max}">${pips} <small class="muted">${esc(f.mood_name)}</small></span>
+                ${f.said ? `<small><i>${esc(f.said)}</i></small>` : ''}
+                ${wants ? (wants.done ? '<small class="muted">Its wish is met for today. It sleeps, full. Come back tomorrow.</small>'
+                    : `<small>Today it wants <b>${esc(wants.what)}</b>.${ready ? '' : ' <span class="muted">(You don\'t have it yet.)</span>'}</small>
+                       ${gifts.length ? `<div class="g-giftrow"><select data-dragon-gift>${gifts.map(o => `<option value="${o.v}"${o.v === `${wants.kind}:${wants.id}` || (wants.kind === 'bouquet' && o.v.startsWith('bouquet')) ? ' selected' : ''}>${esc(o.t)}</option>`).join('')}</select>
+                       <button type="button" class="na-btn" data-forest="offer">🐉 Offer</button></div>` : '<small class="muted">Nothing to offer yet: harvest, cook or arrange something.</small>'}
+                       <small class="muted">The right thing lifts its mood a step; anything else it eats anyway, crossly (a step down). At ${f.max}, it wakes up for good.</small>`)
+                : '<small class="muted">Fast asleep.</small>'}</div></div>`;
+        }
+        box.innerHTML = html;
+    }
+    $('gForest')?.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-forest]');
+        if (!b) return;
+        b.disabled = true;
+        try {
+            if (b.dataset.forest === 'forage') take(await call({ action: 'forage' }));
+            else {
+                const [kind, item] = (b.parentElement.querySelector('select').value || ':').split(':');
+                take(await call({ action: 'dragon', kind, item }));
+            }
+        } catch (err) { if (window.NADialog) NADialog.alert(err.message); b.disabled = false; }
+    });
     $('gVillage')?.addEventListener('click', async (e) => {
         const b = e.target.closest('[data-village]');
         if (!b) return;

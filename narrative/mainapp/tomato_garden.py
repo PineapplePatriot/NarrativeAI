@@ -67,6 +67,12 @@ CROPS = {  # seed id → what grows
     "seed_marigold": {"name": "Marigold", "hours": 14, "compost": 1, "flower": True},
     "seed_forgetmenot": {"name": "Forget-me-not", "hours": 12, "compost": 1, "flower": True},
     "seed_snowdrop": {"name": "Snowdrop", "hours": 20, "compost": 2, "flower": True, "season": (12, 1, 2)},
+    # --- 🍄 the gloomy forest's: grown from spores foraged there, and only there (mainapp/tomato_forest.py) ---
+    "seed_chanterelle": {"name": "Chanterelle", "hours": 14, "compost": 2, "mushroom": True},
+    "seed_inkcap": {"name": "Ink cap", "hours": 10, "compost": 1, "mushroom": True},
+    "seed_porcini": {"name": "Porcini", "hours": 24, "compost": 3, "mushroom": True, "plural": "porcini"},
+    "seed_morel": {"name": "Morel", "hours": 30, "compost": 4, "mushroom": True},
+    "seed_glowcap": {"name": "Glowcap", "hours": 40, "compost": 6, "mushroom": True},
     # --- made, not grown: what the garden gives besides crops (on the shelf like one; never planted) ---
     "honey": {"name": "Jar of honey", "hours": 0, "compost": 0, "product": True, "one": "jar of honey", "plural": "jars of honey"},
     "flour": {"name": "Bag of flour", "hours": 0, "compost": 0, "product": True, "one": "bag of flour", "plural": "bags of flour"},
@@ -83,7 +89,10 @@ AREAS = {
     "field": {"name": "The far field", "emoji": "🌾", "cols": 8, "rows": 5, "unlock": "field"},
     "greenhouse": {"name": "The greenhouse", "emoji": "🪟", "cols": 6, "rows": 3, "unlock": "greenhouse", "grow": .5},
     "orchard": {"name": "The orchard", "emoji": "🌳", "cols": 4, "rows": 2, "unlock": "orchard", "trees": True},
+    # 🍄 past the orchard, where Sir Corvin shows the way: mushrooms grow here and nowhere else (and only mushrooms)
+    "forest": {"name": "The gloomy forest", "emoji": "🍄", "cols": 6, "rows": 3, "unlock": "orchard", "shade": True},
 }
+MUSHROOMS = tuple(k for k, c in CROPS.items() if c.get("mushroom"))
 EVERYDAY = ("seed_tomato", "seed_carrot", "seed_sunflower")  # always on the order board; the rest once their seeds were had
 STAGES = ((0.15, "seed"), (0.4, "sprout"), (0.7, "leafy"), (1.0, "bloom"))
 # 🪴 What a decoration does for the 8 patches around it: (kind, amount, what it says). Kinds: grow (that much faster,
@@ -122,6 +131,7 @@ GARDENERS = {
     "gardener_beaver": "Chops wood for the stove: dishes cook 25% faster (from whichever place he works in).",
     "gardener_owl": "After dark (10 p.m. to 6 a.m.), mutations are twice as likely where Professor Hoot keeps watch.",
     "gardener_chef": "One dish in four comes out fine, whatever went in (from whichever place she works in).",
+    "gardener_dragon": "Once a day breathes on the pot: whatever is cooking is ready at once. (Befriended, never pulled.)",
     "gardener_mine": "Tomatoes grow 15% faster: they're its favourite. (Yours from the start; dress it up below.)",
 }
 ORDERS_OPEN = 3
@@ -714,6 +724,8 @@ def _locked(user, fn):
         V.tick(g, m)
         from mainapp import tomato_fair as F
         F.tick(g, m)
+        from mainapp import tomato_forest as FO
+        FO.tick(g, m)
         fn(g, m)
         H.tick(g, m)
         _orders(g, m)
@@ -813,6 +825,11 @@ def act(user, body):
         if action == "help_visitor":
             return _locked(user, lambda g, m: V.help_visitor(g, m))
         return _locked(user, lambda g, m: V.read_letters(g))
+    if action in ("forage", "dragon"):  # 🍄 the gloomy forest and its dragon (mainapp/tomato_forest.py)
+        from mainapp import tomato_forest as FO
+        if action == "forage":
+            return _locked(user, lambda g, m: FO.forage(g, m))
+        return _locked(user, lambda g, m: FO.offer(g, m, str(body.get("kind") or ""), str(body.get("item") or "")))
     if action == "grind":  # ⚙️ the mill: wheat into flour
         from mainapp import tomato_kitchen as K
         return _locked(user, lambda g, m: K.grind(g, m, body.get("n")))
@@ -851,6 +868,9 @@ def act(user, body):
             season = CROPS[pid].get("season")
             if season and timezone.localdate().month not in season:  # ❄️ snowdrops: winter only
                 raise ValueError(f"{CROPS[pid]['name']}s only grow in winter (December to February). Keep the seeds till then.")
+            if bool(CROPS[pid].get("mushroom")) != bool(AREAS[area].get("shade")):
+                raise ValueError("Only mushrooms grow in the forest's shade." if AREAS[area].get("shade")
+                                 else "Mushrooms need the forest's shade.")
             if bool(CROPS[pid].get("tree")) != bool(AREAS[area].get("trees")):
                 raise ValueError("Trees go in the orchard, and only trees do." if AREAS[area].get("trees")
                                  else "A tree needs the orchard.")
@@ -911,8 +931,8 @@ def public(score):
     crafts = C.public(g)
     return {"crafts": crafts, "bouquets": crafts["vase"], "fair": F.public(g),"cols": COLS, "rows": rows(g), "tiles": tiles,
             "areas": [{"id": k, "name": a["name"], "emoji": a["emoji"], "cols": a["cols"], "rows": a.get("rows") or rows(g),
-                       "grow": a.get("grow", 0), "trees": bool(a.get("trees"))} for k, a in AREAS.items() if area_open(g, k)], "house": H.public(g, m), "basket": basket, "compost": m["compost"],
-            "kitchen": K.public(g), "village": V.public(g), "awards": __import__("mainapp.tomato_awards", fromlist=["public"]).public(g, m),
+                       "grow": a.get("grow", 0), "trees": bool(a.get("trees")), "shade": bool(a.get("shade"))} for k, a in AREAS.items() if area_open(g, k)], "house": H.public(g, m), "basket": basket, "compost": m["compost"],
+            "kitchen": K.public(g), "village": V.public(g), "forest": __import__("mainapp.tomato_forest", fromlist=["public"]).public(g, m), "awards": __import__("mainapp.tomato_awards", fromlist=["public"]).public(g, m),
             "gardeners": [{"id": pid, "about": GARDENERS[pid]} for pid in crew(m)],
             "crews": {a: [{"id": pid, "about": GARDENERS[pid]} for pid in crew(m, a)] for a in AREAS if area_open(g, a)},
             "shed": [{"id": pid, "about": about} for pid, about in GARDENERS.items()
@@ -931,6 +951,8 @@ def public(score):
                        MINE: {"name": gardener_name(g, MINE), "emoji": "🧑‍🌾", "img": ""},
                        **{sid: {"name": f"{MUTANT[mid]['name']} seeds", "emoji": MUTANT[mid]["emoji"],
                                 "img": f"/static/img/tomato/seeds/{sid}.png"} for sid, mid in VARIANT_SEEDS.items()},
+                       **{sid: {"name": f"{CROPS[sid]['name']} spores", "emoji": "🍄", "img": f"/static/img/tomato/seeds/{sid}.png"}
+                          for sid in MUSHROOMS},
                        "honey": {"name": "Jar of honey", "emoji": "🍯", "img": ""},
                        "flour": {"name": "Bag of flour", "emoji": "🌾", "img": ""}},
             "keep": {"common": KEEP[False], "rare": KEEP[True]}}

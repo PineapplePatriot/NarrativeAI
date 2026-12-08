@@ -15,10 +15,11 @@ class CropTests(SimpleTestCase):
         prizes = {p["id"] for p in M.PRIZES}
         for c in BASE:
             with self.subTest(c):
-                self.assertIn(c, prizes)
+                forest = G.CROPS[c].get("mushroom")  # 🍄 (foraged in the forest, not won; they don't mutate)
+                self.assertTrue(c not in prizes if forest else c in prizes)
                 self.assertTrue(f"ripe_{c}:" in JS or (G.CROPS[c].get("tree") and f"['{c}', '" in JS), "no ripe sprite")
                 self.assertRegex(JS, rf"\b{c}: '[a-zA-Z]'")  # its flower colour
-                self.assertEqual(len(G.MUTATIONS[c]), 3)
+                self.assertEqual(len(G.MUTATIONS.get(c, [])), 0 if forest else 3)
 
     def test_every_mutation_has_a_look_that_differs_while_growing(self):
         for mid in G.MUTANT:

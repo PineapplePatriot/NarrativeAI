@@ -24,6 +24,19 @@ MINUTES_PER_CROP = 10
 PANTRY_MAX = 12  # of each dish
 
 RECIPES = {
+    # --- 🍄 from the gloomy forest (the dragon has opinions about these) ---
+    "mushroom_soup": {"name": "Mushroom soup", "emoji": "🍄", "needs": {"seed_chanterelle": 2, "seed_carrot": 1},
+                      "boost": ("grow", 3, "every plant grows 3 hours at once"),
+                      "line": "It smells of rain and moss. Somewhere in the forest, something big sniffs the air."},
+    "porcini_risotto": {"name": "Porcini risotto", "emoji": "🍚", "needs": {"seed_porcini": 2, "seed_wheat": 1},
+                        "boost": ("compost", 1, "+1 compost on every harvest for 6 hours"),
+                        "line": "Stirred for exactly as long as it takes. Chef Marguerite would allow it."},
+    "morel_tart": {"name": "Morel tart", "emoji": "🥧", "needs": {"seed_morel": 1, "flour": 1, "seed_garlic": 1},
+                   "boost": ("luck", 2, "mutations twice as likely for 6 hours"),
+                   "line": "Crisp, dark, a little wild. Il Dattore asks what's in it, then asks for seconds."},
+    "glow_stew": {"name": "Glowing stew", "emoji": "✨", "needs": {"seed_glowcap": 1, "seed_inkcap": 2, "seed_basil": 1}, "secret": True,
+                  "boost": ("luck", 3, "mutations three times as likely for 4 hours"),
+                  "line": "It glows in the bowl. It glows in you a little, too. Pantaleone refuses to be billed for it."},
     # --- the ones the order board asks for (names match tomato_garden.DISHES) ---
     "tomato_soup": {"name": "Tomato soup", "emoji": "🍲", "needs": {"seed_tomato": 3, "seed_carrot": 1},
                     "boost": ("grow", 2, "every plant grows 2 hours at once"),

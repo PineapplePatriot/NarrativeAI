@@ -234,6 +234,8 @@ PRIZES += [
     {"id": "badge_feast", "tier": "legendary", "kind": "badge", "emoji": "🍽️", "name": "Badge: The village feast", "earned": "Finish the cottage quest: the village feast."},
     {"id": "badge_friend", "tier": "rare", "kind": "badge", "emoji": "💌", "name": "Badge: Good neighbour", "earned": "Reach 10 hearts with a neighbour."},
     {"id": "badge_trader", "tier": "rare", "kind": "badge", "emoji": "🧺", "name": "Badge: Market trader", "earned": "Sell 20 dishes at your stall."},
+    {"id": "gardener_dragon", "tier": "legendary", "kind": "gardener", "emoji": "🐉", "name": "Smoulder, the forest dragon",
+     "earned": "Befriend the dragon in the gloomy forest."},
     {"id": "trail_petals", "tier": "rare", "kind": "trail", "emoji": "🌸", "name": "Cursor trail: rose petals", "earned": "Give Signora Rosa her balcony concert."},
     {"id": "companion_crow", "tier": "rare", "kind": "companion", "emoji": "🐦‍⬛", "name": "Sir Corvin, perched", "earned": "Reach 6 hearts with Sir Corvin."},
 ]

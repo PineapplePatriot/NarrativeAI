@@ -270,3 +270,13 @@
 .g-giftrow select:focus-visible { outline: 2px solid var(--accent-color, #e8574a); outline-offset: 1px; }
 .g-giftrow select option { background: var(--card-bg, #1e2230); color: var(--text-primary, inherit); }
 .g-gi { width: auto; image-rendering: pixelated; vertical-align: middle; }
+
+/* 🍄 The gloomy forest and its dragon */
+.g-forest-box { background: linear-gradient(180deg, rgba(20, 45, 28, .35), transparent 70%); }
+.g-forage { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 10px; }
+.g-dragon { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border-radius: 10px; background: var(--na-surface-2, rgba(127,127,127,.08)); }
+.g-dragon > .e { font-size: 1.8rem; line-height: 1; }
+.g-dragon.awake { border: 1px solid rgba(240, 123, 29, .45); }
+.g-embers { display: inline-flex; gap: 3px; align-items: center; }
+.g-ember { width: 9px; height: 9px; border-radius: 50%; background: rgba(127, 127, 127, .25); }
+.g-ember.on { background: radial-gradient(circle at 40% 40%, #ffd27a, #f07b1d 60%, #b4550f); box-shadow: 0 0 6px rgba(240, 123, 29, .6); }
