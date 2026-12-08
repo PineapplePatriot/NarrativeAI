@@ -1,7 +1,8 @@
 /* ✉️ Mail: calm, two panes on wide screens, one at a time on phones */
-#screenMailRoot { max-width: 1180px; margin: 0 auto; padding: 20px; height: 100%; box-sizing: border-box; color: var(--tg-text); }
+#screenMailRoot { max-width: 1180px; margin: 0 auto; padding: 20px; height: 100%; box-sizing: border-box; color: var(--tg-text); display: flex; flex-direction: column; }
 #screenMailRoot :focus-visible { outline: 2px solid var(--tg-accent); outline-offset: 2px; }
-.ml-shell { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 16px; height: calc(100vh - 140px); min-height: 480px; }
+.ml-shell { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 16px; flex: 1; min-height: 420px; }
+.ml-list > .ml-filters:first-child { padding-top: 14px; }
 .ml-list, .ml-pane { background: var(--tg-panel); border: 1px solid var(--tg-border); border-radius: 16px; min-height: 0; display: flex; flex-direction: column; }
 .ml-list { overflow: hidden; }
 .ml-pane { overflow: hidden; position: relative; }
@@ -87,7 +88,7 @@
 .ml-source small { color: var(--tg-muted); }
 @media (max-width: 760px) {
   #screenMailRoot { padding: 10px; }
-  .ml-shell { grid-template-columns: 1fr; height: calc(100vh - 130px); }
+  .ml-shell { grid-template-columns: 1fr; min-height: 0; }
   .ml-shell.is-reading .ml-list, .ml-shell:not(.is-reading) .ml-pane { display: none; }
   .ml-back { display: inline-flex; }
   .ml-read-head { padding: 12px; }

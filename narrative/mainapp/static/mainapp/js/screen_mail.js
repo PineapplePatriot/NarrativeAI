@@ -73,7 +73,8 @@
       const root = this.root(); if (!root) return;
       if (!this.data) {root.innerHTML = `<div class="ml-shell"><p class="ml-empty">${esc(this.error || "Opening your mail…")}</p></div>`; return;}
       const reading = this.view === "read" && this.conv(this.open), composing = this.view === "new";
-      root.innerHTML = `<div class="ml-shell ${reading || composing ? "is-reading" : ""}">
+      root.innerHTML = `${OS.head("mail", {sub: "For what doesn't fit in a text. They answer in their own time, and the chat remembers.", actions: `<button type="button" class="ml-btn ml-primary" data-act="new">✏️ New letter</button>`})}
+        <div class="ml-shell ${reading || composing ? "is-reading" : ""}">
         <aside class="ml-list">${this.listView()}</aside>
         <section class="ml-pane">${this.error ? `<div class="ml-alert" role="alert">${esc(this.error)}</div>` : ""}
           ${this.settings ? this.settingsView() : composing ? this.composeView() : reading ? this.readView(reading) : this.emptyPane()}</section></div>`;
@@ -87,9 +88,7 @@
       if (this.filter === "unread") items = items.filter((c) => c.unread);
       if (this.filter === "starred") items = items.filter((c) => c.starred);
       const chip = (id, label) => `<button type="button" class="ml-chip ${this.filter === id ? "is-on" : ""}" data-act="filter" data-v="${id}">${label}</button>`;
-      return `<header class="ml-head"><h2>Mail</h2>
-          <button type="button" class="ml-btn ml-primary" data-act="new">✏️ New</button></header>
-        <div class="ml-filters">${chip("all", "Inbox")}${chip("unread", "Unread" + (this.data.unread ? ` · ${this.data.unread}` : ""))}${chip("starred", "★")}
+      return `<div class="ml-filters">${chip("all", "Inbox")}${chip("unread", "Unread" + (this.data.unread ? ` · ${this.data.unread}` : ""))}${chip("starred", "★")}
           ${chats.length > 1 ? `<select id="mailChat" class="ml-select" aria-label="Which chat"><option value="0">All chats</option>${chats.map((c) => `<option value="${c.id}" ${this.chat === c.id ? "selected" : ""}>${esc(c.title)}</option>`).join("")}</select>` : ""}</div>
         <div class="ml-rows">${items.length ? items.map((c) => this.row(c)).join("") : `<p class="ml-empty">${this.data.mail.length ? "Nothing here." : "No mail yet. Write to someone, or wait: they write when there's something to say."}</p>`}</div>
         <button type="button" class="ml-link ml-settings-link" data-act="settings">⚙ Letters on their own</button>`;

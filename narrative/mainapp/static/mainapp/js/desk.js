@@ -129,7 +129,7 @@
       else if (this.tab === "calendar") body = this.calendarView();
       else if (this.tab === "drive") body = this.driveView(c);
       else body = this.callsView(c);
-      root.innerHTML = `<div class="dk-shell"><header class="dk-top"><nav class="dk-tabs" role="tablist">${tabs.map(([k, l, i]) => `<button type="button" role="tab" class="dk-tab ${this.tab === k ? "is-on" : ""}" aria-selected="${this.tab === k}" data-act="tab" data-tab="${k}"><span aria-hidden="true">${i}</span> ${l}</button>`).join("")}</nav>${this.chats.length ? chatSel : ""}</header>${this.error && this.chats.length ? `<div class="dk-alert">${esc(this.error)}</div>` : ""}${body}</div>`;
+      root.innerHTML = `${OS.head("desk", {sub: "Plans, documents you write together, and calls.", actions: this.chats.length ? chatSel : ""})}<div class="dk-shell"><header class="dk-top"><nav class="dk-tabs" role="tablist">${tabs.map(([k, l, i]) => `<button type="button" role="tab" class="dk-tab ${this.tab === k ? "is-on" : ""}" aria-selected="${this.tab === k}" data-act="tab" data-tab="${k}"><span aria-hidden="true">${i}</span> ${l}</button>`).join("")}</nav></header>${this.error && this.chats.length ? `<div class="dk-alert">${esc(this.error)}</div>` : ""}${body}</div>`;
       this.dirtyMark();
     },
 

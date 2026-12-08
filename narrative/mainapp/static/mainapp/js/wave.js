@@ -49,7 +49,7 @@
       if (!track.yt && !track.preview && owner) {
         try {const out = await req({action: "resolve", owner, id: track.id}); Object.assign(track, out.track); W.render();} catch (_) { /* below */ }
       }
-      this.render();
+      this.render(); if (W.data) W.render();  // (the row that's playing shows it)
       if (track.yt) {
         if (!(await loadYT())) {this.problem = "YouTube didn't load here."; this.render(); return;}
         if (this.track !== track) return;
@@ -95,7 +95,7 @@
       this.yt = null;
       if (this.audio) {this.audio.pause(); this.audio.removeAttribute("src");}
       this.problem = "";
-      if (close) {this.track = null; this.session = null; this.render();}
+      if (close) {this.track = null; this.session = null; this.render(); if (W.data) W.render();}
     },
     async act(a) {
       if (a === "close") return this.stop(true);
@@ -184,7 +184,7 @@
       else main = `<header class="wv-head"><button type="button" class="wv-btn wv-back" data-act="sel" data-sel="">←</button>${av(p, "wv-av-lg")}<div><h2>${esc(p.name)}'s playlist</h2><p class="wv-muted">${p.taste ? esc(p.taste) : "What they'd really listen to, in their words."}</p></div>
           ${p.tracks.length ? `<button type="button" class="wv-btn" data-act="more" ${this.busy ? "disabled" : ""}>${this.busy === "more" ? "Thinking…" : "↻ New songs"}</button>` : ""}</header>
         ${p.tracks.length ? p.tracks.map((t) => this.row(t, p.slug)).join("") : `<div class="wv-blank"><div class="wv-blank-ico">🎧</div><p>What does ${esc(p.name)} listen to?</p><button type="button" class="wv-btn wv-primary" data-act="make" ${this.busy ? "disabled" : ""}>${this.busy === "make" ? `${esc(p.name)} is thinking…` : `Ask ${esc(p.name)}`}</button><p class="wv-muted">Real songs, picked from who they are, each with a word on why.</p></div>`}`;
-      root.innerHTML = `<div class="wv-shell ${this.sel ? "has-sel" : ""}">${side}<section class="wv-main">${this.error ? `<div class="wv-alert">${esc(this.error)}</div>` : ""}${main}</section></div>${this.dlg ? this.dialog() : ""}`;
+      root.innerHTML = `${OS.head("wave", {sub: "Your playlist and theirs. Show someone a song, or listen to one together."})}<div class="wv-shell ${this.sel ? "has-sel" : ""}">${side}<section class="wv-main">${this.error ? `<div class="wv-alert">${esc(this.error)}</div>` : ""}${main}</section></div>${this.dlg ? this.dialog() : ""}`;
     },
     row(t, owner) {
       const mine = owner === "mine", p = mine ? null : this.person(owner);

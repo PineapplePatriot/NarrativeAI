@@ -68,12 +68,8 @@
 
     listPage() {
       const list = this.list;
-      return `<header class="cast-head">
-          <span class="cast-kicker">Stories</span>
-          <h2>Stories</h2>
-          <p class="cast-muted">Long visual novels that start from nothing, scene after scene. Bulba keeps the world, who stands where and what's still open, and steers toward a plan you only see if you ask.</p>
-          <div class="cast-ask"><button type="button" class="ep-btn ep-btn-primary" onclick="STORIES.startNew()">New story</button></div>
-        </header>
+      return `${OS.head("stories", {sub: "Long visual novels that start from nothing, scene after scene. Bulba keeps the world and what's still open, and steers toward a plan you only see if you ask.",
+          actions: `<button type="button" class="ep-btn ep-btn-primary" onclick="STORIES.startNew()">New story</button>`})}
         ${list === null ? `<p class="cast-muted">Loading your stories…</p>` : !list.length ? `<section class="cast-part"><p class="cast-muted">No stories yet.</p></section>` :
           list.map((s) => `<button type="button" class="cast-part story-row" onclick="STORIES.open(${Number(s.id)})">
             <span class="story-row-top"><b>${esc(s.title)}</b><span class="cast-badge ${s.status === "ended" ? "is-set" : ""}">${s.status === "ended" ? "Finished" : `Chapter ${s.chapter_now} of ${s.chapters}`}</span></span>
