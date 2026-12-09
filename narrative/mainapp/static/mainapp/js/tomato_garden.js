@@ -885,7 +885,10 @@
                 const px = GX + x * TT, py = GY + y * TT;
                 b.fillStyle = 'rgba(20, 40, 18, .45)'; b.fillRect(px + 1, py + 1, 14, 14);
             }
-            b.fillStyle = 'rgba(200, 220, 210, .07)'; for (let i = 0; i < 5; i++) b.fillRect(0, 60 + i * 18, W, 6);  // mist
+            for (let i = 0; i < 9; i++) {  // mist: soft wisps that thin out at the ends, not stripes across the beds
+                const len = 30 + Math.floor(rnd() * 50), x0 = Math.floor(rnd() * (W - len)), y0 = 44 + Math.floor(rnd() * (H - 56));
+                for (let k = 0; k < 4; k++) { b.fillStyle = 'rgba(200, 220, 210, .035)'; b.fillRect(x0 + k * len / 8, y0 + (k % 2), len - k * len / 4, 2 + (k < 2 ? 1 : 0)); }
+            }
         } else if (view === 'lab') {  // 🧪 Il Dattore's experiment field: labelled stakes, a chalkboard of sums, a workbench with flasks
             for (let y = 0; y < (st ? st.rows : 2); y++) for (let x = 0; x < (st ? st.cols : 4); x++) {
                 const px = GX + x * TT, py = GY + y * TT;
@@ -1100,8 +1103,9 @@
                 } });
             } else {
                 // a decoration stands on grass, not on dug soil
-                g.fillStyle = '#5aa83a'; g.fillRect(px + 1, py + 1, 14, 14);
-                g.fillStyle = '#6cbb47'; g.fillRect(px + 3, py + 4, 1, 2); g.fillRect(px + 11, py + 9, 1, 2); g.fillRect(px + 6, py + 12, 1, 1);
+                const mossy = view === 'forest';  // in the forest's shade it's moss, not bright lawn
+                g.fillStyle = mossy ? '#1f3a22' : '#5aa83a'; g.fillRect(px + 1, py + 1, 14, 14);
+                g.fillStyle = mossy ? '#2d5130' : '#6cbb47'; g.fillRect(px + 3, py + 4, 1, 2); g.fillRect(px + 11, py + 9, 1, 2); g.fillRect(px + 6, py + 12, 1, 1);
                 const name = t.id === 'pond' && moving && Math.floor(sec) % 2 ? 'pond2' : t.id, img = sprite(name, ART[name] || ART.gnome);
                 const ix = px + (16 - img.width) / 2, iy = py + 15 - img.height;
                 things.push({ y: py + 16, f: () => {

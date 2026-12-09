@@ -204,8 +204,11 @@ def tick(g, m):
     if not ENABLED:
         return
     h = _house(g)
-    for k in [k for k in m["items"] if G.CROPS.get(k, {}).get("product")]:  # an old slip: products never go in the basket
-        m["items"].pop(k)
+    for k in [k for k in m["items"] if G.CROPS.get(k, {}).get("product")]:  # an old slip put flour and honey in the
+        n = m["items"].pop(k)                                             # basket: they belong on the shelf (for cooking)
+        put = sum(1 for _ in range(max(0, int(n or 0))) if G._shelve(g, k))
+        if put:
+            G._log(g, f"🧺 Found in the basket and moved to the shelf: {G.describe({k: put})}.")
     if "begun" not in h:
         h["begun"] = int(G._now())
         _scene(g, "intro")

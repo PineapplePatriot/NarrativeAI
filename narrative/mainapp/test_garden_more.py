@@ -284,9 +284,11 @@ class BakeryStageBasketTests(SimpleTestCase):
         g = {"tiles": {}, "shelf": {}, "log": [], "almanac": {}, "harvests": 0, "orders": [],
              "house": {"stage": H.CHAPTER_THREE, "begun": 1, "have": {}, "started": 0, "building_until": 0}}
         m = {"compost": 0, "items": {"flour": 4, "honey": 2, "seed_tomato": 1}}
-        H.tick(g, m)  # the old slip is tidied away
+        g["shelf"] = {"honey": 3}
+        H.tick(g, m)  # the old slip: moved from the basket onto the shelf
         self.assertNotIn("flour", m["items"])
         self.assertNotIn("honey", m["items"])
+        self.assertEqual((g["shelf"]["flour"], g["shelf"]["honey"]), (4, 5))
         self.assertEqual(m["items"]["seed_tomato"], 1)
         H._start(g, m)
         self.assertNotIn("flour", m["items"])
