@@ -106,7 +106,8 @@
     function gardenerImg(id, size = 26) {  // 🧑‍🌾 a gardener as they look in the garden (their own sprite, feet and all)
         if (!ART[id]) return prizeOf(id).emoji;
         const key = id === 'gardener_mine' ? mineKey : id;
-        if (!iconCache[key]) iconCache[key] = sprite(key, [...ART[id], ...((LEGS[id] || [])[0] || [])]).toDataURL();
+        // (its own cache name: the body alone is cached under the plain key, and must stay legless for the walkers)
+        if (!iconCache[key]) iconCache[key] = sprite(key + ':icon', [...ART[id], ...((LEGS[id] || [])[0] || [])]).toDataURL();
         return `<img class="g-ci g-gi" src="${iconCache[key]}" height="${size}" alt="">`;
     }
     const ART = {
@@ -609,6 +610,31 @@
             drag: ['Unhand me! I am mid-calculation!', 'Put me down, or I put you in a jar.', 'Fascinating. And unacceptable.'],
             drop: ['Fine. This spot has interesting soil.', 'I will be logging this incident.', 'Rude. Efficient, but rude.'],
         },
+        visitor_rosa: {
+            pet: ['Grazie, cara!', 'An encore? For you, always.', 'Mind the hair. It took an hour.', 'Ah, my public adores me.'],
+            drag: ['I am not a prop!', 'Careful! The voice!', 'Ooh, a dramatic exit.'],
+            drop: ['A new stage. Acceptable.', 'Better acoustics here.', 'And… scene.'],
+        },
+        visitor_pepper: {
+            pet: ['Hmph.', 'Don’t make a habit of it.', 'Fine. One more. Then leave me be.', 'Last time someone did that was 1997.'],
+            drag: ['Put me down. The bees are watching.', 'Oi!', 'I’m too old to fly, you menace.'],
+            drop: ['Hmph. Fine spot.', 'Close enough to the clover.', 'Don’t do that again.'],
+        },
+        visitor_mirela: {
+            pet: ['Aw! Now you’ve got flour on you.', 'Hee, that tickles!', '*hums happily*', 'You’re sweeter than my buns.'],
+            drag: ['Whoa! Mind the flour!', 'Wheee! Like kneading, but I’m the dough!', 'My apron!'],
+            drop: ['Oh, nice and warm here.', 'Right, back to it!', 'Smells like bread over here.'],
+        },
+        visitor_corvin: {
+            pet: ['Caw. Most kind.', 'Mind the plumage, there’s a good chap.', 'Splendid. Simply splendid.', 'A compliment by hand. How novel.'],
+            drag: ['Unhand me! Caw!', 'I can fly, you know.', 'Most irregular. Caw.'],
+            drop: ['A fine vantage point.', 'Anything shiny around here?', 'Thank you. I think.'],
+        },
+        visitor_lyuba: {
+            pet: ['Ah, a good child.', 'You’re too thin. Eat something.', 'Enough fuss. Go and eat.', 'Such warm hands. Soup weather.'],
+            drag: ['Put me down, I’m not a sack of potatoes!', 'My back! My back!', 'In my day we asked first.'],
+            drop: ['Fine. I sit here now.', 'Bring me a chair next time.', 'Hm. Good soil. For beetroot.'],
+        },
         visitor_pantaleone: {
             pet: ['That is not in the contract.', 'A pat is free. A second costs a tomato.', 'How… familiar of you.',
                   'Please do not crease the jacket.', 'I will add this to your goodwill account.', 'Mm. Noted, and appreciated. Slightly.'],
@@ -656,6 +682,9 @@
                    'I came for an audit. I stayed for the pie.'],
         },
     };
+    // whose words: the neighbours and the cottage's visitors say their name in their bubble (gardeners are yours already)
+    const CALLED = { visitor_dattore: 'Il Dattore', visitor_pantaleone: 'Pantaleone', visitor_rosa: 'Signora Rosa', visitor_pepper: 'Old Man Pepper',
+        visitor_mirela: 'Mirela', visitor_corvin: 'Sir Corvin', visitor_lyuba: 'Nonna Lyuba' };
     const pick = a => a[Math.floor(Math.random() * a.length)];
     function sayLine(w, kind) {  // a line of this kind for this one, or the plain default
         const own = (SAY[w.id] || {})[kind];
@@ -885,7 +914,10 @@
                 const px = GX + x * TT, py = GY + y * TT;
                 b.fillStyle = 'rgba(20, 40, 18, .45)'; b.fillRect(px + 1, py + 1, 14, 14);
             }
-            b.fillStyle = 'rgba(200, 220, 210, .07)'; for (let i = 0; i < 5; i++) b.fillRect(0, 60 + i * 18, W, 6);  // mist
+            for (let i = 0; i < 9; i++) {  // mist: soft wisps that thin out at the ends, not stripes across the beds
+                const len = 30 + Math.floor(rnd() * 50), x0 = Math.floor(rnd() * (W - len)), y0 = 44 + Math.floor(rnd() * (H - 56));
+                for (let k = 0; k < 4; k++) { b.fillStyle = 'rgba(200, 220, 210, .035)'; b.fillRect(x0 + k * len / 8, y0 + (k % 2), len - k * len / 4, 2 + (k < 2 ? 1 : 0)); }
+            }
         } else if (view === 'lab') {  // 🧪 Il Dattore's experiment field: labelled stakes, a chalkboard of sums, a workbench with flasks
             for (let y = 0; y < (st ? st.rows : 2); y++) for (let x = 0; x < (st ? st.cols : 4); x++) {
                 const px = GX + x * TT, py = GY + y * TT;
@@ -1100,8 +1132,9 @@
                 } });
             } else {
                 // a decoration stands on grass, not on dug soil
-                g.fillStyle = '#5aa83a'; g.fillRect(px + 1, py + 1, 14, 14);
-                g.fillStyle = '#6cbb47'; g.fillRect(px + 3, py + 4, 1, 2); g.fillRect(px + 11, py + 9, 1, 2); g.fillRect(px + 6, py + 12, 1, 1);
+                const mossy = view === 'forest';  // in the forest's shade it's moss, not bright lawn
+                g.fillStyle = mossy ? '#1f3a22' : '#5aa83a'; g.fillRect(px + 1, py + 1, 14, 14);
+                g.fillStyle = mossy ? '#2d5130' : '#6cbb47'; g.fillRect(px + 3, py + 4, 1, 2); g.fillRect(px + 11, py + 9, 1, 2); g.fillRect(px + 6, py + 12, 1, 1);
                 const name = t.id === 'pond' && moving && Math.floor(sec) % 2 ? 'pond2' : t.id, img = sprite(name, ART[name] || ART.gnome);
                 const ix = px + (16 - img.width) / 2, iy = py + 15 - img.height;
                 things.push({ y: py + 16, f: () => {
@@ -1209,7 +1242,7 @@
         });
         // speech bubbles, in normal-size text
         g.setTransform(1, 0, 0, 1, 0, 0);
-        walkers.forEach(w => { if (w.sayFor > 0) bubble(w.say, w.x * S, (w.y - 30) * S); });
+        walkers.forEach(w => { if (w.sayFor > 0) bubble((CALLED[w.id] ? CALLED[w.id] + ': ' : '') + w.say, w.x * S, (w.y - 30) * S); });
         if (bulba.sayFor > 0) bubble(bulba.say, (bulba.x + 6) * S + 60, (bulba.y - 4) * S);
         $('gClock').textContent = `${night > .3 ? '🌙' : h < 7 ? '🌅' : h >= 18 ? '🌇' : '☀️'} ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${st && st.season ? ` · ${st.season.emoji} ${st.season.name}` : ''}`;
     }
@@ -1725,7 +1758,9 @@
                 <small>${esc(vis.hello)}</small><small class="muted">${vis.done ? 'You helped today. ❤️' : `Asks for: ${esc(vis.wants)}.`}</small></div>
                 ${!vis.done ? `<button type="button" class="na-btn na-primary" data-village="help" ${canGive(vis) ? '' : 'disabled title="You don\'t have it yet"'}>Give it</button>` : ''}</div>`
             : '<p class="muted g-small">Nobody has dropped by yet today.</p>';
-        html += `<div class="g-people">${v.people.map(p => `<div class="g-person"><span class="e">${face(p.id, p.emoji, 40)}</span><div class="g-person-main">
+        // at full hearts there's nothing left to win: no gifts, no likes to learn. Those friends fold into one short list
+        const close = v.people.filter(p => p.hearts >= p.max), still = v.people.filter(p => p.hearts < p.max);
+        html += `<div class="g-people">${still.map(p => `<div class="g-person"><span class="e">${face(p.id, p.emoji, 40)}</span><div class="g-person-main">
                 <b>${esc(p.name)}</b> <span class="g-hearts" title="${p.hearts} of ${p.max}">${hearts(p)}</span>
                 <small class="muted">${esc(p.about)}</small>
                 ${p.likes.length ? `<small>Likes: ${esc(p.likes.join(', '))}</small>` : ''}${p.dislikes.length ? `<small>Not keen on: ${esc(p.dislikes.join(', '))}</small>` : ''}
@@ -1735,6 +1770,8 @@
                     : '<small class="muted">Nothing to give yet: harvest, cook or arrange something.</small>'}
                 ${p.next_letter ? `<small class="muted">A letter at ${p.next_letter} hearts.</small>` : ''}
                 ${p.perk ? `<small class="g-perk${p.helping ? ' on' : ''}">${p.helping ? '🤝 Helping:' : `🤝 At ${p.friend_at} hearts:`} ${esc(p.perk)}</small>` : ''}</div></div>`).join('')}</div>`;
+        if (close.length) html += `<div class="g-friends"><b>❤️ Best friends</b>${close.map(p => `<div class="g-friend">${face(p.id, p.emoji, 28)}
+                <span><b>${esc(p.name)}</b>${p.perk ? ` <small class="g-perk on">${esc(p.perk)}</small>` : ''}</span></div>`).join('')}</div>`;
         if ((v.letters || []).length) html += `<details class="g-letters"${v.unread ? ' open' : ''} data-letters><summary>💌 Letters (${v.letters.length})</summary>
             ${v.letters.map(l => `<div class="g-letter"><b>${face(l.who, l.emoji, 20)} ${esc(l.title)}</b> <small class="muted">from ${esc(l.name)}</small><p>${esc(l.text)}</p></div>`).join('')}</details>`;
         box.innerHTML = html;

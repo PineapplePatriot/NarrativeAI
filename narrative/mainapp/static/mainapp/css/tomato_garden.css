@@ -258,6 +258,9 @@
 .g-mini-btns .na-primary { flex: 1; }
 .g-perk { display: block; margin-top: 3px; color: var(--text-secondary, #94a3b8); }
 .g-perk.on { color: #3a9a4a; font-weight: 600; }
+.g-friends { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border, rgba(148,163,184,.2)); display: flex; flex-direction: column; gap: 6px; }
+.g-friend { display: flex; align-items: center; gap: 8px; }
+.g-friend .g-perk { display: inline; margin: 0; font-weight: 500; }
 
 /* 🎁 The pickers (gifts, fair entries, the stall): matched to the garden's soft rounded buttons */
 .g-giftrow select {
