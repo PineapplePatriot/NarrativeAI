@@ -17,6 +17,7 @@
     const CSRF = () => (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || '';
 
     // --- Skins: colours, vegetables, objects. `at`: total throws to unlock; `ach`: an achievement unlocks it ---
+    const FRAMES = ['frame_vine', 'frame_tomato', 'frame_laurel', 'frame_lace', 'frame_starry', 'frame_gilded'];
     const SKINS = [
         { id: 'tomato', name: 'Tomato', emoji: '🍅', color: '#e0352b', at: 0, kind: 'Colours' },
         { id: 'green', name: 'Green tomato', emoji: '🍅', filter: 'hue-rotate(95deg) saturate(1.2)', color: '#5aa83a', at: 25, kind: 'Colours' },
@@ -61,14 +62,18 @@
         { id: 'ufo', name: 'UFO', emoji: '🛸', color: '#9fb3c8', ach: 'hundredk', kind: 'Weird' },
         { id: 'realghost', name: 'An actual ghost', emoji: '👻', color: '#eef2f7', ach: 'million', kind: 'Weird', note: 'It was always going to be this.' },
         // 🎰 From the Sauce-o-Matic (mainapp/tomato_machine.py PRIZES): unlocked by winning them
-        { id: 'pickle', name: 'Pickle', emoji: '🥒', color: '#6a9f3a', prize: true, kind: 'Sauce-o-Matic', note: 'Briny. Aerodynamic.' },
-        { id: 'dumpling', name: 'Dumpling', emoji: '🥟', color: '#f1dcb0', prize: true, kind: 'Sauce-o-Matic', note: 'Too cute to throw. Throw it anyway.' },
-        { id: 'duckling', name: 'Rubber duckling', emoji: '🐤', color: '#ffd43b', prize: true, kind: 'Sauce-o-Matic', note: 'Squeaks on impact.' },
-        { id: 'snow', name: 'Snow tomato', emoji: '🍅', filter: 'grayscale(1) brightness(1.9) sepia(.2) hue-rotate(180deg)', color: '#dff3ff', prize: true, kind: 'Sauce-o-Matic', note: 'Winter only, in the machine.' },
-        { id: 'blossom', name: 'Blossom tomato', emoji: '🌸', color: '#f7a8c8', prize: true, kind: 'Sauce-o-Matic', note: 'Spring only, in the machine.' },
-        { id: 'sunburnt', name: 'Sunburnt tomato', emoji: '🍅', filter: 'saturate(2.2) brightness(.85) contrast(1.2)', color: '#b3140c', prize: true, kind: 'Sauce-o-Matic', note: 'Summer only, in the machine.' },
-        { id: 'jack', name: "Jack-o'-tomato", emoji: '🎃', color: '#f08a1c', prize: true, kind: 'Sauce-o-Matic', note: 'Autumn only, in the machine.' },
-        { id: 'lantern_tomato', name: 'Lantern tomato', emoji: '🍅', filter: 'sepia(.35) saturate(1.7) brightness(1.18) drop-shadow(0 0 7px #ffb347) drop-shadow(0 0 14px #ff7b1c)', color: '#ff9a3c', prize: true, kind: 'Sauce-o-Matic', note: 'Lantern Night banner. Glows from the inside.' },
+        { id: 'pickle', name: 'Pickle', emoji: '🥒', img: '/static/img/tomato/skins/pickle.svg', color: '#6a9f3a', prize: true, kind: 'Sauce-o-Matic', note: 'Briny. Aerodynamic.' },
+        { id: 'dumpling', name: 'Dumpling', emoji: '🥟', img: '/static/img/tomato/skins/dumpling.svg', color: '#f1dcb0', prize: true, kind: 'Sauce-o-Matic', note: 'Too cute to throw. Throw it anyway.' },
+        { id: 'duckling', name: 'Rubber duckling', emoji: '🐤', img: '/static/img/tomato/skins/duckling.svg', color: '#ffd43b', prize: true, kind: 'Sauce-o-Matic', note: 'Squeaks on impact.' },
+        { id: 'snow', name: 'Snow tomato', emoji: '🍅', img: '/static/img/tomato/skins/snow.svg', color: '#dff3ff', prize: true, kind: 'Sauce-o-Matic', note: 'Winter only, in the machine.' },
+        { id: 'blossom', name: 'Blossom tomato', emoji: '🌸', img: '/static/img/tomato/skins/blossom.svg', color: '#f7a8c8', prize: true, kind: 'Sauce-o-Matic', note: 'Spring only, in the machine.' },
+        { id: 'sunburnt', name: 'Sunburnt tomato', emoji: '🍅', img: '/static/img/tomato/skins/sunburnt.svg', color: '#b3140c', prize: true, kind: 'Sauce-o-Matic', note: 'Summer only, in the machine.' },
+        { id: 'jack', name: "Jack-o'-tomato", emoji: '🎃', img: '/static/img/tomato/skins/jack.svg', color: '#f08a1c', prize: true, kind: 'Sauce-o-Matic', note: 'Autumn only, in the machine.' },
+        { id: 'lantern_tomato', name: 'Lantern tomato', emoji: '🍅', img: '/static/img/tomato/skins/lantern_tomato.svg', color: '#ff9a3c', prize: true, kind: 'Sauce-o-Matic', note: 'Lantern Night banner. Glows from the inside.' },
+        { id: 'tomarrot', name: 'Tomarrot', emoji: '🥕', img: '/static/img/tomato/skins/tomarrot.svg', color: '#ee5a25', prize: true, kind: 'Sauce-o-Matic', note: "Il Dattore's finest cross. Flies true, lands confused." },
+        { id: 'mandrake', name: 'Mandrake', emoji: '🫚', img: '/static/img/tomato/skins/mandrake.svg', color: '#d8b98a', prize: true, kind: 'Sauce-o-Matic', note: 'Screams on impact. Earmuffs advised.' },
+        { id: 'baguette', name: 'Baguette', emoji: '🥖', img: '/static/img/tomato/skins/baguette.svg', color: '#d99a4e', prize: true, kind: 'Sauce-o-Matic', note: "Mirela's day-old. Still crusty. Still dangerous." },
+        { id: 'spoon', name: 'Silver spoon', emoji: '🥄', img: '/static/img/tomato/skins/spoon.svg', color: '#c2cad6', prize: true, kind: 'Sauce-o-Matic', note: "Sir Corvin's. Borrowed. He'll want it back." },
         { id: 'globe_tomato', name: 'Snow globe tomato', emoji: '🔮', img: '/static/img/tomato/snow_globe.png', color: '#e9f4ff', prize: true, kind: 'Sauce-o-Matic', note: 'First Snow banner. A whole winter inside a tomato.' },
     ];
     // A skin drawn from a picture (img) instead of an emoji, as HTML; canvases draw the picture themselves
@@ -161,6 +166,18 @@
 @keyframes naTr { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: translate(var(--dx), -18px) scale(.4) rotate(90deg); } }
 @keyframes naTrDrip { from { opacity: .95; transform: none; } to { opacity: 0; transform: translateY(26px) scaleY(1.5); } }
 @keyframes naTrLeaf { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate(var(--dx), 30px) rotate(200deg); } }
+/* 🖼️ Name frames (mainapp/tomato_machine.py, kind "frame"): an ornament each side (static/img/tomato/frames), a border */
+.na-frame { position: relative; display: inline-block; padding: 0 9px; margin: 0 14px; border-radius: 999px; border: 1.5px solid var(--na-fc, #888); line-height: 1.5; }
+.na-frame::before, .na-frame::after { content: ''; position: absolute; top: 50%; width: 15px; height: 22px; margin-top: -11px; background: var(--na-fo) center / contain no-repeat; pointer-events: none; }
+.na-frame::before { left: -15px; } .na-frame::after { right: -15px; transform: scaleX(-1); }
+.na-frame.frame_vine { --na-fc: #3f9b3a; --na-fo: url(/static/img/tomato/frames/frame_vine.svg); }
+.na-frame.frame_tomato { --na-fc: #e0352b; --na-fo: url(/static/img/tomato/frames/frame_tomato.svg); }
+.na-frame.frame_laurel { --na-fc: #e8b923; --na-fo: url(/static/img/tomato/frames/frame_laurel.svg); }
+.na-frame.frame_lace { --na-fc: #ff9fb8; --na-fo: url(/static/img/tomato/frames/frame_lace.svg); border-style: dotted; border-width: 2px; }
+.na-frame.frame_starry { --na-fc: #7b8cf0; --na-fo: url(/static/img/tomato/frames/frame_starry.svg); background: linear-gradient(90deg, #1c2347, #2c2f6b); color: #eef2ff; animation: na-twinkle 3s ease-in-out infinite; }
+.na-frame.frame_gilded { --na-fc: #e8b923; --na-fo: url(/static/img/tomato/frames/frame_gilded.svg); border-width: 2.5px; box-shadow: inset 0 0 0 1px #9c7412, 0 0 6px rgba(232, 185, 35, .35); }
+@keyframes na-twinkle { 50% { box-shadow: 0 0 8px rgba(123, 140, 240, .6); } }
+@media (prefers-reduced-motion: reduce) { .na-frame.frame_starry { animation: none; } }
 .na-tom-img { display: inline-block; width: 1.2em; height: 1.2em; object-fit: contain; vertical-align: -.25em; }
 .na-tr-snow { color: #ffffff; text-shadow: 0 0 4px rgba(120, 180, 255, .9); font-size: 13px; animation-name: naTrSnow; animation-duration: 1.6s; }
 @keyframes naTrSnow { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate(var(--dx), 38px) rotate(180deg); } }
@@ -557,6 +574,9 @@
         if (worn.hat) root.style.setProperty('--na-bulba-hat', JSON.stringify(worn.hat)); else root.style.removeProperty('--na-bulba-hat');
         root.classList.toggle('na-hatted', !!worn.hat);
         trail = TRAILS[worn.trail] || null;
+        const framed = () => document.querySelectorAll('.na-username').forEach(el => {  // 🖼️ a frame around your name
+            el.classList.remove('na-frame', ...FRAMES); if (FRAMES.includes(worn.frame)) el.classList.add('na-frame', worn.frame); });
+        if (document.body) framed(); else addEventListener('DOMContentLoaded', framed);
         if (document.body) companion(worn.companion); else addEventListener('DOMContentLoaded', () => companion(worn.companion));
     }
     addEventListener('pointermove', (e) => {

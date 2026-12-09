@@ -38,7 +38,7 @@ class PlacesTests(TestCase):
         self.assertEqual(self.do(action="plant", area="field", x=0, y=0, id="seed_tomato").status_code, 400)
         self.set_stage(7)  # field and greenhouse built
         state = self.do(action="plant", area="field", x=7, y=4, id="seed_tomato").json()
-        self.assertEqual([a["id"] for a in state["areas"]], ["home", "field", "greenhouse"])
+        self.assertEqual([a["id"] for a in state["areas"]], ["home", "field", "greenhouse", "lab"])  # (🧪 the lab comes with the greenhouse)
         t = next(t for t in state["tiles"] if t["area"] == "field")
         self.assertEqual((t["x"], t["y"]), (7, 4))
         self.assertEqual(self.do(action="plant", area="greenhouse", x=6, y=0, id="seed_tomato").status_code, 400)  # 6 wide

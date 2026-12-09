@@ -36,7 +36,9 @@ COMPOST_FOR = {"common": 1, "rare": 3, "legendary": 10}
 SEASONS = {"winter": (12, 1, 2), "spring": (3, 4, 5), "summer": (6, 7, 8), "autumn": (9, 10, 11)}
 
 # kind: oddity (a shelf of nonsense) · seed / decor (garden, stack) · skin (tomato.js SKINS has its look) ·
-# badge (by your name on the leaderboard) · trail (follows the cursor) · hat (on Bulba) · gardener (the garden)
+# badge (by your name on the leaderboard) · trail (follows the cursor) · hat (on Bulba) · gardener (the garden) ·
+# frame (around your name, in the top bar and on the leaderboard: static/js/tomato.js draws it) ·
+# stickers (a pack in the sticker tray of Screen chats: won_stickers below)
 PRIZES = [
     # --- Common ---
     {"id": "bean", "tier": "common", "kind": "oddity", "emoji": "🫘", "name": "A single bean",
@@ -121,9 +123,9 @@ PRIZES = [
      "note": "Frogs will hear about this."},
     {"id": "lantern", "tier": "rare", "kind": "decor", "emoji": "🏮", "img": "/static/img/tomato/deco_lantern.svg", "name": "Paper lantern",
      "note": "Lights up the garden at night."},
-    {"id": "pickle", "tier": "rare", "kind": "skin", "emoji": "🥒", "name": "Pickle", "note": "Briny. Aerodynamic."},
-    {"id": "dumpling", "tier": "rare", "kind": "skin", "emoji": "🥟", "name": "Dumpling", "note": "Too cute to throw. Throw it anyway."},
-    {"id": "duckling", "tier": "rare", "kind": "skin", "emoji": "🐤", "name": "Rubber duckling", "note": "Squeaks on impact."},
+    {"id": "pickle", "tier": "rare", "kind": "skin", "emoji": "🥒", "img": "/static/img/tomato/skins/pickle.svg", "name": "Pickle", "note": "Briny. Aerodynamic."},
+    {"id": "dumpling", "tier": "rare", "kind": "skin", "emoji": "🥟", "img": "/static/img/tomato/skins/dumpling.svg", "name": "Dumpling", "note": "Too cute to throw. Throw it anyway."},
+    {"id": "duckling", "tier": "rare", "kind": "skin", "emoji": "🐤", "img": "/static/img/tomato/skins/duckling.svg", "name": "Rubber duckling", "note": "Squeaks on impact."},
     {"id": "badge_chef", "tier": "rare", "kind": "badge", "emoji": "🧑‍🍳", "name": "Badge: Sauce chef",
      "note": "Shown by your name on the leaderboard."},
     {"id": "badge_fire", "tier": "rare", "kind": "badge", "emoji": "🔥", "name": "Badge: On fire",
@@ -151,13 +153,13 @@ PRIZES = [
      "note": "Harvests on schedule. Beeps at weeds."},
     {"id": "gardener_witch", "tier": "legendary", "kind": "gardener", "emoji": "🧙‍♀️", "name": "Basil the hedge witch",
      "note": "Plants grow faster when she hums. Nobody knows the song."},
-    {"id": "snow", "tier": "legendary", "kind": "skin", "emoji": "❄️", "name": "Snow tomato", "season": "winter",
+    {"id": "snow", "tier": "legendary", "kind": "skin", "emoji": "❄️", "img": "/static/img/tomato/skins/snow.svg", "name": "Snow tomato", "season": "winter",
      "note": "Only falls from the machine in winter."},
-    {"id": "blossom", "tier": "legendary", "kind": "skin", "emoji": "🌸", "name": "Blossom tomato", "season": "spring",
+    {"id": "blossom", "tier": "legendary", "kind": "skin", "emoji": "🌸", "img": "/static/img/tomato/skins/blossom.svg", "name": "Blossom tomato", "season": "spring",
      "note": "Only blooms in the machine in spring."},
-    {"id": "sunburnt", "tier": "legendary", "kind": "skin", "emoji": "☀️", "name": "Sunburnt tomato", "season": "summer",
+    {"id": "sunburnt", "tier": "legendary", "kind": "skin", "emoji": "☀️", "img": "/static/img/tomato/skins/sunburnt.svg", "name": "Sunburnt tomato", "season": "summer",
      "note": "Only in the machine in summer. Wear sunscreen."},
-    {"id": "jack", "tier": "legendary", "kind": "skin", "emoji": "🎃", "name": "Jack-o'-tomato", "season": "autumn",
+    {"id": "jack", "tier": "legendary", "kind": "skin", "emoji": "🎃", "img": "/static/img/tomato/skins/jack.svg", "name": "Jack-o'-tomato", "season": "autumn",
      "note": "Only in the machine in autumn. Spooky and juicy."},
     # --- 🏡 From the cottage quest's second chapter only (the mill and the orchard: mainapp/tomato_house.py) ---
     {"id": "seed_wheat", "tier": "rare", "kind": "seed", "emoji": "🌾", "name": "Wheat seeds", "banner": "quest",
@@ -171,7 +173,7 @@ PRIZES = [
     {"id": "tree_plum", "tier": "rare", "kind": "seed", "emoji": "🟣", "name": "Plum sapling", "banner": "quest",
      "note": "For the orchard. Plums. Nonna Lyuba knows what to do with plums."},
     # --- 🏮 Lantern Night (the autumn banner): only from its banner, while it runs ---
-    {"id": "lantern_tomato", "tier": "legendary", "kind": "skin", "emoji": "🏮", "name": "Lantern tomato", "banner": "lantern",
+    {"id": "lantern_tomato", "tier": "legendary", "kind": "skin", "emoji": "🏮", "img": "/static/img/tomato/skins/lantern_tomato.svg", "name": "Lantern tomato", "banner": "lantern",
      "note": "Glows from the inside. Lights your way to the slow replies."},
     {"id": "gardener_death", "tier": "legendary", "kind": "gardener", "emoji": "💀", "name": "Mr. Death", "banner": "lantern",
      "note": "Very polite. Collects his dues: every third harvest brings three extra compost."},
@@ -210,8 +212,46 @@ PRIZES += [
     {"id": "gardener_chef", "tier": "legendary", "kind": "gardener", "emoji": "👩‍🍳", "name": "Chef Marguerite",
      "note": "Retired from a very famous kitchen she won't name. One dish in four comes out fine."},
 ]
+# --- 💬 A sticker pack for Screen chats, from the standard banner (the pictures: static/img/tomato/stickers) ---
+STICKER_PACKS = {"stickers_garden": ("Garden gossip", [  # (picture, name, what it shows: so the characters "see" it for free)
+    ("love", "Love it", "a delighted tomato with heart-shaped eyes and a big smile, 'LOVE IT'"),
+    ("ugh", "Ugh", "a sulky tomato under its own little grey rain cloud, 'UGH'"),
+    ("splat", "Splat", "a big red tomato splat bursting across the screen, 'SPLAT!'"),
+    ("hmm", "Hmm", "Bulba the potato, one eyebrow raised, deeply unconvinced, 'HMM.'"),
+    ("yay", "Yay", "Bulba the potato beaming with confetti flying, 'YAY!'"),
+    ("morning", "Good morning", "a cheerful sunflower smiling, 'GOOD MORNING'"),
+    ("omw", "On my way", "a very slow snail with a garden-brown shell, 'ON MY WAY'"),
+    ("oops", "Oops", "an embarrassed carrot with a sweat drop, 'OOPS'"),
+])}
+PRIZES += [
+    {"id": "stickers_garden", "tier": "rare", "kind": "stickers", "emoji": "💬", "img": "/static/img/tomato/stickers/garden_love.svg",
+     "name": "Sticker pack: Garden gossip", "note": "Eight garden stickers for your Screen chats: a lovestruck tomato, a sulky one, Bulba unconvinced, a very slow snail…"},
+]
+# --- 🖼️ Frames for your name, from the standard banner ---
+PRIZES += [
+    {"id": "frame_vine", "tier": "common", "kind": "frame", "emoji": "🌿", "img": "/static/img/tomato/frames/frame_vine_card.svg", "name": "Frame: climbing vine",
+     "note": "Your name, slowly being reclaimed by the garden."},
+    {"id": "frame_tomato", "tier": "rare", "kind": "frame", "emoji": "🍅", "img": "/static/img/tomato/frames/frame_tomato_card.svg", "name": "Frame: tomato garland",
+     "note": "Two tomatoes either side, at all times. For emergencies."},
+    {"id": "frame_laurel", "tier": "rare", "kind": "frame", "emoji": "🏅", "img": "/static/img/tomato/frames/frame_laurel_card.svg", "name": "Frame: golden laurels",
+     "note": "Crowned for excellence. In what, nobody asks."},
+    {"id": "frame_lace", "tier": "rare", "kind": "frame", "emoji": "🎀", "img": "/static/img/tomato/frames/frame_lace_card.svg", "name": "Frame: Nonna's lace",
+     "note": "Off the good tablecloth. She hasn't noticed. She has noticed."},
+    {"id": "frame_starry", "tier": "legendary", "kind": "frame", "emoji": "🌙", "img": "/static/img/tomato/frames/frame_starry_card.svg", "name": "Frame: starry night",
+     "note": "A moon on one side, stars on the other, and your name twinkling in between."},
+    {"id": "frame_gilded", "tier": "legendary", "kind": "frame", "emoji": "🖼️", "img": "/static/img/tomato/frames/frame_gilded_card.svg", "name": "Frame: gilded portrait",
+     "note": "Like a painting in a very old house. Il Dattore wants to know who the sitter is."},
+]
 # --- More to wear, from the standard banner ---
 PRIZES += [
+    {"id": "tomarrot", "tier": "rare", "kind": "skin", "emoji": "🥕", "img": "/static/img/tomato/skins/tomarrot.svg", "name": "Tomarrot",
+     "note": "Il Dattore's finest cross. Flies true, lands confused."},
+    {"id": "mandrake", "tier": "rare", "kind": "skin", "emoji": "🫚", "img": "/static/img/tomato/skins/mandrake.svg", "name": "Mandrake",
+     "note": "Screams on impact. Earmuffs advised."},
+    {"id": "baguette", "tier": "rare", "kind": "skin", "emoji": "🥖", "img": "/static/img/tomato/skins/baguette.svg", "name": "Baguette",
+     "note": "Mirela's day-old. Still crusty. Still dangerous."},
+    {"id": "spoon", "tier": "rare", "kind": "skin", "emoji": "🥄", "img": "/static/img/tomato/skins/spoon.svg", "name": "Silver spoon",
+     "note": "Sir Corvin's. Borrowed. He'll want it back."},
     {"id": "trail_notes", "tier": "rare", "kind": "trail", "emoji": "🎵", "name": "Cursor trail: music notes",
      "note": "Your cursor hums. Signora Rosa says it's slightly flat."},
     {"id": "trail_fireflies", "tier": "rare", "kind": "trail", "emoji": "🪲", "name": "Cursor trail: fireflies",
@@ -234,6 +274,8 @@ PRIZES += [
     {"id": "badge_feast", "tier": "legendary", "kind": "badge", "emoji": "🍽️", "name": "Badge: The village feast", "earned": "Finish the cottage quest: the village feast."},
     {"id": "badge_friend", "tier": "rare", "kind": "badge", "emoji": "💌", "name": "Badge: Good neighbour", "earned": "Reach 10 hearts with a neighbour."},
     {"id": "badge_trader", "tier": "rare", "kind": "badge", "emoji": "🧺", "name": "Badge: Market trader", "earned": "Sell 20 dishes at your stall."},
+    {"id": "gardener_dragon", "tier": "legendary", "kind": "gardener", "emoji": "🐉", "name": "Smoulder, the forest dragon",
+     "earned": "Befriend the dragon in the gloomy forest."},
     {"id": "trail_petals", "tier": "rare", "kind": "trail", "emoji": "🌸", "name": "Cursor trail: rose petals", "earned": "Give Signora Rosa her balcony concert."},
     {"id": "companion_crow", "tier": "rare", "kind": "companion", "emoji": "🐦‍⬛", "name": "Sir Corvin, perched", "earned": "Reach 6 hearts with Sir Corvin."},
 ]
@@ -249,7 +291,7 @@ THROW_BADGES = [  # (achievement id, emoji, name, how, tier, secret)
     ("fiftyk", "🌾", "Harvest season", "Throw 50,000 tomatoes.", "legendary", False),
     ("hundredk", "🪴", "Greenhouse", "Throw 100,000 tomatoes.", "legendary", False),
     ("patient", "⏳", "Patient critic", "Throw something during 10 real waits.", "rare", False),
-    ("long", "⌛", "Long haul", "Keep throwing through a wait over a minute.", "rare", False),
+    ("long", "🚚", "Long haul", "Keep throwing through a wait over a minute.", "rare", False),
     ("marathon", "🏃", "Marathon", "Keep throwing through a wait over three minutes.", "legendary", False),
     ("rage", "😤", "Rage", "Throw 30 times in 10 seconds.", "rare", False),
     ("berserk", "🌋", "Berserk", "Throw 60 times in 10 seconds.", "legendary", False),
@@ -277,9 +319,13 @@ for _p in PRIZES:
 for _p in PRIZES:
     if _p["kind"] == "seed" and not _p.get("img"):
         _p["img"] = f"/static/img/tomato/seeds/{_p['id']}.png"
+# 🧑‍🌾 a gardener shows its own garden sprite (`manage.py gardener_portraits`), not an emoji
+for _p in PRIZES:
+    if _p["kind"] == "gardener" and not _p.get("img"):
+        _p["img"] = f"/static/img/tomato/gardeners/{_p['id']}.png"
 BY_ID = {p["id"]: p for p in PRIZES}
 STACKS = ("seed", "decor")          # you can own many
-EQUIP = ("badge", "trail", "hat", "companion")   # one of each worn at a time
+EQUIP = ("badge", "trail", "hat", "companion", "frame")   # one of each worn at a time
 
 # Banners: the standard one holds everything that isn't a banner's own; a seasonal banner runs for its month
 # (Lantern Night in November, First Snow in December), with its featured things at a rate-up: a legendary from it is a featured one half the time (and surely
@@ -539,8 +585,20 @@ def worn(score):
     for slot, pid in m["equipped"].items():
         p = BY_ID.get(pid)
         if p and slot in EQUIP and m["items"].get(pid):
-            out[slot] = pid if slot in ("trail", "companion") else p["emoji"]
+            out[slot] = pid if slot in ("trail", "companion", "frame") else p["emoji"]
     return out
+
+
+def won_stickers(user):
+    """💬 The sticker packs they've won, as sticker-tray items (mainapp/messenger.py adds them to every Screen chat)."""
+    from mainapp.models import TomatoScore
+    score = TomatoScore.objects.filter(user=user).first()
+    if not score:
+        return []
+    items = (score.machine or {}).get("items") or {}
+    return [{"id": f"prize_{pack}_{pic}", "pack": title, "name": name, "emoji": "💬", "seen": shows,
+             "url": f"/static/img/tomato/stickers/garden_{pic}.svg"}
+            for pack, (title, stickers) in STICKER_PACKS.items() if items.get(pack) for pic, name, shows in stickers]
 
 
 def owned_skins(score):

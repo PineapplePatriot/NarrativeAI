@@ -7,7 +7,7 @@ from django.test import SimpleTestCase
 from mainapp import tomato_garden as G, tomato_kitchen as K, tomato_machine as M, tomato_village as V, tomato_crafts as C
 
 JS = (Path(__file__).parent / "static/mainapp/js/tomato_garden.js").read_text(encoding="utf-8")
-BASE = [c for c in G.CROPS if not G.CROPS[c].get("base") and not G.CROPS[c].get("product")]  # (honey is made, not planted)
+BASE = [c for c in G.CROPS if not G.CROPS[c].get("base") and not G.CROPS[c].get("product") and not G.CROPS[c].get("hybrid")]  # (honey is made, not planted)
 
 
 class CropTests(SimpleTestCase):
@@ -15,10 +15,11 @@ class CropTests(SimpleTestCase):
         prizes = {p["id"] for p in M.PRIZES}
         for c in BASE:
             with self.subTest(c):
-                self.assertIn(c, prizes)
+                forest = G.CROPS[c].get("mushroom")  # 🍄 (foraged in the forest, not won; they don't mutate)
+                self.assertTrue(c not in prizes if forest else c in prizes)
                 self.assertTrue(f"ripe_{c}:" in JS or (G.CROPS[c].get("tree") and f"['{c}', '" in JS), "no ripe sprite")
                 self.assertRegex(JS, rf"\b{c}: '[a-zA-Z]'")  # its flower colour
-                self.assertEqual(len(G.MUTATIONS[c]), 3)
+                self.assertEqual(len(G.MUTATIONS.get(c, [])), 0 if forest else 3)
 
     def test_every_mutation_has_a_look_that_differs_while_growing(self):
         for mid in G.MUTANT:

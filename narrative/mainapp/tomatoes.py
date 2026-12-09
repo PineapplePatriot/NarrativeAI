@@ -123,7 +123,7 @@ def board(user):
     joined = TomatoScore.objects.filter(on_board=True, month=month, month_wild__gt=0).select_related("user")
     from mainapp import tomato_machine
     top = [{"name": s.user.username, "wild": s.month_wild, "me": s.user_id == user.id,
-            "badge": tomato_machine.worn(s).get("badge", "")}
+            "badge": tomato_machine.worn(s).get("badge", ""), "frame": tomato_machine.worn(s).get("frame", "")}
            for s in joined.order_by("-month_wild", "synced_at", "id")[:BOARD_SIZE]]
     ahead = joined.filter(month_wild__gt=mine).exclude(user=user).count()
     last = TomatoMonth.objects.filter(month=previous_month(month)).first()

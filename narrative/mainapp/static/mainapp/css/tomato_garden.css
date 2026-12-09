@@ -269,3 +269,49 @@
 .g-giftrow select:hover { border-color: rgba(127,127,127,.6); }
 .g-giftrow select:focus-visible { outline: 2px solid var(--accent-color, #e8574a); outline-offset: 1px; }
 .g-giftrow select option { background: var(--card-bg, #1e2230); color: var(--text-primary, inherit); }
+.g-gi { width: auto; image-rendering: pixelated; vertical-align: middle; }
+
+/* 🍄 The gloomy forest and its dragon */
+.g-forest-box { background: linear-gradient(180deg, rgba(20, 45, 28, .35), transparent 70%); }
+.g-forage { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 10px; }
+.g-dragon { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border-radius: 10px; background: var(--na-surface-2, rgba(127,127,127,.08)); }
+.g-dragon > .e { font-size: 1.8rem; line-height: 1; }
+.g-dragon.awake { border: 1px solid rgba(240, 123, 29, .45); }
+.g-embers { display: inline-flex; gap: 3px; align-items: center; }
+.g-ember { width: 9px; height: 9px; border-radius: 50%; background: rgba(127, 127, 127, .25); }
+.g-ember.on { background: radial-gradient(circle at 40% 40%, #ffd27a, #f07b1d 60%, #b4550f); box-shadow: 0 0 6px rgba(240, 123, 29, .6); }
+
+/* 🧪 Il Dattore's experiment field: the journal of hybrids */
+.g-lab-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.g-lab-list li { display: flex; gap: 8px; align-items: flex-start; padding: 8px; border: 1px solid rgba(148, 163, 184, .2); border-radius: 10px; background: rgba(255, 255, 255, .03); }
+.g-lab-list li > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.g-lab-list li.unknown { opacity: .55; }
+.g-lab-list .e { width: 30px; text-align: center; font-size: 1.3rem; }
+.g-lab-list .g-ci { image-rendering: pixelated; vertical-align: -2px; }
+.g-lab-dead { margin-top: 8px; font-size: .85rem; }
+.g-lab-dead summary { cursor: pointer; opacity: .8; }
+.g-season { font-size: .85em; }
+.g-mood { margin: 6px 0; }
+.g-mood.happy b { color: #ff7aa8; }
+.g-mood.sulky b { color: #9aa3b2; }
+
+/* 📜 Story orders */
+.g-tale { padding: 10px; border: 1px solid rgba(148, 163, 184, .2); border-radius: 12px; background: rgba(255, 255, 255, .03); }
+.g-tale-head { display: flex; gap: 8px; align-items: center; }
+.g-tale-head .e { font-size: 1.6rem; }
+.g-tale-head > div { display: flex; flex-direction: column; }
+.g-tale-pips { display: flex; gap: 4px; margin: 8px 0; }
+.g-tale-pips i { flex: 1; height: 4px; border-radius: 999px; background: rgba(148, 163, 184, .25); }
+.g-tale-pips i.done { background: #86cf5e; }
+.g-tale-pips i.now { background: #f5cf3a; }
+.g-tale-said { margin: 6px 0; line-height: 1.45; }
+.g-tale-needs { list-style: none; padding: 0; margin: 6px 0 10px; display: flex; flex-direction: column; gap: 3px; font-size: .9rem; }
+.g-tale-needs li.ok { color: #86cf5e; }
+.g-tale-needs .g-ci { image-rendering: pixelated; vertical-align: -3px; }
+.g-tale-done { margin-top: 8px; }
+.g-tale-done summary { cursor: pointer; opacity: .8; }
+.g-tale > small { display: block; margin-top: 6px; }
+
+/* 🏘️ Village portraits in place of emoji */
+.g-face { image-rendering: pixelated; vertical-align: middle; }
+.g-person .e .g-face, .g-visitor .e .g-face, .g-tale-head .e .g-face { display: block; }

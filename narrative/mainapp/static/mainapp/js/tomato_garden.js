@@ -103,6 +103,12 @@
         if (!iconCache[seed]) iconCache[seed] = sprite('ripe_' + base + (v ? '_' + c.variant : ''), marked(art, v), v ? v.ripe : {}).toDataURL();
         return `<img class="g-ci" src="${iconCache[seed]}" width="${size}" height="${size}" alt="">`;
     }
+    function gardenerImg(id, size = 26) {  // 🧑‍🌾 a gardener as they look in the garden (their own sprite, feet and all)
+        if (!ART[id]) return prizeOf(id).emoji;
+        const key = id === 'gardener_mine' ? mineKey : id;
+        if (!iconCache[key]) iconCache[key] = sprite(key, [...ART[id], ...((LEGS[id] || [])[0] || [])]).toDataURL();
+        return `<img class="g-ci g-gi" src="${iconCache[key]}" height="${size}" alt="">`;
+    }
     const ART = {
         seed: ['.......l........', '......lgl.......', '.....BBBBBB.....', '....BBkBBkBB....'],
         sprout: ['......l...l.....', '.....lgl.lgl....', '......lgggl.....', '........g.......', '.......bgb......'],
@@ -253,6 +259,22 @@
                 '..rrrrrrrr..', '....wwwwRr..', '.b.wwwwwwwb.', '..bwwkwwwb..', '..wwwwwwww..', '..wwwkwwww..', '...wwwwww...'],
         gardener_babbo: ['.......w..', '....rrrr..', '...rrrrr..', '..rrrrrr..', '.wwwwwwww.', '..ssssss..', '..skssks..', '.wwssssww.',
                 '.wwwwwwww.', '..wwwwww..', '.rrwwwwrr.', 'srrrrrrrrs', '.kkkyykkk.', '.rrrrrrrr.'],
+        // 🍄 The gloomy forest's mushrooms (ripe), and its dragon: asleep under the biggest tree, and once befriended,
+        // small enough to walk the garden (Smoulder: ember-red, a pale belly, little horns)
+        ripe_seed_chanterelle: ['................', '................', '.....yyyyyy.....', '...yyoooooyyy...', '..yooooooooooy..', '...OOooooooOO...',
+                '.....OOooOO.....', '.......oo.......', '.......oo.......', '......oooo......', '.....bbbbbb.....'],
+        ripe_seed_porcini: ['................', '.....tttttt.....', '...ttTTTTTTtt...', '..tTTTTTTTTTTt..', '..tTTTTTTTTTTt..', '...cccccccccc...',
+                '.....zzzzzz.....', '.....zzzzzz.....', '....zzzzzzzz....', '....zzzzzzzz....', '.....bbbbbb.....'],
+        ripe_seed_inkcap: ['.......cc.......', '......cccc......', '......cnnc......', '.....ccnncc.....', '.....cnnnnc.....', '.....nkknkn.....',
+                '.....k.k..k.....', '.......zz.......', '.......zz.......', '.......zz.......', '......bbbb......'],
+        ripe_seed_morel: ['.......HH.......', '......HhhH......', '.....HhTThH.....', '.....hTHHTh.....', '.....HhTThH.....', '.....hTHHTh.....',
+                '.....HhTThH.....', '......HhhH......', '.......zz.......', '.......zz.......', '......bbbb......'],
+        ripe_seed_glowcap: ['................', '.....qqqqqq.....', '...qqwqqqqwqq...', '..qqqqqqwqqqqq..', '..QqqqqqqqqqqQ..', '...QQQQQQQQQQ...',
+                '.......cc.......', '.......cc.......', '.......cc.......', '......cccc......', '.....bbbbbb.....'],
+        dragon_sleep: ['..........R...R...R.........', '.........RRRRRRRRRRR........', '..c.c...RRrrrrrrrrrRR.......', '.cRRRc.RRrrrrrrrrrrrRR......',
+                'RRRRRRRRrrrrrrrrrrrrrRR.....', 'RkkRRRRRrrrrrrrrrrrrrrRR....', 'RRRRRRhhhhhrrrrrrrrrrrRR....', '.RRRRhhhhhhhrrrrrrrrRRR.RR..',
+                '..oRRhhhhhhhhrrrrrrRRR.RRRR.', '...RRRhhhhhhhhRRRRRRRRRRRR..', '...RR.RRRRRRRRRRRRRRRRRR....', '..RRR.RRR............RRR....'],
+        gardener_dragon: ['..c..c....', '..RRRR....', '.RRkRRR...', '.RRRRRRo..', '..RRRR..R.', '.RRhhRR.R.', 'RRRhhRRRR.', '.RRhhRR...', '..RRRR....'],
         // 🎰 The newer standard-banner gardeners: Pip (a yellow cap, a striped shirt), Mr. Prickles (a hedgehog),
         // Ottilie (a beekeeper's veil), Bertram (a beaver with a flat tail), Professor Hoot (an owl), Chef Marguerite (a toque)
         gardener_kid: ['...yyyy...', '..yyyyyyY.', '..ssssss..', '..skssks..', '..smsssm..', '...ssss...', '..rwrwrw..', '.srwrwrws.', '..rwrwrw..'],
@@ -268,6 +290,20 @@
                 'kwwwUUwwwk', '.wwwyywww.', 'swwwUUwwws', '.wwwwwwww.', '.wwkwwkww.'],
         visitor_pantaleone: ['...kkkk...', '..kkkkkk..', '.kkpkkkkk.', '.kssssssk.', '.knnssnnk.', '..ssssss..', '.NNNNNNNN.',
                 'kPpkkkkpPk', 'kPpkyykpPk', 'sPpkkkkpPs', '.Ppkkkkpp.', '.PP.kk.PP.'],
+        // 🏘️ The neighbours (mainapp/tomato_village.py): Signora Rosa (black hair piled up with a red rose, red lips, a pink
+        // silk dressing gown), Old Man Pepper (grey flat cap, white beard, brown waistcoat with a bee pin), Mirela the
+        // baker (white kerchief, rosy cheeks, apron over blue), Sir Corvin (a crow in a navy top hat) and Nonna Lyuba
+        // (a red polka-dot headscarf, grey hair, a purple shawl)
+        visitor_rosa: ['...kkkr...', '..kkkkrr..', '.kkkkkkkk.', '.kssssssk.', '.kskssksk.', '..ssRRss..', '..mmssmm..',
+                '.mmmeemmm.', 'smmmeemmms', '.mmmeemmm.', '.mmmmmmmm.'],
+        visitor_pepper: ['..NNNNNN..', '.NNNNNNNNN', '..ssssss..', '..skssks..', '..nwwwwn..', '...wwww...', '..cbbbbc..',
+                '.cbbbybbc.', 'sbbbbbbbbs', '.bbbbbbbb.'],
+        visitor_mirela: ['..wwwwww..', '.wwwwwwww.', '.tsssssst.', '.tsksskst.', '..smssms..', '...ssss...', '..uuuuuu..',
+                '.uccccccu.', 'succzzccus', '.uccccccu.'],
+        visitor_corvin: ['...vvvv...', '...vrrv...', '..vvvvvv..', '...kkkk...', '..kkwkkk..', '..kkkkkoo.', '..kkkkkk..',
+                '.kkNNNNkk.', 'kkkNNNNkkk', '.kkNNNNkk.', '..kkkkkk..'],
+        visitor_lyuba: ['...rrrr...', '..rrwrrr..', '.rrrrrwrr.', '.rnssssnr.', '.rskssksr.', '..ssssss..', '...rrrr...',
+                '.pppppppp.', 'pppVVVVppp', 'spVVVVVVps', '.VVVVVVVV.'],
         ripe_seed_monster: ['..p.....p.......', '.pPp...pPp......', 'pPmPp.pPmPp.....', '.pPPPpPPPp......', '..pPwkwkPp......',
                 '..pPkkkkPp......', '..pPwkwkPp......', '...pPPPPp.......', '....g..g........', '..lgg..gg.l.....', '.lgl..g..lgl....',
                 '..l...g...l.....', '......g.........', '.....bgb........'],
@@ -314,6 +350,7 @@
         gardener_witch: [['..pp..pp..', '..kk..kk..'], ['...pp.pp..', '...kk.kk..']],
         gardener_death: [['.n.k..k...', '.n.k..k...'], ['.n..k.k...', '.n..k.k...']],
         gardener_babbo: [['..rr..rr..', '..kk..kk..'], ['...rr.rr..', '...kk.kk..']],
+        gardener_dragon: [['..RR..RR..', '.RR...RR..'], ['...RR.RR..', '..RR.RR...']],
         gardener_kid: [['..uu..uu..', '..kk..kk..'], ['...uu.uu..', '...kk.kk..']],
         gardener_hedgehog: [['..b....b..', '..b....b..'], ['...b..b...', '...b..b...']],
         gardener_bees: [['..cc..cc..', '..kk..kk..'], ['...cc.cc..', '...kk.kk..']],
@@ -322,6 +359,11 @@
         gardener_chef: [['..kk..kk..', '..kk..kk..'], ['...kk.kk..', '...kk.kk..']],
         visitor_dattore: [['..kk..kk..', '..kk..kk..'], ['...kk.kk..', '...kk.kk..']],
         visitor_pantaleone: [['..kk..kk..', '..PP..PP..'], ['...kk.kk..', '...PP.PP..']],
+        visitor_rosa: [['..mm..mm..', '..RR..RR..'], ['...mm.mm..', '...RR.RR..']],
+        visitor_pepper: [['..BB..BB..', '..kk..kk..'], ['...BB.BB..', '...kk.kk..']],
+        visitor_mirela: [['..uu..uu..', '..kk..kk..'], ['...uu.uu..', '...kk.kk..']],
+        visitor_corvin: [['...o..o...', '..oo..oo..'], ['...o..o...', '..oo..oo..']],
+        visitor_lyuba: [['..VV..VV..', '..kk..kk..'], ['...VV.VV..', '...kk.kk..']],
     };
     // Each crop's growing shape (ART <stage>_<shape>; none: the tomato's bush) and leaf colours
     const SHAPE = { seed_carrot: 'feather', seed_sunflower: 'stalk', seed_pumpkin: 'vine', seed_watermelon: 'vine', seed_monster: 'spiky',
@@ -329,15 +371,18 @@
         seed_blueberry: 'shrub', seed_garlic: 'tuft', seed_wheat: 'tuft',
         seed_rose: 'stalk', seed_tulip: 'tuft', seed_lavender: 'tuft', seed_poppy: 'stalk', seed_marigold: 'rosette',
         seed_forgetmenot: 'rosette', seed_snowdrop: 'tuft',
-        tree_apple: 'tree', tree_pear: 'tree', tree_cherry: 'tree', tree_plum: 'tree' };
-    const CROP_LEAF = { seed_beet: { G: 'e' }, seed_eggplant: { G: 'P' }, seed_blueberry: { l: 'g', g: 'G', G: 'v' }, seed_garlic: { l: 'q', g: 'Q' },
+        tree_apple: 'tree', tree_pear: 'tree', tree_cherry: 'tree', tree_plum: 'tree',
+        seed_chanterelle: 'tuft', seed_inkcap: 'tuft', seed_porcini: 'tuft', seed_morel: 'tuft', seed_glowcap: 'tuft' };
+    const SPORE_LEAF = { l: 'z', g: 'c', G: 't' };  // 🍄 growing mushrooms: pale little stalks, not leaves
+    const CROP_LEAF = { seed_chanterelle: SPORE_LEAF, seed_inkcap: SPORE_LEAF, seed_porcini: SPORE_LEAF, seed_morel: SPORE_LEAF, seed_glowcap: SPORE_LEAF, seed_beet: { G: 'e' }, seed_eggplant: { G: 'P' }, seed_blueberry: { l: 'g', g: 'G', G: 'v' }, seed_garlic: { l: 'q', g: 'Q' },
         seed_mandrake: { l: 'g', g: 'G', G: 'T' }, seed_watermelon: { G: 'd' }, seed_chili: { g: 'G' }, seed_pepper: { l: 'g' },
         seed_strawberry: { G: 'g' }, seed_basil: { G: 'l' }, seed_monster: { l: 'p', G: 'P' },
         seed_wheat: { l: 'h', g: 'H' }, tree_pear: { G: 'd' }, tree_cherry: { G: 'e' }, tree_plum: { G: 'P' } };
     const FLOWER = { seed_tomato: 'y', seed_carrot: 'w', seed_sunflower: 'y', seed_pumpkin: 'y', seed_monster: 'm', seed_peas: 'w', seed_beet: 'y',
         seed_basil: 'w', seed_garlic: 'm', seed_strawberry: 'w', seed_eggplant: 'p', seed_pepper: 'w', seed_chili: 'w', seed_blueberry: 'a',
         seed_watermelon: 'y', seed_mandrake: 'p', seed_wheat: 'h', tree_apple: 'm', tree_pear: 'w', tree_cherry: 'a', tree_plum: 'w',
-        seed_rose: 'r', seed_tulip: 'm', seed_lavender: 'p', seed_poppy: 'r', seed_marigold: 'o', seed_forgetmenot: 'u', seed_snowdrop: 'w' };
+        seed_rose: 'r', seed_tulip: 'm', seed_lavender: 'p', seed_poppy: 'r', seed_marigold: 'o', seed_forgetmenot: 'u', seed_snowdrop: 'w',
+        seed_chanterelle: 'o', seed_inkcap: 'c', seed_porcini: 't', seed_morel: 'h', seed_glowcap: 'q' };
     // 🧬 A mutation looks like one from the sprout on: its leaves tinted (leaf), its ripe crop recoloured (ripe), its
     // flower (flower), a little effect (fx: glow, sparkle, stripes, legs, wink, face, zz, hat, twin,
     // notes, smoke, crown, scream) and a size (scale)
@@ -440,6 +485,8 @@
                          'I collect only what is due. Compost, mostly.'],
         gardener_babbo: ['Ho ho... no. Buon Natale!', 'Not that one. The other one. The better-dressed one.',
                          'A present for the shed. Do not shake it.', 'Mamma mia, this soil is frozen.', 'Panettone after the harvest, sì?'],
+        gardener_dragon: ['*warms the soil with a careful breath*', 'Mushrooms. Hrm. Miss them.', '*sniffs the pot from across the garden*',
+                          '*a small smoke ring*', 'Grow faster. *glares at a turnip*'],
         gardener_kid: ['I watered it. And that one. And me.', 'Is it ready? Is it ready now?', 'I found a worm! His name is Kevin.',
                        'When I grow up I want to be a pumpkin.', 'This one is my favourite. No, THIS one.'],
         gardener_hedgehog: ['*snuffle snuffle*', '*rustles in the hedge*', '*sneezes at a dandelion*', '*finds a beetle, looks very pleased*'],
@@ -454,6 +501,11 @@
         visitor_dattore: ['Hm. This wall would be improved by a small reactor.', 'Do not touch the lightning rod. It bites.',
                           'Measure twice, cut once, electrify thrice.', 'Pantaleone calls it “a cottage”. I call it “phase one”.',
                           'Hand me the screwdriver. No, the other screwdriver. The one that hums.'],
+        visitor_rosa: ['La la… la. Your beans are flat, cara.', 'Such a garden! Such an audience!', 'Brava, little tomatoes. Brava.'],
+        visitor_pepper: ['Hmph. Could use more bees.', 'Seen worse. Seen better. Mostly worse.', 'Mind the hive.'],
+        visitor_mirela: ['Is that wheat? Tell me that\'s wheat.', 'Flour on everything. Sorry!', 'Mm, smells like bread weather.'],
+        visitor_corvin: ['Caw. Pardon me. Caw.', 'Anything shiny in the beds? Asking for a friend.', 'Splendid soil. Splendid worms.'],
+        visitor_lyuba: ['Too thin, these carrots. Like you.', 'In my day we had beetroot this big.', 'You\'ll come for soup.'],
         visitor_pantaleone: ['Every brick has a receipt. Every receipt has a brick.', 'Is that… a second lightning rod?',
                              'Lovely. Expensive, but lovely.', 'I am not here. I am auditing.', 'Bulba, stop eating the invoices.'],
         bulba: ["I'm not a gardener. I'm a vegetable with opinions.", 'Plant something. I’m bored.', 'Those are my cousins. Be nice.',
@@ -544,6 +596,12 @@
             drop: ['Bon. A new station.', 'I can work anywhere. I have worked in Paris.', 'Hm. Closer to the basil. Good.'],
             wave: ['Dinner is ready! Nearly!', 'Taste this! Come!', 'Allez, allez!'],
         },
+        gardener_dragon: {
+            pet: ['*rumbling purr*', '*a warm puff of smoke*', '*leans in. Very warm.*', 'Mm. Good.', '*tail thump*', '*sneezes a tiny flame. Sorry.*'],
+            drag: ['*indignant smoke*', 'HRMPH.', '*flaps tiny wings, uselessly*'],
+            drop: ['*circles three times, sits*', 'Mm. Warm spot.', '*scorches the grass a little*'],
+            wave: ['*a smoke ring*', 'Hrm. Food?', '*one eye opens, watches you*'],
+        },
         visitor_dattore: {
             pet: ['Do not touch the specimen.', 'Curious. Your hand is warmer than average. Noted.', 'Hm. A friendly gesture. Unnecessary.',
                   'If you want to help, hold this wire. No, the other end.', 'I am not a pet. I am a consultant.',
@@ -622,6 +680,7 @@
     // 🗺️ Places (the cottage garden, and what the cottage quest's second chapter opens): one shown at a time
     let view = 'home', TT = T;  // TT: a patch's size here (the orchard's are four times the room, for trees)
     try { view = localStorage.getItem('na-garden-view') || 'home'; } catch (e) { /* this page only */ }
+    const curArea = () => (st.areas || []).find(x => x.id === view) || {};
     function applyView() {
         const areas = st.areas || [{ id: 'home', cols: st.cols, rows: st.rows }];
         if (!areas.some(a => a.id === view)) view = 'home';
@@ -631,7 +690,7 @@
         const tabs = $('gAreas');
         if (tabs) {
             tabs.hidden = areas.length < 2;
-            tabs.innerHTML = areas.map(x => `<button type="button" class="g-area${x.id === view ? ' on' : ''}" data-area="${x.id}" aria-pressed="${x.id === view}">${x.emoji} ${esc(x.name)}${x.grow ? ` <small>+${Math.round(x.grow * 100)}% growth</small>` : ''}${x.trees ? ' <small>trees only</small>' : ''}</button>`).join('');
+            tabs.innerHTML = areas.map(x => `<button type="button" class="g-area${x.id === view ? ' on' : ''}" data-area="${x.id}" aria-pressed="${x.id === view}"${x.about ? ` title="${esc(x.about)}"` : ''}>${x.owner ? face(x.owner, x.emoji, 18) : x.emoji} ${esc(x.name)}${x.grow ? ` <small>+${Math.round(x.grow * 100)}% growth</small>` : ''}${x.trees ? ' <small>trees only</small>' : ''}</button>`).join('');
         }
     }
     $('gAreas')?.addEventListener('click', (e) => {
@@ -642,10 +701,37 @@
         sel = null; hover = null; bg = null;
         applyView(); syncGardeners(); paintSide();
     });
+    // 🧪 Il Dattore's hybrids (mainapp/tomato_lab.py): drawn from their parents, the first one's shape in the second
+    // one's colours (the fruit colours, most used first, swapped for the other's; keep alike with seed_packets.hybrid_rows)
+    const NOT_FRUIT_H = '.lgGbBk';
+    function fruitColours(rows) {
+        const n = {};
+        rows.join('').split('').forEach(c => { if (!NOT_FRUIT_H.includes(c)) n[c] = (n[c] || 0) + 1; });
+        return Object.keys(n).sort((a, b) => n[b] - n[a] || (a < b ? -1 : 1));
+    }
+    function hybridArt(a, b) {
+        const A = ART['ripe_' + a], B = ART['ripe_' + b];
+        if (!A || !B) return null;
+        const fa = fruitColours(A), fb = fruitColours(B), map = {};
+        fa.forEach((c, i) => { if (fb.length) map[c] = fb[Math.min(i, fb.length - 1)]; });
+        return A.map(r => [...r].map(c => map[c] || c).join(''));
+    }
+    function learnHybrids(crops) {
+        Object.entries(crops || {}).forEach(([id, c]) => {
+            if (!c.hybrid || ART['ripe_' + id]) return;
+            const [a, b] = c.parents, art = hybridArt(a, b);
+            if (!art) return;
+            ART['ripe_' + id] = art;
+            if (SHAPE[a]) SHAPE[id] = SHAPE[a];
+            if (CROP_LEAF[a]) CROP_LEAF[id] = CROP_LEAF[a];
+            FLOWER[id] = FLOWER[b] || FLOWER[a] || 'y';
+        });
+    }
     function take(s) {
         const fresh = !st;
         st = s; gotAt = Date.now();
         st.all = s.tiles;
+        learnHybrids(st.crops);
         if (st.me) dressMine(st.me);
         applyView();
         syncGardeners();
@@ -671,7 +757,10 @@
         // the cottage's visitors: Il Dattore while he's building it (and on the porch after); Pantaleone for a day after a scene
         const hs = st.house || {}, recent = hs.scene && hs.scene.at && (Date.now() / 1000 - hs.scene.at) < 86400;
         const people = [...here(), ...(view === 'home' && hs.stage !== undefined ? [{ id: 'visitor_dattore', visitor: true }] : []),
-                        ...(view === 'home' && recent ? [{ id: 'visitor_pantaleone', visitor: true }] : [])];
+                        ...(view === 'home' && recent ? [{ id: 'visitor_pantaleone', visitor: true }] : []),
+                        ...(curArea().owner && ART['visitor_' + curArea().owner] ? [{ id: 'visitor_' + curArea().owner, visitor: true }] : []),
+                        ...(view === 'home' && st.village && st.village.visitor && ART['visitor_' + st.village.visitor.who]
+                            ? [{ id: 'visitor_' + st.village.visitor.who, visitor: true }] : [])];
         const ids = new Set(people.map(x => x.id));
         people.forEach((x, i) => { if (!walkers.has(x.id)) walkers.set(x.id, { id: x.id, visitor: !!x.visitor, x: x.visitor ? 200 + i * 6 : 40 + i * 30, y: x.visitor ? 118 : 100, tx: 0, ty: 0, wait: 1 + i, frame: 0, flip: false, say: '', sayFor: 0, act: 0 }); });
         [...walkers.keys()].forEach(k => { if (!ids.has(k)) walkers.delete(k); });
@@ -686,7 +775,7 @@
     }
     const bits = [];  // droplets, notes, sparks
     function act(w) {
-        const n = { gardener_farmer: 5, gardener_witch: 2, gardener_robot: 3, gardener_frog: 0, gardener_death: 2, gardener_babbo: 4, visitor_dattore: 3, gardener_mine: 3, gardener_kid: 3, gardener_bees: 3, gardener_beaver: 2, gardener_owl: 1, gardener_chef: 2 }[w.id] || 0;
+        const n = { gardener_farmer: 5, gardener_witch: 2, gardener_robot: 3, gardener_frog: 0, gardener_death: 2, gardener_babbo: 4, visitor_dattore: 3, gardener_mine: 3, gardener_kid: 3, gardener_bees: 3, gardener_beaver: 2, gardener_owl: 1, gardener_chef: 2, gardener_dragon: 3 }[w.id] || 0;
         for (let i = 0; i < n; i++) bits.push({ x: w.x + (w.flip ? -6 : 6), y: w.y - 10, vx: (Math.random() - .5) * 8 + (w.flip ? -8 : 8),
             vy: -10 - Math.random() * 8, life: 1, kind: w.id === 'gardener_farmer' || w.id === 'gardener_mine' || w.id === 'gardener_kid' ? 'drop' : w.id === 'gardener_witch' ? 'note' : w.id === 'gardener_death' ? 'wisp' : w.id === 'gardener_babbo' ? 'snow' : 'spark' });
         if (w.id === 'gardener_frog' || w.id === 'gardener_hedgehog' || w.id === 'gardener_kid') w.hop = 1;
@@ -729,7 +818,7 @@
     }
     let bg = null, bgHour = -1;
     function background(h) {  // sky, fence, lawn and soil, redrawn when the hour changes
-        const key = h + '|' + (st ? st.rows : 5) + '|' + view;  // (the plot grows a row with the cottage's walls; each place looks different)
+        const key = h + '|' + (st ? st.rows : 5) + '|' + view + '|' + (st && st.season ? st.season.name : '');  // (the plot grows a row with the cottage's walls; each place looks different)
         if (bg && bgHour === key) return bg;
         bgHour = key;
         bg = document.createElement('canvas'); bg.width = W; bg.height = H;
@@ -755,6 +844,20 @@
             b.fillStyle = '#7d5834'; for (let r = 5; r < 15; r += 4) b.fillRect(px + 3, py + r, 10, 1);
         }
         const pw = (st ? st.cols : 8) * TT, ph = (st ? st.rows : 5) * TT;
+        const season = st && st.season ? st.season.name : '';
+        if (view !== 'forest' && view !== 'greenhouse') {  // 🍂 the season on the grass and the fence (between the beds)
+            const free = (x, y) => !(x >= GX - 2 && x < GX + pw + 2 && y >= GY - 2 && y < GY + ph + 2);
+            if (season === 'winter') {
+                b.fillStyle = '#f4f8ff'; b.fillRect(0, 22, W, 1); for (let x = 2; x < W; x += 10) b.fillRect(x, 19, 3, 1);  // snow on the fence
+                for (let i = 0; i < 260; i++) { const x = Math.floor(rnd() * W), y = 31 + Math.floor(rnd() * (H - 31)); if (free(x, y)) { b.fillStyle = i % 3 ? '#eef4fb' : '#d5e2ef'; b.fillRect(x, y, 2 + (i % 3), 1); } }
+            } else if (season === 'spring') {
+                for (let i = 0; i < 90; i++) { const x = Math.floor(rnd() * W), y = 33 + Math.floor(rnd() * (H - 33)); if (free(x, y)) { b.fillStyle = ['#ffd6e4', '#ffffff', '#ff7aa8'][i % 3]; b.fillRect(x, y, 1, 1); } }
+            } else if (season === 'summer') {
+                for (let i = 0; i < 60; i++) { const x = Math.floor(rnd() * W), y = 33 + Math.floor(rnd() * (H - 33)); if (free(x, y)) { b.fillStyle = i % 4 ? '#f5cf3a' : '#ffffff'; b.fillRect(x, y, 1, 1); } }
+            } else if (season === 'autumn') {
+                for (let i = 0; i < 120; i++) { const x = Math.floor(rnd() * W), y = 31 + Math.floor(rnd() * (H - 31)); if (free(x, y)) { b.fillStyle = ['#f07b1d', '#b4550f', '#e0352b', '#c9971a'][i % 4]; b.fillRect(x, y, 2, 1); } }
+            }
+        }
         if (view === 'greenhouse') {  // glass walls and a pitched glass roof around the beds
             b.fillStyle = 'rgba(190, 235, 255, .22)'; b.fillRect(GX - 6, GY - 22, pw + 12, ph + 26);
             b.fillStyle = '#e8eef2';
@@ -767,6 +870,71 @@
             for (let i = 0; i < 160; i++) { b.fillStyle = i % 2 ? '#b9c25a' : '#8fae44'; b.fillRect(140 + Math.floor(rnd() * (W - 140)), 34 + Math.floor(rnd() * (H - 34)), 1, 2); }
             [[200, 70], [222, 96], [190, 112]].forEach(([x, y]) => { b.fillStyle = '#e1c35a'; b.fillRect(x, y, 16, 10); b.fillStyle = '#b8972e'; b.fillRect(x, y + 3, 16, 1); b.fillRect(x, y + 7, 16, 1); b.fillStyle = '#f2dc85'; b.fillRect(x, y, 16, 1); });
             b.fillStyle = '#c49155'; b.fillRect(236, 18, 14, 2); b.fillRect(236, 24, 14, 2); b.fillRect(236, 30, 14, 2); b.fillRect(236, 18, 2, 15); b.fillRect(248, 18, 2, 15);
+        } else if (view === 'forest') {  // 🍄 the gloomy forest: dark moss, old trunks, roots, a low mist
+            b.fillStyle = 'rgba(6, 18, 11, .72)'; b.fillRect(0, 0, W, H);
+            b.fillStyle = '#0c1d10'; b.fillRect(0, 0, W, 34);  // no sky, no fence: a wall of dark leaves
+            for (let i = 0; i < 160; i++) { b.fillStyle = ['#132a17', '#0f2414', '#1a3a1e'][i % 3]; b.fillRect(Math.floor(rnd() * W), Math.floor(rnd() * 34), 4 + Math.floor(rnd() * 5), 3); }
+            for (let i = 0; i < 260; i++) { b.fillStyle = i % 3 ? '#1f3a22' : '#2d5130'; b.fillRect(Math.floor(rnd() * W), 30 + Math.floor(rnd() * (H - 30)), 1, 2); }
+            [[4, 16], [22, 10], [150, 14], [172, 20], [204, 12], [236, 18], [250, 10]].forEach(([x, w]) => {
+                b.fillStyle = '#2a1d14'; b.fillRect(x, 0, w, 40); b.fillStyle = '#3b2a1c'; b.fillRect(x + 2, 0, 2, 40);
+                b.fillStyle = '#2a1d14'; b.fillRect(x - 3, 36, w + 6, 4);  // roots
+            });
+            b.fillStyle = '#0f2414'; b.fillRect(0, 0, W, 8);  // the canopy
+            for (let i = 0; i < 40; i++) { b.fillStyle = i % 2 ? '#163019' : '#0c1d10'; b.fillRect(Math.floor(rnd() * W), 4 + Math.floor(rnd() * 10), 6, 3); }
+            for (let y = 0; y < (st ? st.rows : 3); y++) for (let x = 0; x < (st ? st.cols : 6); x++) {  // darker, mossier beds
+                const px = GX + x * TT, py = GY + y * TT;
+                b.fillStyle = 'rgba(20, 40, 18, .45)'; b.fillRect(px + 1, py + 1, 14, 14);
+            }
+            b.fillStyle = 'rgba(200, 220, 210, .07)'; for (let i = 0; i < 5; i++) b.fillRect(0, 60 + i * 18, W, 6);  // mist
+        } else if (view === 'lab') {  // 🧪 Il Dattore's experiment field: labelled stakes, a chalkboard of sums, a workbench with flasks
+            for (let y = 0; y < (st ? st.rows : 2); y++) for (let x = 0; x < (st ? st.cols : 4); x++) {
+                const px = GX + x * TT, py = GY + y * TT;
+                b.fillStyle = '#e8e2cf'; b.fillRect(px + 12, py - 3, 3, 4); b.fillStyle = '#8f6331'; b.fillRect(px + 13, py + 1, 1, 3);  // a label on a stake
+                b.fillStyle = '#1d1b26'; b.fillRect(px + 12, py - 2, 2, 1);
+            }
+            const cx = GX + pw + 14;
+            b.fillStyle = '#2f3b33'; b.fillRect(cx, 36, 34, 22); b.fillStyle = '#8f6331'; b.fillRect(cx - 1, 35, 36, 1); b.fillRect(cx - 1, 58, 36, 1);  // the chalkboard
+            b.fillRect(cx + 4, 59, 1, 10); b.fillRect(cx + 29, 59, 1, 10);
+            b.fillStyle = '#e8eef2'; [[3, 4, 8], [3, 8, 12], [3, 12, 6], [18, 4, 10], [18, 9, 5], [18, 13, 12]].forEach(([dx, dy, w]) => b.fillRect(cx + dx, 36 + dy, w, 1));
+            b.fillStyle = '#e8eef2'; b.fillRect(cx + 13, 40, 1, 5); b.fillRect(cx + 11, 42, 5, 1);  // a cross: ×
+            b.fillStyle = '#6b4a2b'; b.fillRect(cx - 2, 86, 38, 4); b.fillRect(cx, 90, 2, 12); b.fillRect(cx + 32, 90, 2, 12);  // the workbench
+            [['#8fe3dc', 2], ['#ff7aa8', 12], ['#f5cf3a', 22]].forEach(([c, dx]) => {
+                b.fillStyle = '#e8eef2'; b.fillRect(cx + dx + 1, 77, 2, 3); b.fillRect(cx + dx, 80, 4, 6);
+                b.fillStyle = c; b.fillRect(cx + dx, 82, 4, 4);
+            });
+            b.fillStyle = 'rgba(255,122,168,.35)'; b.fillRect(cx + 13, 72, 2, 2); b.fillRect(cx + 14, 69, 1, 1);  // a bubble
+        } else if (view === 'rosa') {  // 🌹 Signora Rosa's flower beds: a balcony with geraniums, rose bushes along the fence
+            const bx = GX + pw + 30;
+            b.fillStyle = '#efe9dc'; b.fillRect(bx, 34, 40, 30); b.fillStyle = '#c9b8a0'; b.fillRect(bx, 34, 40, 2);  // her wall
+            b.fillStyle = '#4f341f'; b.fillRect(bx + 12, 40, 14, 16); b.fillStyle = '#8fe3dc'; b.fillRect(bx + 14, 42, 10, 12);  // the window
+            b.fillStyle = '#1d1b26'; for (let x = bx - 2; x < bx + 42; x += 4) b.fillRect(x, 56, 1, 8); b.fillRect(bx - 2, 56, 44, 1); b.fillRect(bx - 2, 63, 44, 1);  // railings
+            for (let x = bx; x < bx + 40; x += 6) { b.fillStyle = '#3f9b3a'; b.fillRect(x, 53, 4, 3); b.fillStyle = '#e0352b'; b.fillRect(x + 1, 52, 2, 2); }  // geraniums
+            for (let x = 6; x < W - 4; x += 22) { b.fillStyle = '#2b6b27'; b.fillRect(x, 31, 9, 5); b.fillStyle = ['#e0352b', '#ff7aa8', '#ffd6e4'][x % 3]; b.fillRect(x + 1, 31, 2, 2); b.fillRect(x + 5, 33, 2, 2); }
+        } else if (view === 'pepper') {  // 🐝 Old Man Pepper's bee meadow: three hives, clover
+            for (let i = 0; i < 140; i++) { b.fillStyle = i % 3 ? '#ffffff' : '#ff7aa8'; b.fillRect(Math.floor(rnd() * W), 34 + Math.floor(rnd() * (H - 34)), 1, 1); }
+            [[GX + pw + 24, 60], [GX + pw + 46, 72], [GX + pw + 28, 94]].forEach(([x, y]) => {
+                b.fillStyle = '#4f341f'; b.fillRect(x + 1, y + 14, 2, 4); b.fillRect(x + 11, y + 14, 2, 4);
+                b.fillStyle = '#f2dc85'; b.fillRect(x, y + 3, 14, 11); b.fillStyle = '#c9971a'; b.fillRect(x, y + 7, 14, 1); b.fillRect(x, y + 10, 14, 1);
+                b.fillStyle = '#efe9dc'; b.fillRect(x - 1, y, 16, 3); b.fillStyle = '#1d1b26'; b.fillRect(x + 6, y + 11, 2, 1);
+            });
+        } else if (view === 'mirela') {  // 🌾 Mirela's wheat strip: tall grass gone gold, flour sacks, her bread cart
+            for (let i = 0; i < 220; i++) { b.fillStyle = i % 2 ? '#e1c35a' : '#c9a63e'; b.fillRect(Math.floor(rnd() * W), 34 + Math.floor(rnd() * (H - 34)), 1, 3); }
+            const cx = GX + pw + 26;
+            [[0, 0], [10, 2], [5, -6]].forEach(([dx, dy]) => { b.fillStyle = '#efe9dc'; b.fillRect(cx + dx, 92 + dy, 9, 10); b.fillStyle = '#c9b8a0'; b.fillRect(cx + dx, 92 + dy, 9, 2); });
+            b.fillStyle = '#8f6331'; b.fillRect(cx + 26, 70, 26, 12); b.fillStyle = '#4f341f'; b.fillRect(cx + 28, 82, 5, 5); b.fillRect(cx + 44, 82, 5, 5);  // the cart
+            b.fillStyle = '#c49155'; [cx + 28, cx + 35, cx + 42].forEach(x => b.fillRect(x, 66, 6, 4));  // loaves
+        } else if (view === 'corvin') {  // ✨ Sir Corvin's shiny patch: a nest in a dead tree, glints in the grass
+            const tx = GX + pw + 40;
+            b.fillStyle = '#4f341f'; b.fillRect(tx, 36, 5, 70); b.fillRect(tx - 10, 52, 12, 3); b.fillRect(tx + 4, 44, 12, 3);
+            b.fillStyle = '#8f6331'; b.fillRect(tx + 6, 38, 12, 6); b.fillStyle = '#c49155'; b.fillRect(tx + 7, 38, 10, 2);  // the nest
+            b.fillStyle = '#e8eef2'; b.fillRect(tx + 10, 36, 2, 2); b.fillStyle = '#f5cf3a'; b.fillRect(tx + 13, 36, 2, 2);  // a spoon, a coin
+            for (let i = 0; i < 26; i++) { b.fillStyle = i % 2 ? '#f5cf3a' : '#e8eef2'; b.fillRect(Math.floor(rnd() * W), 40 + Math.floor(rnd() * (H - 40)), 1, 1); }
+        } else if (view === 'lyuba') {  // 🥕 Nonna Lyuba's kitchen garden: a bench with jars, a pot on a little fire
+            const bx = GX + pw + 24;
+            b.fillStyle = '#8f6331'; b.fillRect(bx, 70, 34, 4); b.fillRect(bx + 2, 74, 2, 8); b.fillRect(bx + 30, 74, 2, 8);
+            [['#e0352b', 2], ['#f07b1d', 9], ['#8e3fb8', 16], ['#86cf5e', 23]].forEach(([c, dx]) => { b.fillStyle = '#e8eef2'; b.fillRect(bx + dx, 62, 5, 8); b.fillStyle = c; b.fillRect(bx + dx, 65, 5, 5); b.fillStyle = '#e0352b'; b.fillRect(bx + dx, 61, 5, 1); });
+            b.fillStyle = '#4f341f'; b.fillRect(bx + 8, 104, 12, 3); b.fillStyle = '#f07b1d'; b.fillRect(bx + 10, 101, 8, 3);  // the fire
+            b.fillStyle = '#1d1b26'; b.fillRect(bx + 7, 92, 14, 9); b.fillStyle = '#646d7a'; b.fillRect(bx + 7, 92, 14, 1);  // the pot
         } else if (view === 'orchard') {  // long grass, a ladder, a basket of fruit
             for (let i = 0; i < 200; i++) { b.fillStyle = i % 3 ? '#4c9431' : '#7ccc55'; b.fillRect(Math.floor(rnd() * W), 34 + Math.floor(rnd() * (H - 34)), 1, 3); }
             b.fillStyle = '#9a6b3f'; for (let y = 60; y < 120; y += 7) b.fillRect(176, y, 12, 1); b.fillRect(176, 56, 1, 66); b.fillRect(187, 56, 1, 66);
@@ -795,6 +963,23 @@
         const name = stg + '_' + kind + (v ? '_' + t.variant : '');
         if (stg === 'bloom') return sprite(name, ART['bloom' + shape] || ART.bloom, { ...swap, F: (v && v.flower) || FLOWER[kind] || 'y' });
         return sprite(name, ART[stg + shape] || ART[stg], swap);
+    }
+    // 😊 A plant's mood, drawn small over it: a little heart floats up from a happy one now and then; a sulky one has
+    // a small grey cloud over its head
+    function moodMark(mood, px, top, sec, moving) {
+        if (mood === 'happy') {
+            const k = moving ? ((sec * .6 + px * .13) % 4) : 0;
+            if (k > 2) return;
+            const x = px + TT - 5, y = Math.round(top - 2 - k * 2);
+            g.globalAlpha = 1 - k / 2.4;
+            g.fillStyle = PAL.m; g.fillRect(x, y, 1, 1); g.fillRect(x + 2, y, 1, 1); g.fillRect(x, y + 1, 3, 1); g.fillRect(x + 1, y + 2, 1, 1);
+            g.globalAlpha = 1;
+        } else if (mood === 'sulky') {
+            const x = px + TT - 7 + (moving && Math.floor(sec) % 2 ? 1 : 0), y = top - 4;
+            g.fillStyle = '#9aa3b2'; g.fillRect(x + 1, y, 3, 1); g.fillRect(x, y + 1, 5, 2);
+            g.fillStyle = '#6b7484'; g.fillRect(x, y + 2, 5, 1);
+            if (moving && Math.floor(sec * 2 + px) % 3 === 0) { g.fillStyle = PAL.u; g.fillRect(x + 2, y + 4, 1, 1); }
+        }
     }
     // 🧬 The mutation's little effect, drawn over (or around) its plant
     function variantFx(v, img, x, y, p, sec, moving, night) {
@@ -891,8 +1076,10 @@
         g.imageSmoothingEnabled = false;
         g.drawImage(background(h), 0, 0);
         const night = sky(h)[2];
-        if (night > .3) STARS.forEach(s => { g.fillStyle = `rgba(255,255,255,${.4 + .5 * Math.abs(Math.sin(sec + s.ph))})`; g.fillRect(s.x, s.y, 1, 1); });
-        sunMoon(h, mi);
+        if (view !== 'forest') {  // (no sky to see under the forest's leaves)
+            if (night > .3) STARS.forEach(s => { g.fillStyle = `rgba(255,255,255,${.4 + .5 * Math.abs(Math.sin(sec + s.ph))})`; g.fillRect(s.x, s.y, 1, 1); });
+            sunMoon(h, mi);
+        }
         // things on the plot, back to front
         const things = [];
         st.tiles.forEach(t => {
@@ -909,6 +1096,7 @@
                     g.globalAlpha = 1;
                     variantFx(v, img, Math.round(ix), Math.round(iy), p, sec, moving, night);
                     if (stageOf(p) === 'ripe' && moving && Math.sin(sec * 3 + t.x * 2) > .92) { g.fillStyle = '#fff'; g.fillRect(px + 4 + (t.x * 5) % 8, py + 4, 1, 1); }
+                    if (stageOf(p) !== 'seed') moodMark(t.mood, px, Math.round(iy), sec, moving);
                 } });
             } else {
                 // a decoration stands on grass, not on dug soil
@@ -951,6 +1139,22 @@
             } });
         });
         if (view === 'home') things.push({ y: 104, f: () => cottage(sec, h, moving, sky(h)[2]) });  // the cottage sorts with the walkers
+        const fo = st.forest || {};
+        if (view === 'forest' && fo.open && !fo.awake) {  // 🐉 asleep under the biggest tree: breathing, dreaming, smoking a little
+            const dx = W - 92, dy = H - 30, breathe = moving ? Math.round(Math.sin(sec * 1.3)) : 0;
+            things.push({ y: dy + 12, f: () => {
+                const img = sprite('dragon_sleep', ART.dragon_sleep);  // (twice the size: it's a big dragon)
+                g.drawImage(img, dx, dy - img.height * 2 + 12 - (breathe > 0 ? 1 : 0), img.width * 2, img.height * 2);
+                g.font = '6px monospace'; g.fillStyle = 'rgba(220, 235, 255, .75)';
+                for (let i = 0; i < 3; i++) {  // z z z
+                    const t = ((sec * .4 + i / 3) % 1);
+                    g.globalAlpha = 1 - t; g.fillText('z', dx + 4 + i * 3 + t * 6, dy - 20 - t * 14); g.globalAlpha = 1;
+                }
+                if (moving && Math.sin(sec * .7) > .6) { g.fillStyle = 'rgba(180, 180, 180, .35)'; g.fillRect(dx - 4 - (sec * 6) % 6, dy - 12, 4, 3); }  // a wisp of smoke
+                const pips = fo.mood || 0;  // its mood, as little embers over its back
+                for (let i = 0; i < (fo.max || 5); i++) { g.fillStyle = i < pips ? '#f07b1d' : 'rgba(255,255,255,.15)'; g.fillRect(dx + 18 + i * 5, dy - img.height * 2 + 6, 3, 3); }
+            } });
+        }
         things.sort((a, b) => a.y - b.y).forEach(t => t.f());
         // Bulba in the corner, in their hat
         const blink = moving && (sec % 4.2) < .15;
@@ -1007,7 +1211,7 @@
         g.setTransform(1, 0, 0, 1, 0, 0);
         walkers.forEach(w => { if (w.sayFor > 0) bubble(w.say, w.x * S, (w.y - 30) * S); });
         if (bulba.sayFor > 0) bubble(bulba.say, (bulba.x + 6) * S + 60, (bulba.y - 4) * S);
-        $('gClock').textContent = `${night > .3 ? '🌙' : h < 7 ? '🌅' : h >= 18 ? '🌇' : '☀️'} ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+        $('gClock').textContent = `${night > .3 ? '🌙' : h < 7 ? '🌅' : h >= 18 ? '🌇' : '☀️'} ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${st && st.season ? ` · ${st.season.emoji} ${st.season.name}` : ''}`;
     }
     function bubble(text, x, y) {
         g.font = '600 22px system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -1197,6 +1401,14 @@
     // ❤️ Friendship, drawn the same everywhere (the neighbours, the fair's judges): one heart for each, out of ten
     const heartsRow = (n, max = 10) => `<span class="g-hrow">${'<i class="on">♥</i>'.repeat(Math.max(0, Math.min(n, max)))}${'<i>♥</i>'.repeat(Math.max(0, max - n))}</span>`;
     const prizePic = (id, size = 22) => prizeOf(id).img ? `<img class="g-pi" src="${esc(prizeOf(id).img)}" width="${size}" height="${size}" alt="">` : prizeOf(id).emoji;
+    // 🌱 Who a crop likes (and can't stand) beside it, for the tile panel
+    function pals(seed) {
+        const b = (st.crops[seed] || {}).base || seed, of = list => (list || []).filter(p => p.includes(b)).map(p => p[0] === b ? p[1] : p[0]);
+        const good = of(st.companions), bad = of(st.rivals), nm = k => esc((st.crops[k] || {}).name || k).toLowerCase();
+        return (good.length ? `<span class="g-small">Likes growing beside ${good.map(k => `${cropImg(k, 14)} ${nm(k)}`).join(', ')}.</span> ` : '')
+            + (bad.length ? `<span class="g-small">Can't stand ${bad.map(k => `${cropImg(k, 14)} ${nm(k)}`).join(', ')}.</span> ` : '');
+    }
+    const inSeason = (k) => !!(st.season && (st.season.crops || []).includes((st.crops[k] || {}).base || k));
     let tileKey = '';
     function paintTile() {
         const box = $('gTile');
@@ -1204,13 +1416,15 @@
         if (!sel) { box.innerHTML = '<p class="muted">Tap a patch of soil to plant something, or a plant to see how it\'s doing.</p>'; return; }
         const t = tileAt(sel.x, sel.y);
         if (!t) {
-            const seeds = Object.keys(st.basket).filter(k => st.crops[k]), decor = Object.keys(st.basket).filter(k => !st.crops[k]);
-            box.innerHTML = `<h3>An empty patch</h3>${seeds.length ? `<div class="g-small muted">Plant</div><div class="g-row">${seeds.map(k =>
-                `<button type="button" class="na-btn" data-do="plant" data-id="${k}">${cropImg(k)} ${esc(st.crops[k].name)} ×${st.basket[k]}</button>`).join('')}</div>` : ''}
+            const only = curArea().only || [], fits = (k) => !only.length || only.includes(k) || only.includes(st.crops[k].base);
+            const shade = view === 'forest', seeds = Object.keys(st.basket).filter(k => st.crops[k] && !!st.crops[k].mushroom === shade && fits(k)), decor = Object.keys(st.basket).filter(k => !st.crops[k]);
+            box.innerHTML = `<h3>An empty patch</h3>${curArea().about ? `<p class="muted g-small">${face(curArea().owner, '', 16)} ${esc(curArea().about)}</p>` : ''}${seeds.length ? `<div class="g-small muted">Plant</div><div class="g-row">${seeds.map(k =>
+                `<button type="button" class="na-btn" data-do="plant" data-id="${k}"${inSeason(k) ? ` title="In season: grows ${Math.round(st.season.grow * 100)}% faster"` : ''}>${cropImg(k)} ${esc(st.crops[k].name)} ×${st.basket[k]}${inSeason(k) ? ` <span class="g-season">${st.season.emoji}</span>` : ''}</button>`).join('')}</div>
+                ${seeds.some(inSeason) ? `<p class="muted g-small">${st.season.emoji} In season this ${esc(st.season.name)}: grows ${Math.round(st.season.grow * 100)}% faster, and orders for it pay more.</p>` : ''}` : ''}
                 ${decor.length ? `<div class="g-small muted">Place</div><div class="g-row">${decor.map(k =>
                 `<button type="button" class="na-btn" data-do="place" data-id="${k}" title="${esc((st.decor_effect || {})[k] || '')}">${prizePic(k)} ${esc(prizeOf(k).name)}</button>`).join('')}</div>
                 <p class="muted g-small">A decoration helps the 8 patches around it.</p>` : ''}
-                ${!seeds.length && !decor.length ? '<p class="muted">Your basket is empty. The Sauce-o-Matic gives out seeds and decorations.</p>' : ''}`;
+                ${!seeds.length && !decor.length ? (shade ? '<p class="muted">No spores in the basket. Search the forest floor (🍄 The gloomy forest, below) once a day.</p>' : only.length ? '<p class="muted">Nothing in the basket grows here yet.</p>' : '<p class="muted">Your basket is empty. The Sauce-o-Matic gives out seeds and decorations.</p>') : ''}`;
             return;
         }
         if (t.kind === 'decor') {
@@ -1219,9 +1433,12 @@
                 <button type="button" class="na-btn" data-do="remove">Back to the basket</button></div>`;
             return;
         }
-        box.innerHTML = `<h3>${cropImg(t.seed, 22)} ${esc(t.name)}</h3>${t.variant ? `<p class="muted g-small">A mutation's seed: it comes out as itself
+        box.innerHTML = `<h3>${cropImg(t.seed, 22)} ${esc(t.name)}${inSeason(t.seed) ? ` <span class="g-season" title="In season: grows faster">${st.season.emoji}</span>` : ''}</h3>${t.variant ? `<p class="muted g-small">A mutation's seed: it comes out as itself
             ${Math.round(st.keep[st.almanac.find(a => a.id === t.variant)?.rare ? 'rare' : 'common'] * 100)}% of the time (with its seed back), otherwise as an ordinary ${esc(prizeOf(st.crops[t.seed].base).name.replace(/ seeds$/, '').toLowerCase())}.</p>` : ''}
             ${(t.near || []).length ? `<div class="g-near"><span class="muted g-small">Helped by</span>${t.near.map(d => `<span class="g-chip" title="${esc((st.decor_effect || {})[d] || '')}">${prizePic(d, 18)} ${esc(prizeOf(d).name)}</span>`).join('')}</div>` : ''}
+            ${t.mood ? `<p class="g-small g-mood ${t.mood}">${(st.moods || {})[t.mood] || ''} <b>${t.mood === 'happy' ? 'Happy' : t.mood === 'sulky' ? 'Sulky' : 'Content'}</b>${(t.mood_why || []).length ? ': ' + esc(t.mood_why.join('; ')) + '.' : '.'}
+                <span class="muted">${t.mood === 'happy' ? `A happy plant gives +${st.mood_effect.compost} compost and sometimes a second crop.` : t.mood === 'sulky' ? `A sulky one gives ${st.mood_effect.compost} less compost.` : 'Good neighbours, fresh water and company make plants happy.'}</span></p>` : ''}
+            ${pals(t.seed) ? `<p class="g-small g-pals">${pals(t.seed)}</p>` : ''}
             ${(t.flowers || []).length ? `<div class="g-near"><span class="muted g-small">Flowers beside it</span>${t.flowers.map(f => `<span class="g-chip" title="${f === 'seed_marigold' ? 'Pollinates (mutations a little likelier) and keeps the pests off (a chance of a second crop)' : 'Pollinates: mutations a little likelier'}">${cropImg(f, 18)} ${esc(st.crops[f].name)}</span>`).join('')}</div>` : ''}<div id="gLive"></div>`;
         paintTileLive();
     }
@@ -1276,13 +1493,13 @@
         const everyone = [...crewHere.map(x => ({ ...x, on: true })), ...shed.map(x => ({ ...x, on: false }))];
         if (!everyone.some(x => x.id === gardPick)) gardPick = '';
         const chip = (x) => `<button type="button" class="g-gchip${x.on ? '' : ' resting'}${gardPick === x.id ? ' on' : ''}" data-gpick="${x.id}"
-            title="${esc(prizeOf(x.id).name)}" aria-pressed="${gardPick === x.id}"><span class="e">${prizeOf(x.id).emoji}</span><small>${esc(prizeOf(x.id).name.replace(/^(your|the|a|mr\.|sir) /i, '').split(/[ ,]/)[0])}</small></button>`;
+            title="${esc(prizeOf(x.id).name)}" aria-pressed="${gardPick === x.id}"><span class="e">${gardenerImg(x.id)}</span><small>${esc(prizeOf(x.id).name.replace(/^(your|the|a|mr\.|sir) /i, '').split(/[ ,]/)[0])}</small></button>`;
         const pick = everyone.find(x => x.id === gardPick), full = crewHere.length >= st.crew_max;
         $('gGardeners').innerHTML = everyone.length || elsewhere.length
             ? `<div class="g-crewrow"><small class="muted" title="Each gardener helps only the place they work in, one place at a time.">${place.emoji} ${esc(place.name)} · at work ${crewHere.length} of ${st.crew_max}</small><div>${crewHere.map(x => chip({ ...x, on: true })).join('') || '<span class="muted g-small">Nobody works here yet: bring someone from the shed.</span>'}</div></div>
                ${elsewhere.length ? `<p class="muted g-small">🗺️ Working elsewhere<br>${elsewhere.join('<br>')}</p>` : ''}
                <div class="g-shedhouse" aria-label="The shed"><div class="g-shedroof"></div><div class="g-shedwall">${shed.length ? shed.map(x => chip({ ...x, on: false })).join('') : '<span class="g-shedempty">empty</span>'}</div></div>
-               ${pick ? `<div class="g-gpick"><b>${prizeOf(pick.id).emoji} ${esc(prizeOf(pick.id).name)}</b><span class="muted">${esc(pick.about)}</span>
+               ${pick ? `<div class="g-gpick"><b>${gardenerImg(pick.id, 20)} ${esc(prizeOf(pick.id).name)}</b><span class="muted">${esc(pick.about)}</span>
                  <div><button type="button" class="na-btn g-crew" data-crew="${pick.id}" data-on="${pick.on ? '' : '1'}" ${!pick.on && full ? 'disabled' : ''}>${pick.on ? '🛖 Send to the shed' : `🌱 Bring to work here`}</button>
                  ${pick.id === 'gardener_mine' ? '<button type="button" class="na-btn g-crew" data-maker="1">✏️ Dress up</button>' : ''}</div>
                  ${!pick.on && full ? '<small class="muted">The crew here is full: send one to the shed first.</small>' : ''}</div>`
@@ -1294,6 +1511,9 @@
         paintCottage();
         paintKitchen();
         paintVillage();
+        paintForest();
+        paintLab();
+        paintTales();
         paintCrafts();
         paintFair();
         paintBadges();
@@ -1301,6 +1521,12 @@
     }
     // 🏡 The cottage: the stage being built, its builder's order, the last scene between Il Dattore and Pantaleone
     const WHO = { 'Il Dattore': '🔬', 'Pantaleone': '💰' };
+    // 🏘️ The village's own portraits (static/img/tomato/people, drawn by `manage.py gardener_portraits` from the sprites
+    // above): a face in place of the emoji wherever a neighbour or the cottage's visitors appear
+    const FACES = new Set(['rosa', 'pepper', 'mirela', 'corvin', 'lyuba', 'dattore', 'pantaleone']);
+    const FACE_OF = { 'Il Dattore': 'dattore', 'Pantaleone': 'pantaleone' };
+    const face = (who, emoji, size = 32) => FACES.has(who)
+        ? `<img class="g-face" src="/static/img/tomato/people/${who}.png" width="${size}" height="${size}" alt="">` : esc(emoji || '');
     function paintCottage() {
         const hs = st.house, box = $('gCottage');
         if (!hs || !box) return;
@@ -1334,7 +1560,7 @@
         const fresh = lines.length && String(sc.at) !== seen;
         box.innerHTML = `${head}${body}
             ${lines.length ? `<details class="g-scene"${fresh ? ' open' : ''}><summary>💬 ${esc(hs.builder)} and ${esc(hs.banker)}${fresh ? ' <span class="g-new">new</span>' : ''}</summary>
-                <div>${lines.map(l => `<p><span class="who">${WHO[l.who] || '🗨️'} ${esc(l.who)}</span> ${esc(l.text)}</p>`).join('')}</div></details>` : ''}`;
+                <div>${lines.map(l => `<p><span class="who">${FACE_OF[l.who] ? face(FACE_OF[l.who], '', 22) : WHO[l.who] || '🗨️'} ${esc(l.who)}</span> ${esc(l.text)}</p>`).join('')}</div></details>` : ''}`;
         const d = box.querySelector('.g-scene');
         if (d) d.addEventListener('toggle', () => { try { localStorage.setItem('na-cottage-scene', String(sc.at)); } catch (e) { /* this page only */ } });
     }
@@ -1476,7 +1702,7 @@
     // 🏘️ The neighbours (mainapp/tomato_village.py): today's visitor, friendship, gifts, letters
     function giftOptions() {
         const out = [];
-        Object.entries(st.shelf || {}).forEach(([k, n]) => out.push({ v: `crop:${k}`, t: `${k === 'seed_tomato' ? '🍅' : prizeOf(k).emoji} ${prizeOf(k).name.replace(/ seeds$/, '')} (shelf, ${n})` }));
+        Object.entries(st.shelf || {}).forEach(([k, n]) => out.push({ v: `crop:${k}`, t: `${k === 'seed_tomato' ? '🍅' : prizeOf(k).emoji} ${prizeOf(k).name.replace(/ (seeds|spores)$/, '')} (shelf, ${n})` }));
         ((st.kitchen || {}).pantry || []).forEach(d => out.push({ v: `dish:${d.id}`, t: `${d.emoji} ${d.name} (pantry, ${d.n})` }));
         if ((st.bouquets || []).length) out.push({ v: 'bouquet:bouquet', t: `💐 “${st.bouquets[0].name}” ${'★'.repeat(st.bouquets[0].charm || 1)} (vase, ${st.bouquets.length})` });
         (st.almanac || []).forEach(a => { const n = (st.basket || {})['seed_' + a.id]; if (n) out.push({ v: `mutation:${a.id}`, t: `${a.emoji} ${a.name} seed (${n})` }); });
@@ -1495,11 +1721,11 @@
         $('gLetterCount').textContent = v.unread ? `💌 ${v.unread} new letter${v.unread > 1 ? 's' : ''}` : '';
         const hearts = (p) => heartsRow(p.hearts, p.max);
         const vis = v.visitor, gifts = giftOptions();
-        let html = vis ? `<div class="g-visitor${vis.done ? ' done' : ''}"><span class="e">${vis.emoji}</span><div><b>${esc(vis.name)} is here.</b>
+        let html = vis ? `<div class="g-visitor${vis.done ? ' done' : ''}"><span class="e">${face(vis.who, vis.emoji, 44)}</span><div><b>${esc(vis.name)} is here.</b>
                 <small>${esc(vis.hello)}</small><small class="muted">${vis.done ? 'You helped today. ❤️' : `Asks for: ${esc(vis.wants)}.`}</small></div>
                 ${!vis.done ? `<button type="button" class="na-btn na-primary" data-village="help" ${canGive(vis) ? '' : 'disabled title="You don\'t have it yet"'}>Give it</button>` : ''}</div>`
             : '<p class="muted g-small">Nobody has dropped by yet today.</p>';
-        html += `<div class="g-people">${v.people.map(p => `<div class="g-person"><span class="e">${p.emoji}</span><div class="g-person-main">
+        html += `<div class="g-people">${v.people.map(p => `<div class="g-person"><span class="e">${face(p.id, p.emoji, 40)}</span><div class="g-person-main">
                 <b>${esc(p.name)}</b> <span class="g-hearts" title="${p.hearts} of ${p.max}">${hearts(p)}</span>
                 <small class="muted">${esc(p.about)}</small>
                 ${p.likes.length ? `<small>Likes: ${esc(p.likes.join(', '))}</small>` : ''}${p.dislikes.length ? `<small>Not keen on: ${esc(p.dislikes.join(', '))}</small>` : ''}
@@ -1510,12 +1736,108 @@
                 ${p.next_letter ? `<small class="muted">A letter at ${p.next_letter} hearts.</small>` : ''}
                 ${p.perk ? `<small class="g-perk${p.helping ? ' on' : ''}">${p.helping ? '🤝 Helping:' : `🤝 At ${p.friend_at} hearts:`} ${esc(p.perk)}</small>` : ''}</div></div>`).join('')}</div>`;
         if ((v.letters || []).length) html += `<details class="g-letters"${v.unread ? ' open' : ''} data-letters><summary>💌 Letters (${v.letters.length})</summary>
-            ${v.letters.map(l => `<div class="g-letter"><b>${l.emoji} ${esc(l.title)}</b> <small class="muted">from ${esc(l.name)}</small><p>${esc(l.text)}</p></div>`).join('')}</details>`;
+            ${v.letters.map(l => `<div class="g-letter"><b>${face(l.who, l.emoji, 20)} ${esc(l.title)}</b> <small class="muted">from ${esc(l.name)}</small><p>${esc(l.text)}</p></div>`).join('')}</details>`;
         box.innerHTML = html;
         const letters = box.querySelector('[data-letters]');
         if (letters && v.unread) letters.addEventListener('toggle', () => { if (letters.open) call({ action: 'read_letters' }).then(take).catch(() => {}); }, { once: true });
         if (letters && v.unread && letters.open) call({ action: 'read_letters' }).then(s => { st.village = s.village; $('gLetterCount').textContent = ''; }).catch(() => {});
     }
+    // 🍄 The gloomy forest (mainapp/tomato_forest.py): foraging, and the dragon's daily wish
+    function paintForest() {
+        const box = $('gForest'), f = st.forest || {};
+        const sec = box && box.closest('section');
+        if (!box || !sec) return;
+        sec.hidden = !f.open;
+        if (!f.open) return;
+        const pips = Array.from({ length: f.max }, (_, i) => `<span class="g-ember${i < f.mood ? ' on' : ''}"></span>`).join('');
+        const gifts = giftOptions().filter(o => !o.v.startsWith('mutation:'));
+        const wants = f.ask, ready = wants && canGive({ ...wants, kind: wants.kind });
+        let html = `<div class="g-forage"><button type="button" class="na-btn" data-forest="forage" ${f.can_forage ? '' : 'disabled'}>🍄 ${f.can_forage ? 'Search the forest floor' : 'Searched today'}</button>
+            <small class="muted">Spores, once a day. Mushrooms grow only in the forest (the 🍄 tab above the garden).</small></div>`;
+        if (f.awake) {
+            html += `<div class="g-dragon awake"><span class="e">${gardenerImg('gardener_dragon', 30)}</span><div><b>Smoulder is your friend.</b>
+                <small class="muted">It lives in the shed now. Put it to work, and once a day it breathes on the pot: whatever is cooking is ready at once.</small></div></div>`;
+        } else {
+            html += `<div class="g-dragon"><span class="e">🐉</span><div class="g-person-main"><b>The dragon</b>
+                <span class="g-embers" title="${f.mood} of ${f.max}">${pips} <small class="muted">${esc(f.mood_name)}</small></span>
+                ${f.said ? `<small><i>${esc(f.said)}</i></small>` : ''}
+                ${wants ? (wants.done ? '<small class="muted">Its wish is met for today. It sleeps, full. Come back tomorrow.</small>'
+                    : `<small>Today it wants <b>${esc(wants.what)}</b>.${ready ? '' : ' <span class="muted">(You don\'t have it yet.)</span>'}</small>
+                       ${gifts.length ? `<div class="g-giftrow"><select data-dragon-gift>${gifts.map(o => `<option value="${o.v}"${o.v === `${wants.kind}:${wants.id}` || (wants.kind === 'bouquet' && o.v.startsWith('bouquet')) ? ' selected' : ''}>${esc(o.t)}</option>`).join('')}</select>
+                       <button type="button" class="na-btn" data-forest="offer">🐉 Offer</button></div>` : '<small class="muted">Nothing to offer yet: harvest, cook or arrange something.</small>'}
+                       <small class="muted">The right thing lifts its mood a step; anything else it eats anyway, crossly (a step down). At ${f.max}, it wakes up for good.</small>`)
+                : '<small class="muted">Fast asleep.</small>'}</div></div>`;
+        }
+        box.innerHTML = html;
+    }
+    // 📜 Story orders (mainapp/tomato_tales.py): a neighbour's small story, three chapters, one order each
+    function paintTales() {
+        const box = $('gTales'), t = st.tales;
+        if (!box || !t) return;
+        $('gTalesNote').textContent = `${t.done.length} of ${t.total} told`;
+        let html = '';
+        if (t.now) {
+            const n = t.now, all = n.needs.every(x => x.have);
+            html += `<div class="g-tale"><div class="g-tale-head"><span class="e">${face(n.who, n.emoji, 40)}</span><div><b>${esc(n.title)}</b>
+                <small class="muted">${esc(n.name)} · chapter ${n.chapter} of ${n.chapters}</small></div></div>
+                <div class="g-tale-pips">${Array.from({ length: n.chapters }, (_, i) => `<i class="${i < n.chapter - 1 ? 'done' : i === n.chapter - 1 ? 'now' : ''}"></i>`).join('')}</div>`;
+            if (n.waiting) html += '<p class="muted g-small">That chapter is done. The next one starts tomorrow: a story needs a little time to happen.</p>';
+            else html += `<p class="g-tale-said"><i>${esc(n.said)}</i></p>
+                <ul class="g-tale-needs">${n.needs.map(x => `<li class="${x.have ? 'ok' : ''}">${x.have ? '✓' : '○'} ${x.kind === 'crop' ? cropImg(x.id, 16) + ' ' : x.kind === 'bouquet' ? '💐 ' : '🍲 '}${esc(x.what)}</li>`).join('')}</ul>
+                <button type="button" class="na-btn" data-tale="give" ${all ? '' : 'disabled'}>📜 Hand it over</button>
+                ${all ? '' : '<small class="muted"> Crops from the shelf, dishes from the pantry, bouquets from the vase. No hurry: it waits.</small>'}`;
+            html += '</div>';
+        } else {
+            html += `<p class="muted g-small">Once a neighbour likes you a little (${t.start_hearts} hearts), they'll ask a favour that turns into a story: three chapters, one order each.${t.done.length >= t.total ? ' You\'ve heard them all.' : ''}</p>`;
+        }
+        if (t.done.length) html += `<details class="g-tale-done"><summary>Told (${t.done.length})</summary>${t.done.map(d =>
+            `<p class="g-small"><b>${face(d.who, d.emoji, 20)} ${esc(d.title)}</b> <span class="muted">${esc(d.ending)}</span></p>`).join('')}</details>`;
+        box.innerHTML = html;
+    }
+    $('gTales')?.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-tale]');
+        if (!b) return;
+        b.disabled = true;
+        try { take(await call({ action: 'tale_give' })); }
+        catch (err) { if (window.NADialog) NADialog.alert(err.message); b.disabled = false; }
+    });
+    // 🧪 Il Dattore's experiment field (mainapp/tomato_lab.py): his journal of crosses
+    function paintLab() {
+        const box = $('gLab'), l = st.lab || {};
+        const sec = box && box.closest('section');
+        if (!box || !sec) return;
+        sec.hidden = !l.open;
+        if (!l.open) return;
+        const name = id => (st.crops[id] || {}).name || id;
+        const found = (l.hybrids || []).filter(h => h.found);
+        $('gLabNote').textContent = `${found.length} of ${(l.hybrids || []).length} hybrids found`;
+        let html = `<p class="muted g-small">Plant two different crops side by side in the experiment field (the 🧪 tab above the garden):
+            up, down, left or right. When one is harvested, Il Dattore crosses it with its neighbours. A pair that works gives a new
+            seed about half the time. Some pairs never work, and now and then something goes bang.</p><ul class="g-lab-list">`;
+        (l.hybrids || []).forEach(h => {
+            html += h.found
+                ? `<li><span class="e">${cropImg(h.id, 26)}</span><div><b>${esc(h.name)}</b>
+                    <small class="muted">${cropImg(h.parents[0], 14)} ${esc(name(h.parents[0]))} × ${cropImg(h.parents[1], 14)} ${esc(name(h.parents[1]))} · made ${h.made}</small>
+                    <small>${esc(h.about)}</small></div></li>`
+                : `<li class="unknown"><span class="e">❔</span><div><b>???</b><small class="muted">Not found yet</small></div></li>`;
+        });
+        html += '</ul>';
+        if ((l.dead_ends || []).length) html += `<details class="g-lab-dead"><summary>✗ Dead ends (${l.dead_ends.length})</summary><small class="muted">${
+            l.dead_ends.map(([a, b]) => `${esc(name(a))} × ${esc(name(b))}`).join(' · ')}</small></details>`;
+        box.innerHTML = html;
+    }
+    $('gForest')?.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-forest]');
+        if (!b) return;
+        b.disabled = true;
+        try {
+            if (b.dataset.forest === 'forage') take(await call({ action: 'forage' }));
+            else {
+                const [kind, item] = (b.parentElement.querySelector('select').value || ':').split(':');
+                take(await call({ action: 'dragon', kind, item }));
+            }
+        } catch (err) { if (window.NADialog) NADialog.alert(err.message); b.disabled = false; }
+    });
     $('gVillage')?.addEventListener('click', async (e) => {
         const b = e.target.closest('[data-village]');
         if (!b) return;
@@ -1786,7 +2108,7 @@
         const when = f.open ? (f.days_left ? `Judging on Sunday, in ${f.days_left} day${f.days_left > 1 ? 's' : ''}.` : 'Judging today!') : 'This week is judged: the next fair opens on Monday.';
         let html = `<p class="muted g-small">${when}</p>`;
         if (f.theme) html += `<div class="g-theme"><b>${f.theme.emoji} This month: ${esc(f.theme.name)}</b><small class="muted">Entries that fit score +${f.theme.bonus}: ${f.theme.likes.map(esc).join(', ')}.</small></div>`;
-        html += `<div class="g-judges">${f.judges.map(j => `<div class="g-judge"><b>${j.emoji} ${esc(j.name)}</b> <span class="g-hearts" title="${j.hearts} of 10 hearts">${heartsRow(j.hearts, 10)}</span>
+        html += `<div class="g-judges">${f.judges.map(j => `<div class="g-judge"><b>${face(j.id, j.emoji, 22)} ${esc(j.name)}</b> <span class="g-hearts" title="${j.hearts} of 10 hearts">${heartsRow(j.hearts, 10)}</span>
             <small>${j.likes.length ? `Likes ${j.likes.map(esc).join(', ')}.` : '<span class="muted">Their taste is a mystery: give them things, or make friends.</span>'}${j.dislikes.length ? ` <span class="muted">Not ${j.dislikes.map(esc).join(', ')}.</span>` : ''}</small></div>`).join('')}</div>`;
         html += `<div class="g-contests">${f.contests.map(c => {
             const opts = fairOptions(c.id);
