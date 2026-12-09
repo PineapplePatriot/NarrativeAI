@@ -1758,7 +1758,9 @@
                 <small>${esc(vis.hello)}</small><small class="muted">${vis.done ? 'You helped today. ❤️' : `Asks for: ${esc(vis.wants)}.`}</small></div>
                 ${!vis.done ? `<button type="button" class="na-btn na-primary" data-village="help" ${canGive(vis) ? '' : 'disabled title="You don\'t have it yet"'}>Give it</button>` : ''}</div>`
             : '<p class="muted g-small">Nobody has dropped by yet today.</p>';
-        html += `<div class="g-people">${v.people.map(p => `<div class="g-person"><span class="e">${face(p.id, p.emoji, 40)}</span><div class="g-person-main">
+        // at full hearts there's nothing left to win: no gifts, no likes to learn. Those friends fold into one short list
+        const close = v.people.filter(p => p.hearts >= p.max), still = v.people.filter(p => p.hearts < p.max);
+        html += `<div class="g-people">${still.map(p => `<div class="g-person"><span class="e">${face(p.id, p.emoji, 40)}</span><div class="g-person-main">
                 <b>${esc(p.name)}</b> <span class="g-hearts" title="${p.hearts} of ${p.max}">${hearts(p)}</span>
                 <small class="muted">${esc(p.about)}</small>
                 ${p.likes.length ? `<small>Likes: ${esc(p.likes.join(', '))}</small>` : ''}${p.dislikes.length ? `<small>Not keen on: ${esc(p.dislikes.join(', '))}</small>` : ''}
@@ -1768,6 +1770,8 @@
                     : '<small class="muted">Nothing to give yet: harvest, cook or arrange something.</small>'}
                 ${p.next_letter ? `<small class="muted">A letter at ${p.next_letter} hearts.</small>` : ''}
                 ${p.perk ? `<small class="g-perk${p.helping ? ' on' : ''}">${p.helping ? '🤝 Helping:' : `🤝 At ${p.friend_at} hearts:`} ${esc(p.perk)}</small>` : ''}</div></div>`).join('')}</div>`;
+        if (close.length) html += `<div class="g-friends"><b>❤️ Best friends</b>${close.map(p => `<div class="g-friend">${face(p.id, p.emoji, 28)}
+                <span><b>${esc(p.name)}</b>${p.perk ? ` <small class="g-perk on">${esc(p.perk)}</small>` : ''}</span></div>`).join('')}</div>`;
         if ((v.letters || []).length) html += `<details class="g-letters"${v.unread ? ' open' : ''} data-letters><summary>💌 Letters (${v.letters.length})</summary>
             ${v.letters.map(l => `<div class="g-letter"><b>${face(l.who, l.emoji, 20)} ${esc(l.title)}</b> <small class="muted">from ${esc(l.name)}</small><p>${esc(l.text)}</p></div>`).join('')}</details>`;
         box.innerHTML = html;
