@@ -187,11 +187,16 @@ def _start(g, m):
     """A new stage: Il Dattore buys its seeds (Pantaleone pays) and pins its order to the board."""
     h, stage = _house(g), current(g)
     h["have"], h["started"], h["building_until"] = {k: 0 for k in stage["needs"]}, int(G._now()), 0
-    for seed, n in stage["needs"].items():
+    seeds = {k: n for k, n in stage["needs"].items() if not G.CROPS.get(k, {}).get("product")}
+    made = {k: n for k, n in stage["needs"].items() if k not in seeds}  # 🍯 flour and honey are made, not bought as seeds
+    for seed, n in seeds.items():
         m["items"][seed] = m["items"].get(seed, 0) + n
-    if stage["needs"]:
+    if seeds:
         G._log(g, f"🏡 {BUILDER} bought seeds for the {stage['name'].lower()} with {BANKER}'s money: "
-                  f"{G.describe(stage['needs'])}. They're in the basket.")
+                  f"{G.describe(seeds)}. They're in the basket.")
+    if made:
+        G._log(g, f"🏡 “{stage['name']}” also needs what no shop sells, so you'll make it yourself: {G.describe(made)}. "
+                  "Flour comes from the mill, honey from the bees.")
 
 
 def tick(g, m):
@@ -199,6 +204,8 @@ def tick(g, m):
     if not ENABLED:
         return
     h = _house(g)
+    for k in [k for k in m["items"] if G.CROPS.get(k, {}).get("product")]:  # an old slip: products never go in the basket
+        m["items"].pop(k)
     if "begun" not in h:
         h["begun"] = int(G._now())
         _scene(g, "intro")

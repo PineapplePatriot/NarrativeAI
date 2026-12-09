@@ -276,3 +276,19 @@ class MiniGameAndFriendTests(SimpleTestCase):
         m = {"items": {}, "earned": 0}
         F.judge(g, m, week)
         self.assertGreaterEqual(g["village"]["hearts"].get(panel[0], 0), 1)
+
+
+class BakeryStageBasketTests(SimpleTestCase):
+    def test_flour_and_honey_are_never_bought_as_seeds_and_old_ones_leave_the_basket(self):
+        from mainapp import tomato_house as H
+        g = {"tiles": {}, "shelf": {}, "log": [], "almanac": {}, "harvests": 0, "orders": [],
+             "house": {"stage": H.CHAPTER_THREE, "begun": 1, "have": {}, "started": 0, "building_until": 0}}
+        m = {"compost": 0, "items": {"flour": 4, "honey": 2, "seed_tomato": 1}}
+        H.tick(g, m)  # the old slip is tidied away
+        self.assertNotIn("flour", m["items"])
+        self.assertNotIn("honey", m["items"])
+        self.assertEqual(m["items"]["seed_tomato"], 1)
+        H._start(g, m)
+        self.assertNotIn("flour", m["items"])
+        self.assertNotIn("honey", m["items"])
+        self.assertIn("mill", g["log"][0]["text"])

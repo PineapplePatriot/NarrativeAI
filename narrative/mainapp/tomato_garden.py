@@ -1002,7 +1002,7 @@ def act(user, body):
         if action == "plant":
             if tile:
                 raise ValueError("Something is already there.")
-            if pid not in CROPS or not m["items"].get(pid):
+            if pid not in CROPS or CROPS[pid].get("product") or not m["items"].get(pid):
                 raise ValueError("You have no seeds of that kind. The Sauce-o-Matic does.")
             season = CROPS[pid].get("season")
             if season and timezone.localdate().month not in season:  # ❄️ snowdrops: winter only
@@ -1068,7 +1068,7 @@ def public(score):
         else:
             item["id"] = t.get("id")
         tiles.append(item)
-    basket = {pid: n for pid, n in m["items"].items() if pid in CROPS and n > 0}
+    basket = {pid: n for pid, n in m["items"].items() if pid in CROPS and not CROPS[pid].get("product") and n > 0}
     basket.update({pid: m["items"][pid] - placed(g, pid) for pid in DECOR if m["items"].get(pid, 0) - placed(g, pid) > 0})
     from mainapp import tomato_house as H, tomato_kitchen as K, tomato_village as V, tomato_crafts as C, tomato_fair as F
     crafts = C.public(g)
