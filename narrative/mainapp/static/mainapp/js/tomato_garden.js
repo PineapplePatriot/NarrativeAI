@@ -106,7 +106,8 @@
     function gardenerImg(id, size = 26) {  // 🧑‍🌾 a gardener as they look in the garden (their own sprite, feet and all)
         if (!ART[id]) return prizeOf(id).emoji;
         const key = id === 'gardener_mine' ? mineKey : id;
-        if (!iconCache[key]) iconCache[key] = sprite(key, [...ART[id], ...((LEGS[id] || [])[0] || [])]).toDataURL();
+        // (its own cache name: the body alone is cached under the plain key, and must stay legless for the walkers)
+        if (!iconCache[key]) iconCache[key] = sprite(key + ':icon', [...ART[id], ...((LEGS[id] || [])[0] || [])]).toDataURL();
         return `<img class="g-ci g-gi" src="${iconCache[key]}" height="${size}" alt="">`;
     }
     const ART = {
@@ -609,6 +610,31 @@
             drag: ['Unhand me! I am mid-calculation!', 'Put me down, or I put you in a jar.', 'Fascinating. And unacceptable.'],
             drop: ['Fine. This spot has interesting soil.', 'I will be logging this incident.', 'Rude. Efficient, but rude.'],
         },
+        visitor_rosa: {
+            pet: ['Grazie, cara!', 'An encore? For you, always.', 'Mind the hair. It took an hour.', 'Ah, my public adores me.'],
+            drag: ['I am not a prop!', 'Careful! The voice!', 'Ooh, a dramatic exit.'],
+            drop: ['A new stage. Acceptable.', 'Better acoustics here.', 'And… scene.'],
+        },
+        visitor_pepper: {
+            pet: ['Hmph.', 'Don’t make a habit of it.', 'Fine. One more. Then leave me be.', 'Last time someone did that was 1997.'],
+            drag: ['Put me down. The bees are watching.', 'Oi!', 'I’m too old to fly, you menace.'],
+            drop: ['Hmph. Fine spot.', 'Close enough to the clover.', 'Don’t do that again.'],
+        },
+        visitor_mirela: {
+            pet: ['Aw! Now you’ve got flour on you.', 'Hee, that tickles!', '*hums happily*', 'You’re sweeter than my buns.'],
+            drag: ['Whoa! Mind the flour!', 'Wheee! Like kneading, but I’m the dough!', 'My apron!'],
+            drop: ['Oh, nice and warm here.', 'Right, back to it!', 'Smells like bread over here.'],
+        },
+        visitor_corvin: {
+            pet: ['Caw. Most kind.', 'Mind the plumage, there’s a good chap.', 'Splendid. Simply splendid.', 'A compliment by hand. How novel.'],
+            drag: ['Unhand me! Caw!', 'I can fly, you know.', 'Most irregular. Caw.'],
+            drop: ['A fine vantage point.', 'Anything shiny around here?', 'Thank you. I think.'],
+        },
+        visitor_lyuba: {
+            pet: ['Ah, a good child.', 'You’re too thin. Eat something.', 'Enough fuss. Go and eat.', 'Such warm hands. Soup weather.'],
+            drag: ['Put me down, I’m not a sack of potatoes!', 'My back! My back!', 'In my day we asked first.'],
+            drop: ['Fine. I sit here now.', 'Bring me a chair next time.', 'Hm. Good soil. For beetroot.'],
+        },
         visitor_pantaleone: {
             pet: ['That is not in the contract.', 'A pat is free. A second costs a tomato.', 'How… familiar of you.',
                   'Please do not crease the jacket.', 'I will add this to your goodwill account.', 'Mm. Noted, and appreciated. Slightly.'],
@@ -656,6 +682,9 @@
                    'I came for an audit. I stayed for the pie.'],
         },
     };
+    // whose words: the neighbours and the cottage's visitors say their name in their bubble (gardeners are yours already)
+    const CALLED = { visitor_dattore: 'Il Dattore', visitor_pantaleone: 'Pantaleone', visitor_rosa: 'Signora Rosa', visitor_pepper: 'Old Man Pepper',
+        visitor_mirela: 'Mirela', visitor_corvin: 'Sir Corvin', visitor_lyuba: 'Nonna Lyuba' };
     const pick = a => a[Math.floor(Math.random() * a.length)];
     function sayLine(w, kind) {  // a line of this kind for this one, or the plain default
         const own = (SAY[w.id] || {})[kind];
@@ -1213,7 +1242,7 @@
         });
         // speech bubbles, in normal-size text
         g.setTransform(1, 0, 0, 1, 0, 0);
-        walkers.forEach(w => { if (w.sayFor > 0) bubble(w.say, w.x * S, (w.y - 30) * S); });
+        walkers.forEach(w => { if (w.sayFor > 0) bubble((CALLED[w.id] ? CALLED[w.id] + ': ' : '') + w.say, w.x * S, (w.y - 30) * S); });
         if (bulba.sayFor > 0) bubble(bulba.say, (bulba.x + 6) * S + 60, (bulba.y - 4) * S);
         $('gClock').textContent = `${night > .3 ? '🌙' : h < 7 ? '🌅' : h >= 18 ? '🌇' : '☀️'} ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${st && st.season ? ` · ${st.season.emoji} ${st.season.name}` : ''}`;
     }
