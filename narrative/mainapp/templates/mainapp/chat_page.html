@@ -8,7 +8,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Narrative AI - Chat with {{character.name}}</title>
-    <link rel="stylesheet" href="{% static 'mainapp/css/chat_page.css' %}?v=56">
+    <link rel="stylesheet" href="{% static 'mainapp/css/chat_page.css' %}?v=58">
     <link rel="stylesheet" href="{% static 'mainapp/css/tracker_looks.css' %}?v=4">
     <link rel="stylesheet" href="{% static 'mainapp/css/chat_skins.css' %}?v=5">
     {% if look %}{% if look_fonts %}<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="{{ look_fonts }}">{% endif %}
@@ -289,6 +289,14 @@
                                 <button type="button" class="tool-action-btn" id="personaReset">Use my usual persona</button>
                                 <button type="button" class="tool-action-btn" id="personaMakeUsual" title="Saves it to your profile, so every chat without its own persona uses it">Make this my usual persona</button>
                             </div>
+                            <div class="persona-pics" id="personaPics"{% if not chat_persona.name %} hidden{% endif %}>
+                                <span class="tool-sublabel">🖼️ Pictures of you in this chat <small>(the small one by your messages, and the big one by the story in your mood: a mood without a picture shows the neutral one)</small></span>
+                                <div class="pp-grid" id="ppGrid"></div>
+                                <small class="pp-note" id="ppNote">📤 upload your own · ✨ the AI draws it (neutral from your description above, the rest from the neutral picture)</small>
+                                <button type="button" class="link-btn" id="personaToStory"{% if story_persona_is_this %} hidden{% endif %} title="Every new chat with {{ character.name }} starts as this persona, with these pictures (you can still change them per chat)">Start new chats with {{ character.name }} as this persona</button>
+                                <input type="file" id="ppFile" accept="image/*" hidden>
+                            </div>
+                            {{ chat_persona_pics|json_script:"ppData" }}
                         </form>
                         <span class="tool-sublabel">💞 Relationship matrix <small>(how everyone feels about each other, moved by what happens)</small></span>
                         <div class="chip-row"><button type="button" class="tool-action-btn" id="relOpen">💞 Open the matrix</button></div>

@@ -2004,6 +2004,88 @@ branchModal.addEventListener('click', (e) => { if (e.target === branchModal) clo
         // 🧩 the same seven-part persona as the profile's, for this chat too
         if (!form.hidden && window.PersonaParts) PersonaParts.attach(document.getElementById('personaDesc'), { remember: 'na-chat-persona-parts', inputClass: 'tool-input' });
     };
+    // 🖼️ This chat persona's pictures: the small one by their messages, and one per mood for the side panel
+    const MOODS = ['neutral', 'happy', 'sad', 'angry', 'surprised', 'scared', 'confused', 'calm', 'scheming'];
+    const LABEL = { avatar: 'By messages', neutral: 'Neutral' };
+    let pics = { pictures: {}, avatar: '', legacy: '' };
+    try { pics = JSON.parse(document.getElementById('ppData').textContent) || pics; } catch (e) { /* none yet */ }
+    const grid = document.getElementById('ppGrid'), fileIn = document.getElementById('ppFile');
+    let busy = '', uploadFor = '';
+    const urlOf = slot => slot === 'avatar' ? pics.avatar : (pics.pictures[slot] || (slot === 'neutral' ? pics.legacy : ''));
+    const drawPics = () => {
+        if (!grid) return;
+        const hasNeutral = !!urlOf('neutral');
+        grid.innerHTML = ['avatar', ...MOODS].map(slot => {
+            const url = urlOf(slot), label = LABEL[slot] || slot[0].toUpperCase() + slot.slice(1);
+            const canMake = slot === 'neutral' || hasNeutral;
+            return `<div class="pp-tile${slot === 'avatar' ? ' round' : ''}${busy === slot ? ' busy' : ''}" data-slot="${slot}">
+                <div class="pp-pic">${url ? `<img src="${url}" alt="">` : `<span>${slot === 'avatar' && hasNeutral ? 'uses neutral' : '—'}</span>`}</div>
+                <small>${label}</small>
+                <div class="pp-btns"><button type="button" data-pp="up" title="Upload a picture">📤</button>
+                    <button type="button" data-pp="make" ${canMake ? '' : 'disabled'} title="${canMake ? 'The AI draws it' : 'Make or upload the neutral picture first'}">✨</button>
+                    ${url && !(slot === 'neutral' && !pics.pictures.neutral) ? '<button type="button" data-pp="del" title="Take it away">✕</button>' : ''}</div></div>`;
+        }).join('');
+    };
+    const showMe = (d) => {  // the side picture and the small ones by their messages follow at once
+        const cu = document.getElementById('userContainer');
+        if (cu) {
+            if (d.photo_user) {
+                let img = cu.querySelector('img.character-sprite:not(.sprite-incoming)');
+                if (!img) { img = document.createElement('img'); img.className = 'character-sprite'; cu.appendChild(img); }
+                img.src = d.photo_user; cu.style.display = 'flex'; cu.parentElement.classList.add('with-user');
+            } else { cu.style.display = 'none'; cu.parentElement.classList.remove('with-user'); }
+        }
+        window.USER_AVATAR = d.avatar || '';
+        document.querySelectorAll('.message.user > .message-avatar').forEach(el => {
+            const fresh = document.createElement(d.avatar ? 'img' : 'div');
+            fresh.className = 'message-avatar';
+            if (d.avatar) { fresh.src = d.avatar; fresh.alt = 'You'; fresh.style.objectFit = 'cover'; } else fresh.textContent = 'You';
+            el.replaceWith(fresh);
+        });
+    };
+    const post = async (body) => {
+        const resp = await fetch(window.location.href, {
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+            body: JSON.stringify(body),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data.success) throw new Error(data.error || 'Not saved.');
+        return data;
+    };
+    const setPic = async (slot, extra) => {
+        busy = slot; drawPics();
+        try {
+            const d = await post({ action: 'persona_picture_set', slot, ...extra });
+            pics = d.pics || pics; showMe(d);
+        } catch (e) { NADialog.alert(e.message || 'Could not change the picture.'); }
+        busy = ''; drawPics();
+    };
+    grid?.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-pp]'), slot = e.target.closest('[data-slot]')?.dataset.slot;
+        if (!b || !slot || busy) return;
+        if (b.dataset.pp === 'up') { uploadFor = slot; fileIn.value = ''; fileIn.click(); return; }
+        if (b.dataset.pp === 'del') { if (await NADialog.confirm('Take this picture away?', { ok: 'Take it away' })) setPic(slot, { remove: true }); return; }
+        if (urlOf(slot)) {  // ↻ a redo: what to change helps the image model
+            const note = await NADialog.prompt('Draw it again. Anything to change? (optional)', '', { ok: 'Draw it' });
+            if (note === null) return;
+            setPic(slot, { note });
+        } else setPic(slot, {});
+    });
+    fileIn?.addEventListener('change', () => {
+        const f = fileIn.files[0];
+        if (!f || !uploadFor) return;
+        if (f.size > 15 * 1024 * 1024) { NADialog.alert('That picture is over 15 MB.'); return; }
+        const r = new FileReader();
+        r.onload = () => setPic(uploadFor, { upload: r.result });
+        r.readAsDataURL(f);
+    });
+    document.getElementById('personaToStory')?.addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        try { await post({ action: 'persona_to_story' }); btn.textContent = '✓ New chats will start as this persona'; btn.disabled = true; }
+        catch (err) { NADialog.alert(err.message); }
+    });
+    drawPics();
+
     const save = async (name, description, action = 'chat_persona') => {
         try {
             const resp = await fetch(window.location.href, {
@@ -2016,6 +2098,10 @@ branchModal.addEventListener('click', (e) => { if (e.target === branchModal) clo
             const b = document.createElement('b'); b.textContent = data.name;
             line.firstChild && line.replaceChildren(b, document.createTextNode(data.persona.name ? ' (this chat only) ' : ' (your usual persona) '),
                                                   document.getElementById('personaEdit'));
+            document.getElementById('personaPics').hidden = !data.persona.name;
+            if (data.pics) { pics = data.pics; drawPics(); }
+            if ('avatar' in data) showMe(data);
+            if (action === 'chat_persona' && data.persona.name) return;  // stays open: pictures can come next
             form.hidden = true;
         } catch (e) { showChatError(e.message || 'Could not save who you are in this chat.'); }
     };

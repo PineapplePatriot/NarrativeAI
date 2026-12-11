@@ -614,11 +614,41 @@ def _history(messages, note_slot=False):
 
 
 def _user_pictured(user, chat_persona):
-    """Their persona pictures show in this chat: they have some, and the chat uses their usual persona."""
-    if not getattr(user, "persona_photo_neutral", None):
-        return False
+    """A picture of them shows in this chat: the chat's own persona has pictures, or the chat uses their usual
+    persona and that has some."""
+    from mainapp import persona_pictures
     own = (chat_persona or {}).get("name")
-    return not own or own == (user.persona_name or "")
+    if own and own != (user.persona_name or ""):
+        return bool(persona_pictures.picture(chat_persona))
+    return bool(getattr(user, "persona_photo_neutral", None))
+
+
+def _user_photo(user, chat_persona, emotion):
+    """Their picture for this mood in this chat (the chat persona's own, else the usual persona's), or None."""
+    from mainapp import persona_pictures
+    own = (chat_persona or {}).get("name")
+    if own and own != (user.persona_name or ""):
+        return persona_pictures.picture(chat_persona, emotion) or None
+    return _photo(user, "persona_photo", emotion) if getattr(user, "persona_photo_neutral", None) else None
+
+
+def _persona_pics_payload(user, chat_persona):
+    """What the page needs after the chat persona or its pictures change: the form's pictures, the side picture
+    and the small one by their messages."""
+    from mainapp import persona_pictures
+    pictured = _user_pictured(user, chat_persona)
+    return {"pics": persona_pictures.public(chat_persona),
+            "photo_user": _user_photo(user, chat_persona, "neutral") if pictured else None,
+            "avatar": _user_avatar(user, chat_persona) or ""}
+
+
+def _user_avatar(user, chat_persona):
+    """The small picture by their messages: the chat persona's, else their account picture."""
+    from mainapp import persona_pictures
+    own = (chat_persona or {}).get("name")
+    if own and own != (user.persona_name or ""):
+        return persona_pictures.avatar(chat_persona) or None
+    return user.photo.url if getattr(user, "photo", None) else None
 
 
 def _photo(character, prefix, emotion):
@@ -2057,11 +2087,52 @@ def _chat(request, slug):
                                  "polish_due": False})  # the new part is cleaned already; the rest stays
         elif action == "chat_persona":  # who the user is in this chat only; empty name = their usual persona
             name = str(data.get("name") or "").strip()[:100]
-            chat_state["persona"] = ({"name": name, "description": str(data.get("description") or "").strip()[:8000]}
+            kept = {k: v for k, v in chat_state["persona"].items() if k in ("pictures", "avatar", "photo")}  # 🎭 its pictures stay
+            chat_state["persona"] = ({**kept, "name": name, "description": str(data.get("description") or "").strip()[:8000]}
                                      if name else {})
             save_messages(messages)
             return JsonResponse({"success": True, "persona": chat_state["persona"],
-                                 "name": prompt_names(request.user, character, chat_state["persona"])["user"]})
+                                 "name": prompt_names(request.user, character, chat_state["persona"])["user"],
+                                 **_persona_pics_payload(request.user, chat_state["persona"])})
+        elif action == "persona_picture_set":  # 🎭 a picture for this chat's persona: uploaded, made, or taken away
+            from mainapp import persona_pictures as PP
+            if not PP.own(chat_state["persona"]):
+                return JsonResponse({"success": False, "error": "Save a name for who you are in this chat first."}, status=400)
+            slot = data.get("slot")
+            if slot not in (*PP.MOODS, "avatar"):
+                return JsonResponse({"success": False, "error": "Which picture?"}, status=400)
+            cost = None
+            try:
+                if data.get("remove"):
+                    path = ""
+                elif data.get("upload"):  # a data URL from the page
+                    import base64
+                    raw = str(data.get("upload"))
+                    try:
+                        blob = base64.b64decode(raw.split(",", 1)[1] if raw.startswith("data:") else raw, validate=False)
+                    except (ValueError, IndexError):
+                        raise ValueError("That file isn't a picture.")
+                    PP.check_picture(blob)
+                    path = PP.store(request.user, blob)
+                else:  # ✨ made by the image model: neutral from the words, the rest from the neutral picture
+                    path, cost = PP.make(request.user, chat_state["persona"], slot, data.get("hint") or "", data.get("note") or "")
+            except ValueError as e:
+                return JsonResponse({"success": False, "error": str(e)}, status=400)
+            except ai_client.AIError as e:
+                return JsonResponse({"success": False, "error": str(e)}, status=502)
+            chat_state["persona"] = PP.put(chat_state["persona"], slot, path)
+            if slot == "neutral" and not path:
+                chat_state["persona"].pop("photo", None)
+            save_messages(messages)
+            return JsonResponse({"success": True, "persona": chat_state["persona"], "cost": cost,
+                                 **_persona_pics_payload(request.user, chat_state["persona"])})
+        elif action == "persona_to_story":  # 🎭 new chats with this card start as this persona (pictures and all)
+            from mainapp import persona_pictures as PP
+            if not PP.own(chat_state["persona"]):
+                return JsonResponse({"success": False, "error": "Save a name for who you are in this chat first."}, status=400)
+            character.theme = {**(character.theme or {}), "story_persona": dict(chat_state["persona"])}
+            character.save(update_fields=["theme"])
+            return JsonResponse({"success": True})
         elif action == "persona_to_account":  # this chat's persona becomes their usual one (the profile's)
             name = str(data.get("name") or "").strip()[:100]
             if not name:
@@ -2393,7 +2464,7 @@ def _chat(request, slug):
                     photo_url = _photo(character, "photo", emotion_char_1)
                     photo_second = (_photo(character, "photo_second", emotion_char_2)
                                     if (character.is_mult or char_count >= 2) else None)
-                    photo_user = _photo(request.user, "persona_photo", emotion_user) if pictured_user else None
+                    photo_user = _user_photo(request.user, chat_state["persona"], emotion_user) if pictured_user else None
                     html_objects.remember(chat_state["designs"], reply)  # the first look of each kind of object
 
                     save_messages(messages)
@@ -2573,16 +2644,13 @@ def _chat(request, slug):
         photo_second = None
     # Their own picture (persona), in the mood of the last exchange
     emo_user = last_emotion_str.split("|")[2] if last_emotion_str.count("|") >= 2 else "neutral"
-    photo_user = (_photo(request.user, "persona_photo", emo_user if emo_user in SPRITE_EMOTIONS else "neutral")
+    photo_user = (_user_photo(request.user, chat_state["persona"], emo_user if emo_user in SPRITE_EMOTIONS else "neutral")
                   if _user_pictured(request.user, chat_state["persona"]) else None)
-
-    user_avatar = None
-    if hasattr(request.user, 'photo') and request.user.photo:
-        user_avatar = request.user.photo.url
+    user_avatar = _user_avatar(request.user, chat_state["persona"])  # 🎭 the chat persona's own, if it has one
 
     sync_game_trackers(messages)
     reading = translation.reading_language(request.user)  # profile → Story language: replies shown translated
-    from mainapp import outfits as outfits_mod
+    from mainapp import outfits as outfits_mod, persona_pictures as persona_pictures_mod
     context = {
         # The template shows the version on screen, and its thoughts (if the model sent any)
         "messages": [(m[0], m[1], _shown(m, reading), m[3], m[4]) + (chats.reasoning_of(m),
@@ -2633,6 +2701,9 @@ def _chat(request, slug):
                       if r["enabled"] and r["mode"] == "display"],
             "names": prompt_names(request.user, character, chat_state["persona"])},
         "chat_persona": chat_state["persona"],
+        "chat_persona_pics": persona_pictures_mod.public(chat_state["persona"]),
+        "story_persona_is_this": bool(chat_state["persona"].get("name")) and
+                                 ((character.theme or {}).get("story_persona") or {}).get("name") == chat_state["persona"].get("name"),
         "usual_persona": {"name": getattr(request.user, "persona_name", "") or "",
                           "description": getattr(request.user, "persona_description", "") or ""},
         "character": character,
