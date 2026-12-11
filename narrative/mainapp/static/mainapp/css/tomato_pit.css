@@ -78,6 +78,7 @@ body.wall-full-open { overflow: hidden; }
 .board-list li:nth-child(2)::before { content: '🥈'; opacity: 1; }
 .board-list li:nth-child(3)::before { content: '🥉'; opacity: 1; }
 .board-list .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-list .n.framed { overflow: visible; }  /* the frame's ornaments stick out on both sides */
 .board-list .w { font-variant-numeric: tabular-nums; font-weight: 600; }
 .board-list li.me { outline: 1px solid rgba(139, 92, 246, .7); background: rgba(139, 92, 246, .14); }
 

@@ -89,7 +89,8 @@ TOOLS = {
         ["medium", "items"]),
     "keepsakes": _fn(
         "note_keepsake", "Add a keepsake to the scrapbook when something becomes a shared memory worth keeping "
-        "(not every reply).",
+        "(not every reply). Never for a document, note, clue or what something says: a keepsake is a memory, not "
+        "a readable object.",
         {"title": {"type": "string", "description": "A few words, e.g. 'First terrible pancakes'"},
          "detail": {"type": "string", "description": "One specific detail of it, e.g. 'kept the scorched recipe card'"}},
         ["title"]),
@@ -118,7 +119,9 @@ RULES = {
             "later without interrupting the current exchange.",
     "keepsakes": "Scrapbook (kept by the app): when an event becomes a meaningful shared memory, call "
                  "note_keepsake with a short title and one specific detail. Use what actually happened; don't "
-                 "invent a sentimental moment, and not every reply.",
+                 "invent a sentimental moment, and not every reply. A keepsake is a memory between people (a first, "
+                 "a joke, a promise), never a readable thing: a note, a letter, a clue, a label or what is written "
+                 "somewhere are shown the other way your instructions describe (or simply in the prose), not as a keepsake.",
     "choices": "Suggested actions (shown as buttons): after writing your reply, call suggest_actions with two to "
                "four distinct, plausible things {{user}} could do next, in their voice. They are only "
                "suggestions: the story never treats them as done until {{user}} writes or picks one.",

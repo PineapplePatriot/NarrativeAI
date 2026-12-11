@@ -416,8 +416,11 @@
             const li = document.createElement('li');
             li.className = row.me ? 'me' : '';
             li.innerHTML = '<span class="n"></span><span class="w"></span>';
-            li.querySelector('.n').textContent = row.name;
-            if (row.frame) li.querySelector('.n').classList.add('na-frame', row.frame);  // 🖼️ (drawn by static/js/tomato.js)
+            if (row.frame) {  // 🖼️ the frame hugs the name itself, not the whole row (drawn by static/js/tomato.js)
+                const f = document.createElement('span');
+                f.className = 'na-frame ' + row.frame; f.textContent = row.name;
+                li.querySelector('.n').append(f); li.querySelector('.n').classList.add('framed');
+            } else li.querySelector('.n').textContent = row.name;
             if (row.badge) {  // won at the Sauce-o-Matic, worn by the name
                 const badge = document.createElement('span');
                 badge.className = 'board-badge';

@@ -6238,7 +6238,8 @@ def messenger_api(request):
             return JsonResponse({"error": "Chat not found."}, status=404)
         what = body.get("what") if body.get("what") in ("reply", "write", "my_picture", "their_picture", "reminders", "status", "bio", "persona", "scenario") else "reply"
         try:
-            ideas = messenger.suggest(request.user, thread, what, body.get("hint") or "")
+            reply_to = body.get("reply_to") if isinstance(body.get("reply_to"), dict) else None
+            ideas = messenger.suggest(request.user, thread, what, body.get("hint") or "", reply_to=reply_to)
         except ai_client.AIError as e:
             return JsonResponse({"error": str(e)}, status=400)
         return JsonResponse({"ideas": ideas})

@@ -2769,6 +2769,8 @@
       thinking(btn, true);
       var ask = { action: "suggest", thread_id: t.id, what: what };
       if (hint) ask.hint = hint;
+      // ↩️ replying to one message: the ideas answer that one
+      if (replyToMsg && (what === "reply" || what === "write")) ask.reply_to = { sender: replyToMsg.sender_name || "", text: replyToMsg.text || "(a picture or sticker)" };
       apiPost(ask).then(function (res) {
         thinking(btn, false); btn.innerHTML = label;
         if (!box) return;

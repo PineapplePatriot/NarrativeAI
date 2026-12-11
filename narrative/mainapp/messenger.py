@@ -3317,7 +3317,7 @@ def setup_ideas(user, character, mode="modern_au", hint=""):
     return ideas[:3]
 
 
-def suggest(user, thread, what, hint=""):
+def suggest(user, thread, what, hint="", reply_to=None):
     """🥔 Bulba's ideas when they're stuck: what = "reply" (3 texts they could send), "write" (their draft in `hint`
     made into a proper text, or one from scratch: 2 versions), "my_picture" (3 photos they
     could send) or "their_picture" (a photo to ask a character for, read from the scene). Returns a list of strings."""
@@ -3370,6 +3370,12 @@ def suggest(user, thread, what, hint=""):
         task = (f"{me} wants to ask {names} for a photo. Suggest 3 photos that fit this moment, from what was just "
                 "said and what they'd be doing now: each a concrete one-sentence description of what the photo shows, "
                 "including the camera angle. Vary them (a selfie, their surroundings, something from the chat).")
+    # ↩️ they pressed Reply on one message: the text answers that one, even if newer messages came after it
+    quoted = " ".join(str((reply_to or {}).get("text") or "").split())[:600] if what in ("reply", "write") else ""
+    if quoted:
+        sender = " ".join(str((reply_to or {}).get("sender") or "").split())[:60] or "someone"
+        task += (f" {me} is replying to one particular message, from {sender}: «{quoted}». The text answers THAT "
+                 "message (it shows as a quoted reply), even if newer ones came after it.")
     style = my_style(user, thread_data(thread))
     prompt = (f"You are Bulba, helping in a messenger chat between {me} and {names}.\n"
               + (f"Who {me} is here: {who}\n" if who else "")
