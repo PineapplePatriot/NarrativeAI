@@ -1383,7 +1383,13 @@ def known_personas(user, limit=40):
         key = (name.lower(), about[:200].lower())
         if name and key not in seen:
             seen.add(key)
-            out.append({"name": name, "description": about, "photo": str((p or {}).get("photo") or ""), "where": where})
+            from mainapp import persona_pictures as PP
+            pics = {m: v for m, v in ((p or {}).get("pictures") or {}).items() if m in PP.MOODS and v} \
+                if isinstance((p or {}).get("pictures"), dict) else {}
+            # 🖼️ a roleplay chat's persona keeps a set of pictures: its neutral one stands for it here
+            photo = str((p or {}).get("photo") or "") or (PP.picture(p, "neutral") if pics else "")
+            out.append({"name": name, "description": about, "photo": photo, "where": where,
+                        "pictures": pics, "avatar": str((p or {}).get("avatar") or "")})
 
     for t in MessengerThread.objects.filter(user=user).order_by("-updated")[:limit]:
         add((t.data or {}).get("persona"), f"Screen chat “{t.title}”")

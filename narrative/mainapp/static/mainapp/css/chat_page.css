@@ -2730,3 +2730,12 @@ body.skin-lab .message-text .thought { color: #3d5a78; }
     cursor: pointer; font-size: .8rem; color: inherit; }
 .pp-btns button:disabled { opacity: .35; cursor: not-allowed; }
 .pp-note { opacity: .75; }
+.pp-known { display: grid; gap: 6px; max-height: 260px; overflow-y: auto; }
+.pp-known[hidden] { display: none; }
+.pp-known button { display: flex; gap: 8px; align-items: center; text-align: left; background: rgba(255,255,255,.04); color: inherit;
+    border: 1px solid var(--border-color, rgba(255,255,255,.12)); border-radius: 10px; padding: 6px; cursor: pointer; }
+.pp-known button:hover { border-color: var(--accent-1, #a78bfa); }
+.pp-known img, .pp-known .pp-nopic { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; object-position: center top; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.06); }
+.pp-known span { display: flex; flex-direction: column; min-width: 0; font-size: .8rem; }
+.pp-known small { opacity: .8; } .pp-known em { opacity: .6; font-size: .72rem; }

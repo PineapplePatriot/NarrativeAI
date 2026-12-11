@@ -64,3 +64,48 @@ class ChatPersonaPictureTests(ChatPromptTests):
         self.assertTrue(self.act({"action": "persona_to_story"}).json()["success"])
         self.character.refresh_from_db()
         self.assertIn("neutral", self.character.theme["story_persona"]["pictures"])
+
+    def test_making_it_usual_brings_the_pictures_to_the_profile(self):
+        self.act({"action": "chat_persona", "name": "Vex", "description": "A lizard."})
+        self.act({"action": "persona_picture_set", "slot": "neutral", "upload": png_data_url()})
+        self.act({"action": "persona_picture_set", "slot": "avatar", "upload": png_data_url()})
+        d = self.act({"action": "persona_to_account", "name": "Vex", "description": "A lizard."}).json()
+        self.assertTrue(d["pictures_moved"])
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.persona_photo_neutral)
+        self.assertFalse(self.user.persona_photo_happy)
+        self.assertTrue(self.user.photo)
+        self.assertTrue(d["photo_user"])  # the chat now shows the usual persona's (copied) picture
+
+    def test_a_persona_without_pictures_leaves_the_profile_pictures_alone(self):
+        from django.core.files.base import ContentFile
+        raw = base64.b64decode(png_data_url().split(",", 1)[1])
+        self.user.persona_photo_neutral.save("old.png", ContentFile(raw), save=True)
+        self.act({"action": "chat_persona", "name": "Vex", "description": "A lizard."})
+        d = self.act({"action": "persona_to_account", "name": "Vex", "description": "A lizard."}).json()
+        self.assertFalse(d["pictures_moved"])
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.persona_photo_neutral)
+
+    def test_someone_played_on_the_screen_brings_their_picture_here_and_back(self):
+        from django.core.files.base import ContentFile
+        from django.core.files.storage import default_storage
+        from mainapp import messenger
+        from mainapp.models import MessengerThread
+        raw = base64.b64decode(png_data_url().split(",", 1)[1])
+        url = default_storage.url(default_storage.save("messenger/personas/x.png", ContentFile(raw)))
+        thread = messenger.create_thread(self.user, [self.character])
+        thread.data = {**(thread.data or {}), "persona": {"name": "Kit", "description": "A thief.", "photo": url}}
+        thread.save()
+        listed = self.act({"action": "known_personas"}).json()["personas"]
+        self.assertTrue(any(p["name"] == "Kit" and p["photo"] for p in listed))
+        d = self.act({"action": "persona_use_known", "name": "Kit", "description": "A thief."}).json()
+        self.assertTrue(d["success"])
+        self.assertIn("neutral", d["pics"]["pictures"])  # a copy, stored as this chat's own neutral picture
+        # …and a persona made here shows with its picture in the Screen's list
+        self.act({"action": "chat_persona", "name": "Mara", "description": "A medic."})
+        self.act({"action": "persona_picture_set", "slot": "neutral", "upload": png_data_url()})
+        self.assertTrue(any(p["name"] == "Mara" and p["photo"] and "chat with" in p["where"]
+                            for p in messenger.known_personas(self.user)))
+        bad = self.act({"action": "persona_use_known", "name": "Nobody", "description": ""})
+        self.assertEqual(bad.status_code, 400)

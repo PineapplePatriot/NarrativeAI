@@ -2012,9 +2012,13 @@ branchModal.addEventListener('click', (e) => { if (e.target === branchModal) clo
     const grid = document.getElementById('ppGrid'), fileIn = document.getElementById('ppFile');
     let busy = '', uploadFor = '';
     const urlOf = slot => slot === 'avatar' ? pics.avatar : (pics.pictures[slot] || (slot === 'neutral' ? pics.legacy : ''));
+    const missing = () => MOODS.filter(m => m !== 'neutral' && !pics.pictures[m]);
     const drawPics = () => {
         if (!grid) return;
         const hasNeutral = !!urlOf('neutral');
+        const all = document.getElementById('ppMakeAll');
+        if (all) { all.hidden = !hasNeutral || !missing().length; all.disabled = !!busy;
+            all.textContent = busy === '*' ? '✨ Drawing…' : `✨ Draw the missing moods (${missing().length})`; }
         grid.innerHTML = ['avatar', ...MOODS].map(slot => {
             const url = urlOf(slot), label = LABEL[slot] || slot[0].toUpperCase() + slot.slice(1);
             const canMake = slot === 'neutral' || hasNeutral;
@@ -2079,6 +2083,51 @@ branchModal.addEventListener('click', (e) => { if (e.target === branchModal) clo
         r.onload = () => setPic(uploadFor, { upload: r.result });
         r.readAsDataURL(f);
     });
+    // ✨ every mood without a picture, one after another (each from the neutral picture)
+    document.getElementById('ppMakeAll')?.addEventListener('click', async () => {
+        const todo = missing();
+        if (!todo.length || busy) return;
+        if (!await NADialog.confirm(`Draw ${todo.length} mood picture${todo.length > 1 ? 's' : ''} (${todo.join(', ')}) with the image model? Each one is a separate picture, and costs like one.`,
+                                    { ok: 'Draw them' })) return;
+        for (const mood of todo) {
+            busy = mood; drawPics();
+            const all = document.getElementById('ppMakeAll'); if (all) { all.hidden = false; all.disabled = true; all.textContent = `✨ Drawing ${mood}… (${todo.indexOf(mood) + 1} of ${todo.length})`; }
+            try {
+                const d = await post({ action: 'persona_picture_set', slot: mood });
+                pics = d.pics || pics; showMe(d);
+            } catch (e) { busy = ''; drawPics(); NADialog.alert(`Stopped at ${mood}: ${e.message}`); return; }
+        }
+        busy = ''; drawPics();
+    });
+    // 🎭 someone they've played before (here, on the Screen, in stories): name, words and pictures
+    const knownBox = document.getElementById('ppKnown');
+    document.getElementById('personaKnown')?.addEventListener('click', async (e) => {
+        if (!knownBox.hidden) { knownBox.hidden = true; return; }
+        const btn = e.currentTarget, label = btn.textContent; btn.textContent = '🎭 Looking…'; btn.disabled = true;
+        try {
+            const d = await post({ action: 'known_personas' });
+            const list = d.personas || [];
+            knownBox.innerHTML = list.length ? list.map((p, i) => `<button type="button" data-k="${i}">${p.photo ? `<img src="${p.photo}" alt="">` : '<span class="pp-nopic">🎭</span>'}
+                <span><b></b><small></small><em></em></span></button>`).join('') : '<small>Nobody else yet: the personas you write in chats show up here.</small>';
+            knownBox.querySelectorAll('[data-k]').forEach(b => {  // the words as text, never as markup
+                const p = list[+b.dataset.k];
+                b.querySelector('b').textContent = p.name; b.querySelector('small').textContent = p.description.slice(0, 140); b.querySelector('em').textContent = p.where;
+                b.onclick = async () => {
+                    knownBox.hidden = true;
+                    try {
+                        const r = await post({ action: 'persona_use_known', name: p.name, description: p.description });
+                        document.getElementById('personaName').value = r.persona.name; document.getElementById('personaDesc').value = r.persona.description || '';
+                        const nb = document.createElement('b'); nb.textContent = r.name;
+                        line.replaceChildren(nb, document.createTextNode(' (this chat only) '), document.getElementById('personaEdit'));
+                        document.getElementById('personaPics').hidden = false;
+                        pics = r.pics || pics; drawPics(); showMe(r);
+                    } catch (err) { NADialog.alert(err.message); }
+                };
+            });
+            knownBox.hidden = false;
+        } catch (err) { NADialog.alert(err.message); }
+        btn.textContent = label; btn.disabled = false;
+    });
     document.getElementById('personaToStory')?.addEventListener('click', async (e) => {
         const btn = e.currentTarget;
         try { await post({ action: 'persona_to_story' }); btn.textContent = '✓ New chats will start as this persona'; btn.disabled = true; }
@@ -2112,7 +2161,9 @@ branchModal.addEventListener('click', (e) => { if (e.target === branchModal) clo
     document.getElementById('personaMakeUsual').onclick = async () => {
         const name = document.getElementById('personaName').value.trim();
         if (!name) { showChatError('Give the persona a name first.'); return; }
-        if (!await NADialog.confirm(`Make “${name}” your usual persona? It replaces the one on your profile, and every chat without its own persona will use it.`,
+        const withPics = Object.keys(pics.pictures || {}).length || pics.avatar || pics.legacy;
+        if (!await NADialog.confirm(`Make “${name}” your usual persona? It replaces the one on your profile, and every chat without its own persona will use it.`
+                                    + (withPics ? ' Its pictures replace your profile persona’s pictures too' + (pics.avatar ? ', and its small picture becomes your profile picture.' : '.') : ' Your profile’s persona pictures stay as they are.'),
                                     { ok: 'Make it usual' })) return;
         save(name, document.getElementById('personaDesc').value.trim(), 'persona_to_account');
     };

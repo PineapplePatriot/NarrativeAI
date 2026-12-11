@@ -152,3 +152,83 @@ def make(user, persona, mood, hint="", note=""):
             if reference and reference[:4] == b"RIFF" else "image/jpeg")
     image, cost = ai_client.generate_image(user, text, reference, kind)
     return store(user, image), cost
+
+
+def path_of(url):
+    """The storage path behind one of our media URLs (a Screen persona's "photo"), or "" if it isn't one."""
+    from django.conf import settings
+    url = str(url or "")
+    base = settings.MEDIA_URL or "/media/"
+    if not url.startswith(base):
+        return ""
+    path = url[len(base):].split("?", 1)[0]
+    if ".." in path or path.startswith("/"):
+        return ""
+    try:
+        return path if default_storage.exists(path) else ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _copy(path):
+    """A copy of a stored picture (so two owners never delete each other's file). Returns its bytes, or None."""
+    try:
+        with default_storage.open(path, "rb") as f:
+            return f.read()
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def has_any(persona):
+    pics = persona.get("pictures") if own(persona) and isinstance(persona.get("pictures"), dict) else {}
+    return bool(any(pics.values()) or (own(persona) and (persona.get("avatar") or path_of(persona.get("photo")))))
+
+
+def to_account(user, persona):
+    """🎭 The chat persona becomes their usual one: its pictures go onto the profile (copies). Moods it has no
+    picture for are cleared there (they'd show someone else); the profile picture changes only if it has an avatar.
+    Does nothing to the pictures when the chat persona has none. Returns the fields changed."""
+    from django.core.files.base import ContentFile as CF
+    if not has_any(persona):
+        return []
+    pics = dict(persona.get("pictures") or {})
+    if not pics.get("neutral") and path_of(persona.get("photo")):
+        pics["neutral"] = path_of(persona.get("photo"))
+    changed = []
+    for mood in MOODS:
+        field = f"persona_photo_{mood}"
+        data = _copy(pics[mood]) if pics.get(mood) else None
+        if data:
+            getattr(user, field).save(f"persona-{user.id}-{mood}.{_ext(data)}", CF(data), save=False)
+        else:
+            setattr(user, field, None)
+        changed.append(field)
+    data = _copy(persona["avatar"]) if persona.get("avatar") else None
+    if data:
+        user.photo.save(f"user-{user.id}.{_ext(data)}", CF(data), save=False)
+        changed.append("photo")
+    user.save(update_fields=changed)
+    return changed
+
+
+def from_known(user, persona, known):
+    """The persona with the pictures of someone they played before (`known`, one of messenger.known_personas):
+    a roleplay chat's full set, or a Screen chat's one picture as the neutral one. Copies, never shared files."""
+    persona = dict(persona or {})
+    pics = {}
+    for mood, path in (known.get("pictures") or {}).items():
+        data = _copy(path) if mood in MOODS and path else None
+        if data:
+            pics[mood] = store(user, data)
+    if not pics.get("neutral"):
+        src = path_of(known.get("photo"))
+        data = _copy(src) if src else None
+        if data:
+            pics["neutral"] = store(user, data)
+    if pics:
+        persona["pictures"] = pics
+        persona.pop("photo", None)
+    data = _copy(known["avatar"]) if known.get("avatar") else None
+    if data:
+        persona["avatar"] = store(user, data)
+    return persona

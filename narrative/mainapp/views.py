@@ -2126,6 +2126,24 @@ def _chat(request, slug):
             save_messages(messages)
             return JsonResponse({"success": True, "persona": chat_state["persona"], "cost": cost,
                                  **_persona_pics_payload(request.user, chat_state["persona"])})
+        elif action == "known_personas":  # 🎭 someone they've played (here, on the Screen, in stories), to be again
+            from mainapp import messenger as M
+            mine = (chat_state["persona"].get("name") or "").lower()
+            return JsonResponse({"success": True, "personas": [
+                {k: p[k] for k in ("name", "description", "photo", "where")}
+                for p in M.known_personas(request.user) if p["name"].lower() != mine]})
+        elif action == "persona_use_known":  # 🎭 …with their pictures (copies), found again on the server by name and words
+            from mainapp import messenger as M, persona_pictures as PP
+            name, about = str(data.get("name") or "").strip(), str(data.get("description") or "").strip()
+            known = next((p for p in M.known_personas(request.user)
+                          if p["name"] == name[:80] and p["description"] == about[:2000]), None)
+            if not known:
+                return JsonResponse({"success": False, "error": "That persona isn't one of yours any more."}, status=400)
+            chat_state["persona"] = PP.from_known(request.user, {"name": known["name"], "description": known["description"]}, known)
+            save_messages(messages)
+            return JsonResponse({"success": True, "persona": chat_state["persona"],
+                                 "name": prompt_names(request.user, character, chat_state["persona"])["user"],
+                                 **_persona_pics_payload(request.user, chat_state["persona"])})
         elif action == "persona_to_story":  # 🎭 new chats with this card start as this persona (pictures and all)
             from mainapp import persona_pictures as PP
             if not PP.own(chat_state["persona"]):
@@ -2137,12 +2155,15 @@ def _chat(request, slug):
             name = str(data.get("name") or "").strip()[:100]
             if not name:
                 return JsonResponse({"success": False, "error": "Give the persona a name first."}, status=400)
+            from mainapp import persona_pictures as PP
+            moved = PP.to_account(request.user, chat_state["persona"])  # 🖼️ its pictures come along (copies)
             request.user.persona_name = name
             request.user.persona_description = str(data.get("description") or "").strip()[:8000]
             request.user.save(update_fields=["persona_name", "persona_description"])
             chat_state["persona"] = {}  # the chat now follows the usual persona, which is this one
             save_messages(messages)
-            return JsonResponse({"success": True, "persona": {}, "name": name})
+            return JsonResponse({"success": True, "persona": {}, "name": name, "pictures_moved": bool(moved),
+                                 **_persona_pics_payload(request.user, {})})
         elif action == "appearance" and "layout" in data:  # chat bubbles or chapters
             try:
                 set_layout(request.user, data.get("layout"))
@@ -6268,7 +6289,8 @@ def messenger_api(request):
         return JsonResponse({"note": note})
 
     if action == "known_personas":  # 🎭 everyone they've played, to be someone again in a new chat
-        return JsonResponse({"personas": messenger.known_personas(request.user)})
+        return JsonResponse({"personas": [{k: p[k] for k in ("name", "description", "photo", "where")}
+                                          for p in messenger.known_personas(request.user)]})
 
     if action == "persona_photo_use":  # 🎭 a persona played before brings its picture along (one of theirs only)
         thread = MessengerThread.objects.filter(user=request.user, id=body.get("thread_id")).first()
