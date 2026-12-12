@@ -137,9 +137,14 @@
       if (this.busy) throw new Error("The episode is still working on your previous request.");
       if (this.watchPromise) await this.watchPromise.catch(() => {});  // let Penafora's check save first
       this.setBusy(true);
+      // A turn can take a while, but never forever: a request that hangs gives the episode back after 5 minutes.
+      const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 300000);
+      let resync = false;
       try {
       const url = (window.TG_CFG && window.TG_CFG.vn_scenes_api) || "/main/screen/scenes/api/";
-      const resp = await fetch(url, {
+      let resp;
+      try {
+        resp = await fetch(url, {signal: ctrl.signal,
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -147,16 +152,41 @@
         },
         body: JSON.stringify({scene_id: this.activeScene()?.id, revision: this.activeScene()?.revision, ...payload}),
       });
+      } catch (e) {
+        resync = true;
+        throw new Error(e.name === "AbortError" ? "That took too long and was stopped. Your unsent text is preserved." : "Couldn't reach the server. Your unsent text is preserved.");
+      }
       let data;
-      try {data = await resp.json();} catch (_) {throw new Error(`The server returned an unreadable response (HTTP ${resp.status}). Your unsent text is preserved.`);}
+      try {data = await resp.json();} catch (_) {resync = true; throw new Error(`The server returned an unreadable response (HTTP ${resp.status}). Your unsent text is preserved.`);}
       if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('The server returned an unexpected response. Your unsent text is preserved.');
       if (!resp.ok || data.error) {
-        const error = new Error(data.error || `HTTP ${resp.status}`); error.status = resp.status; throw error;
+        const error = new Error(data.error || `HTTP ${resp.status}`); error.status = resp.status;
+        resync = resp.status === 409 || resp.status >= 500;
+        throw error;
       }
       return data;
       } finally {
+        clearTimeout(timer);
         this.setBusy(false);
+        // After a failure the page may hold an older episode than the server (one revision behind locks every
+        // later request): fetch it again quietly, staying on the same passage.
+        if (resync) this.resync();
       }
+    },
+
+    async resync() {
+      try {
+        const id = this.currentBeat()?.id, at = this.beatIndex, wasLast = at >= (this.activeScene()?.beats || []).length - 1;
+        const response = await fetch(TG_CFG.vn_scenes_api);
+        const data = await response.json();
+        if (!response.ok || !data.vn_scenes) return;
+        TG.state.vn_scenes = data.vn_scenes;
+        const beats = this.activeScene()?.beats || [];
+        const found = beats.findIndex((b) => b.id === id);
+        this.beatIndex = wasLast ? Math.max(0, beats.length - 1) : found >= 0 ? found : Math.max(0, Math.min(at, beats.length - 1));
+        this.cutNext = true;
+        if (this.tab === "stage") this.renderStageOnly();
+      } catch (_) { /* the next action will say what's wrong */ }
     },
 
     switchTab(tab) {
@@ -1013,9 +1043,10 @@
       this.watching = true;
       this.renderStageOnly();
       try {
-        const resp = await fetch(TG_CFG.vn_scenes_api, {method: "POST",
+        const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 120000);
+        const resp = await fetch(TG_CFG.vn_scenes_api, {method: "POST", signal: ctrl.signal,
           headers: {"Content-Type": "application/json", "X-CSRFToken": TG_CFG.csrf || ""},
-          body: JSON.stringify({action: "episode_watch", scene_id: sc.id, revision: sc.revision})});
+          body: JSON.stringify({action: "episode_watch", scene_id: sc.id, revision: sc.revision})}).finally(() => clearTimeout(timer));
         const data = await resp.json().catch(() => ({}));
         if (!resp.ok || data.error) throw new Error(data.error || `HTTP ${resp.status}`);
         if (this.activeScene()?.id === sc.id) TG.state.vn_scenes = data.vn_scenes;
@@ -1023,7 +1054,7 @@
         if (asked || slips.length) this.notify(slips.length ? `Penafora noticed ${slips.length === 1 ? "a slip" : slips.length + " slips"} in this turn.` : "Penafora checked this turn: nothing contradicts what's established.");
       } catch (e) {
         // A turn written in the meantime makes the check stale; it simply runs again after that turn.
-        if (asked || !/changed in another tab/.test(e.message)) this.notify("Penafora couldn't check this turn: " + e.message, true);
+        if (asked || !/changed in another tab/.test(e.message)) this.notify("Penafora couldn't check this turn: " + (e.name === "AbortError" ? "it took too long." : e.message), true);
       } finally {
         this.watching = false;
         this.renderStageOnly();
@@ -1034,34 +1065,52 @@
       if (this.watching) return `<span class="ep-watch is-busy" role="status">🪶 checking…</span>`;
       const slips = sc.watch?.slips || [];
       if (!slips.length) return "";
-      return `<button type="button" class="ep-watch" onclick="VN_SCENES.jumpToSlip()" aria-label="Show the slips Penafora found">🪶 ${slips.length} ${slips.length === 1 ? "slip" : "slips"}</button>`;
+      return `<button type="button" class="ep-watch ${this.slipsOpen ? "is-open" : ""}" onclick="VN_SCENES.toggleSlips()" aria-expanded="${this.slipsOpen ? "true" : "false"}" aria-label="Show the slips Penafora found">🪶 ${slips.length} ${slips.length === 1 ? "slip" : "slips"}</button>`;
     },
 
-    jumpToSlip() {
-      const sc = this.activeScene(), first = sc?.watch?.slips?.[0];
-      if (!first) return;
+    /* The slips open over the stage where the reader is: the page doesn't move, so the answer options stay. */
+    toggleSlips() {
+      this.slipsOpen = !this.slipsOpen;
       this.cutNext = true;
-      this.beatIndex = Math.max(0, (sc.beats || []).findIndex((b) => b.id === first.beat_id));
+      this.renderStageOnly();
+    },
+
+    jumpToSlip(beatId) {
+      const sc = this.activeScene();
+      const i = (sc?.beats || []).findIndex((b) => b.id === beatId);
+      if (i < 0) return;
+      this.slipsOpen = false; this.cutNext = true; this.beatIndex = i;
       this.renderStageOnly();
     },
 
     slipNotes(sc, blockFirst) {
-      return (sc.watch?.slips || []).filter((s) => s.beat_id === blockFirst.id).map((s) => `
+      const all = sc.watch?.slips || [];
+      const shown = this.slipsOpen ? all : all.filter((s) => s.beat_id === blockFirst.id);
+      if (this.slipsOpen && !all.length) this.slipsOpen = false;
+      return shown.map((s) => {
+        const here = s.beat_id === blockFirst.id;
+        const passage = (sc.beats || []).find((b) => b.id === s.beat_id);
+        const quote = passage ? (passage.block_text || passage.text || "") : "";
+        return `
         <div class="ep-note ep-slip" role="status">
-          <strong>🪶 Penafora noticed a slip</strong>
+          <strong>🪶 Penafora noticed a slip${this.slipsOpen ? `<button type="button" class="ep-note-x" onclick="VN_SCENES.toggleSlips()" aria-label="Close">×</button>` : ""}</strong>
+          ${!here && quote ? `<blockquote class="ep-slip-quote">${passage.speaker_name ? `<b>${this.attr(passage.speaker_name)}:</b> ` : ""}${this.attr(quote.length > 220 ? quote.slice(0, 220) + "…" : quote)}</blockquote>` : ""}
           <p>${this.attr(s.what)}${s.fact ? `<br><span class="ep-slip-fact">Established: ${this.attr(s.fact)}</span>` : ""}</p>
           ${s.fix ? `<details><summary>Penafora's fix</summary><p class="ep-slip-fix">${this.attr(s.fix)}</p></details>` : ""}
           <div class="ep-note-actions">
             ${s.fix ? `<button type="button" class="ep-btn ep-btn-primary" onclick="VN_SCENES.useSlipFix('${this.attr(s.beat_id)}')">Use Penafora's fix</button>` : ""}
             <button type="button" class="ep-btn" onclick="VN_SCENES.regenerateSlip('${this.attr(s.beat_id)}')">Regenerate from here</button>
             <button type="button" class="ep-btn ep-btn-quiet" onclick="VN_SCENES.dismissSlip('${this.attr(s.beat_id)}')">Ignore</button>
+            ${!here && passage ? `<button type="button" class="ep-btn ep-btn-quiet" onclick="VN_SCENES.jumpToSlip('${this.attr(s.beat_id)}')">Read it in the story</button>` : ""}
           </div>
-        </div>`).join("");
+        </div>`;
+      }).join("");
     },
 
     slipOf(beatId) {return (this.activeScene()?.watch?.slips || []).find((s) => s.beat_id === beatId);},
 
     async useSlipFix(beatId) {
+      this.slipsOpen = false;
       const slip = this.slipOf(beatId);
       if (slip?.fix) await this.passageChange?.("edit_passage", {beat_id: beatId, text: slip.fix});
     },
@@ -1069,6 +1118,7 @@
     async regenerateSlip(beatId) {
       const slip = this.slipOf(beatId);
       if (!slip) return;
+      this.slipsOpen = false;
       const ok = await this.passageChange?.("regenerate_passage", {beat_id: beatId,
         direction: `Fix this continuity slip: ${slip.what}${slip.fact ? ` Established: ${slip.fact}` : ""}`});
       if (ok && TG.state.vn_scenes?.watch_on) this.runWatch();
@@ -1245,7 +1295,8 @@
       const box = frame?.querySelector(".ep-box"), picks = frame?.querySelector(".ep-choices");
       if (frame && box) frame.style.setProperty("--ep-box-h", `${box.offsetHeight + 14 + (picks ? picks.offsetHeight + 16 : 0)}px`);
       frame?.addEventListener("click", (event) => {
-        if (event.target.closest("button, a, input, textarea, select, label, details, .ep-choices, .ep-well, .ep-note")) return;
+        if (event.target.closest("button, a, input, textarea, select, label, details, .ep-choices, .ep-well, .ep-note, .ep-top, .ep-asides")) return;
+        if (this.busy) return;  // a click meant for a control that's waiting shouldn't turn the page
         if (this.chromeHidden) {this.toggleChrome(); return;}
         this.advance();
       });

@@ -1,0 +1,70 @@
+/* 🖼️ Gallery: chat photos as prints on a table (a little crooked, straightened when you look), and everyone's pictures */
+#galleryRoot { max-width: 1200px; margin: 0 auto; padding: 20px; box-sizing: border-box; color: var(--tg-text); }
+#galleryRoot :focus-visible { outline: 2px solid var(--tg-accent); outline-offset: 2px; }
+.gl-empty { color: var(--tg-muted); font-size: 13.5px; padding: 12px 0; }
+.gl-tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--tg-panel); border: 1px solid var(--tg-border); margin-bottom: 14px; }
+.gl-tabs button { border: 0; background: none; color: var(--tg-muted); font: inherit; font-size: 13.5px; font-weight: 600; padding: 7px 14px; border-radius: 9px; cursor: pointer; }
+.gl-tabs button.is-on { background: color-mix(in srgb, var(--tg-accent) 24%, transparent); color: var(--tg-text); }
+.gl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 6px; }
+.gl-select { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--tg-muted); }
+.gl-select select { padding: 6px 10px; border-radius: 9px; border: 1px solid var(--tg-border); background: var(--tg-panel-alt); color: var(--tg-text); font: inherit; font-size: 13px; max-width: 220px; }
+.gl-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.gl-chip { border: 1px solid var(--tg-border); background: var(--tg-panel); color: var(--tg-text); font: inherit; font-size: 12.5px; padding: 5px 12px; border-radius: 999px; cursor: pointer; }
+.gl-chip.is-on { background: var(--tg-accent-strong); border-color: transparent; color: #fff; }
+.gl-count { margin-left: auto; color: var(--tg-muted); font-size: 12.5px; }
+.gl-day { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--tg-muted); margin: 18px 2px 10px; font-weight: 650; }
+
+.gl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 18px 16px; padding: 2px 4px 8px; }
+.gl-item { margin: 0; background: #f3f0e8; border-radius: 3px; padding: 8px 8px 0; box-shadow: 0 14px 26px -14px rgba(0,0,0,.85), 0 2px 4px rgba(0,0,0,.25);
+  transform: rotate(var(--tilt, 0deg)); transition: transform .2s ease; color: #2b2520; position: relative; }
+.gl-item:nth-child(3n+1) { --tilt: -1.3deg; }
+.gl-item:nth-child(3n+2) { --tilt: .9deg; }
+.gl-item:nth-child(5n) { --tilt: -.4deg; }
+.gl-item:hover, .gl-item:focus-within { transform: rotate(0) scale(1.025); z-index: 1; }
+.gl-pic { display: block; width: 100%; aspect-ratio: 1; border: 0; padding: 0; background: #d9d4c8; cursor: zoom-in; overflow: hidden; }
+.gl-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gl-item.is-broken .gl-pic img { display: none; }
+.gl-item.is-broken .gl-pic::after { content: "gone"; color: #6f655b; font-size: 12px; }
+.gl-item figcaption { display: flex; flex-direction: column; gap: 2px; padding: 8px 2px 10px; font-size: 12.5px; position: relative; min-height: 18px; }
+.gl-item figcaption b { font-size: 13px; padding-right: 52px; }
+.gl-chat { color: #6f655b; font-size: 11.5px; }
+.gl-cap { color: #4a4139; font-size: 12px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-right: 26px; }
+.gl-acts { position: absolute; top: 4px; right: 0; display: flex; gap: 2px; }
+.gl-mini { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: none; color: #4a4139; font-size: 13px; cursor: pointer; text-decoration: none; }
+.gl-mini:hover { background: rgba(0, 0, 0, .08); }
+
+/* everyone's pictures */
+.gl-people { display: grid; grid-template-columns: 230px 1fr; gap: 20px; align-items: start; }
+.gl-who { display: flex; flex-direction: column; gap: 4px; position: sticky; top: 10px; }
+.gl-person { display: flex; align-items: center; gap: 10px; border: 0; background: none; color: var(--tg-text); font: inherit; text-align: left; padding: 7px 10px; border-radius: 12px; cursor: pointer; }
+.gl-person:hover { background: rgba(255, 255, 255, .05); }
+.gl-person.is-on { background: color-mix(in srgb, var(--tg-accent) 20%, transparent); }
+.gl-person > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.gl-person b { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gl-person small { font-size: 11.5px; color: var(--tg-muted); }
+.gl-av { flex: none; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--tg-panel-alt); font-weight: 700; }
+.gl-av img { width: 100%; height: 100%; object-fit: cover; }
+.gl-shelf { background: var(--tg-panel); border: 1px solid var(--tg-border); border-radius: 16px; padding: 16px 18px; min-width: 0; }
+.gl-shelf h2 { margin: 0 0 6px; font-size: 18px; }
+.gl-group { margin-top: 16px; }
+.gl-group h3 { margin: 0 0 4px; font-size: 14px; }
+.gl-group h3 small { font-weight: 500; color: var(--tg-muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; margin-left: 6px; }
+.gl-note { margin: 0 0 8px; font-size: 12.5px; color: var(--tg-muted); }
+/* sprites stand on a checkerboard (their background is see-through), not on a print */
+.gl-grid.is-sprites { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.gl-item.is-sprite { background: var(--tg-panel-alt); transform: none; padding: 0; border-radius: 12px; box-shadow: none; border: 1px solid var(--tg-border); overflow: hidden; color: var(--tg-text); }
+.gl-item.is-sprite .gl-pic { aspect-ratio: 3 / 4; background: repeating-conic-gradient(rgba(255,255,255,.06) 0 25%, transparent 0 50%) 0 0 / 16px 16px; }
+.gl-item.is-sprite .gl-pic img { object-fit: contain; }
+.gl-item.is-sprite figcaption { padding: 6px 8px 8px; }
+.gl-item.is-sprite .gl-cap { color: var(--tg-text); text-transform: capitalize; }
+.gl-item.is-sprite .gl-mini { color: var(--tg-muted); }
+
+@media (max-width: 760px) {
+  #galleryRoot { padding: 12px 12px 90px; }
+  .gl-grid { grid-template-columns: repeat(2, 1fr); gap: 14px 12px; }
+  .gl-grid.is-sprites { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .gl-people { grid-template-columns: 1fr; }
+  .gl-who { flex-direction: row; overflow-x: auto; position: static; padding-bottom: 4px; }
+  .gl-person { flex: none; }
+  .gl-count { margin-left: 0; }
+}

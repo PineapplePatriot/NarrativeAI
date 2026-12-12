@@ -330,7 +330,7 @@ class ScreenEntry(models.Model):
     """A persisted mini-app record, isolated to one user's one story/chat."""
     owner = models.ForeignKey(get_user_model(), on_delete=models.CASCADE, related_name="screen_entries")
     thread = models.ForeignKey(MessengerThread, on_delete=models.CASCADE, related_name="screen_entries")
-    kind = models.CharField(max_length=16, choices=[(v, v) for v in ("document", "mail", "event", "track", "call")])
+    kind = models.CharField(max_length=16, choices=[(v, v) for v in ("document", "mail", "event", "track", "call", "listen")])
     title = models.CharField(max_length=200)
     body = models.TextField(blank=True)
     data = models.JSONField(default=dict, blank=True)

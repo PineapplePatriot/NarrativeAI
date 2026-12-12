@@ -1577,6 +1577,7 @@ TEXTING_SAFEGUARDS = """MESSENGER MEDIUM & FRANKENSTEIN DIALOGUE SAFEGUARDS:
    - Update their own Telegram bio or post a status story when something changes: `[BIO: new bio text]` or `[STATUS: 🧪 | short status update]`, with a picture if it fits: `[STATUS: 🧪 | short text | PHOTO: what the picture shows]`.
    - Schedule a real-time event/reminder: `[EVENT: Title at HH:MM | short note]`.
    - Call {user} (a voice call, rarely: when talking beats texting, or {user} asked): `[CALL: now | what about]`, or set one for later: `[CALL: 20:00 | what about]`. Their phone rings then.
+   - Send {user} a song (rarely: when a song says it better, or it's stuck in their head, or {user} asked): `[SONG: Artist - Title | why, in a few words]`. A real song that exists, one they'd really listen to; it arrives as a song card (say something with it, or not).
    - Send {user} an email (only when something really belongs in an email: details, a list, a long apology, a document, or they said they'd email it): `[EMAIL: subject | what it's about]`. The email itself arrives in Mail a few minutes later; the text bubble can say so ("sending it now", "check your mail") or say nothing."""
 
 
@@ -1796,6 +1797,13 @@ def build_messenger_prompt(user, thread, extra_instruction=""):
         seen = ""
     if seen:
         sys_content += "\n\n" + seen
+    try:  # 📸 the Moments posts this chat's people saw
+        from mainapp import moments
+        posted = moments.seen_block(user, thread)
+    except Exception:
+        posted = ""
+    if posted:
+        sys_content += "\n\n" + posted
     try:  # ✉️ the emails in this chat's world
         from mainapp import mail
         letters_seen = mail.chat_block(thread)
@@ -1810,6 +1818,13 @@ def build_messenger_prompt(user, thread, extra_instruction=""):
         last_call = ""
     if last_call:
         sys_content += "\n\n" + last_call
+    try:  # 🎧 the last song listened to together
+        from mainapp import music
+        listened = music.chat_block(thread)
+    except Exception:
+        listened = ""
+    if listened:
+        sys_content += "\n\n" + listened
     lore = lore_block(chars, delivered(data["messages"]))
     if lore:  # 📚 this setup's worldbook, the entries that apply now
         sys_content += "\n\n" + lore
@@ -1853,6 +1868,9 @@ def build_messenger_prompt(user, thread, extra_instruction=""):
                 parts.append(f"[Sent a photo. It shows: {ph['seen']}" + (f" | caption: {ph['caption']}" if ph.get("caption") else "") + "]")
             else:
                 parts.append(f"[Sent photo: {ph.get('prompt') or ph.get('caption') or 'image'}]")
+        if m.get("song"):  # 🎵 a song in the chat
+            from mainapp import music
+            parts.append(music.song_line(m["song"], role))
         if m.get("file"):  # the whole text (a long one cut at 6000 characters)
             parts.append(f"[Sent file {m['file'].get('name', 'file.txt')}:\n{(m['file'].get('content') or '')[:6000]}\n]")
         mine = [e for e, who in (m.get("reactions") or {}).items() if "You" in (who or [])]
@@ -1924,6 +1942,7 @@ RE_GROUP_AVATAR = re.compile(r"\[\s*GROUP[_ ]AVATAR\s*:\s*(.+?)\s*\]", re.I)
 AVATAR_EVERY = 5 * 86400  # 🖼️ a character changes their own profile picture at most once in 5 days
 RE_STATUS = re.compile(r"\[\s*STATUS\s*:\s*(?:([^|\]]+?)\s*\|\s*)?(.+?)\s*\]", re.I)
 RE_EMAIL = re.compile(r"\[\s*E-?MAIL\s*:\s*([^|\]]+?)(?:\s*\|\s*(.+?))?\s*\]", re.I)
+RE_SONG = re.compile(r"\[\s*SONG\s*:\s*([^|\]]+?)(?:\s*\|\s*(.+?))?\s*\]", re.I)
 RE_CALL = re.compile(r"\[\s*CALL\s*:\s*([^|\]]+?)(?:\s*\|\s*(.+?))?\s*\]", re.I)
 RE_EVENT = re.compile(r"\[\s*EVENT\s*:\s*([^|\]]+?)(?:\s*\|\s*(.+?))?\s*\]", re.I)
 
@@ -2201,7 +2220,7 @@ def parse_ai_reply(raw_text, chars, is_group=False):
         if sp_match:
             candidate_name = sp_match.group(1).strip()
             # Ensure it's not a tag like [VOICE: ...] or http:
-            if candidate_name.upper() not in ("REACT", "STICKER", "VOICE", "PHOTO", "TEASE", "FILE", "BIO", "AVATAR", "STATUS", "EVENT", "HTTP", "HTTPS", "EMAIL", "CALL"):
+            if candidate_name.upper() not in ("REACT", "STICKER", "VOICE", "PHOTO", "TEASE", "FILE", "BIO", "AVATAR", "STATUS", "EVENT", "HTTP", "HTTPS", "EMAIL", "CALL", "SONG"):
                 matched = _match_speaker(chars, candidate_name)
                 if matched:
                     current_char = matched
@@ -2301,6 +2320,13 @@ def parse_ai_reply(raw_text, chars, is_group=False):
             }
             chunk = rest
 
+        # 🎵 a song they send
+        song_data = None
+        sm = RE_SONG.search(chunk)
+        if sm:  # (looked up once the reply is in: see music.finish_songs)
+            song_data = {"tag": sm.group(0)[:400]}
+            chunk = RE_SONG.sub("", chunk)
+
         # Extract file
         file_data = None
         f_match = RE_FILE.search(chunk)
@@ -2319,7 +2345,7 @@ def parse_ai_reply(raw_text, chars, is_group=False):
         if len(clean_text) >= 2 and clean_text[0] == '"' and clean_text[-1] == '"' and clean_text.count('"') == 2:
             clean_text = clean_text[1:-1].strip()
 
-        if not (clean_text or sticker_data or voice_data or photo_data or file_data):
+        if not (clean_text or sticker_data or voice_data or photo_data or file_data or song_data):
             continue
 
         prof = char_profile(current_char)
@@ -2345,6 +2371,8 @@ def parse_ai_reply(raw_text, chars, is_group=False):
             msg["photo"] = photo_data
         if file_data:
             msg["file"] = file_data
+        if song_data:
+            msg["song"] = song_data
         bubbles.append(msg)
 
     return {
@@ -3593,6 +3621,7 @@ def gallery(user, limit=400):
                 continue
             out.append({"url": ph["url"], "caption": str(ph.get("caption") or "")[:300], "thread_id": thread.id,
                         "chat": thread.title or "Chat", "message_id": m.get("id"), "ts": ts_of(m),
+                        "sender": "user" if m.get("role") == "user" else (m.get("sender_slug") or ""),
                         "from": "You" if m.get("role") == "user" else (m.get("sender_name") or thread.title or "")})
     out.sort(key=lambda x: x["ts"], reverse=True)
     return out[:limit]
@@ -3908,6 +3937,9 @@ def generate_turn(user, thread, extra_instruction="", auto_check_in=False, among
         data["pending"] = None
     raw_reply = re.sub(r"\[\s*LATER\b[^\]]*\]", "", raw_reply, flags=re.I)
     parsed = parse_ai_reply(raw_reply, chars, is_group=thread.is_group)
+    if any(b.get("song") for b in parsed["bubbles"]):  # 🎵 the songs they sent: found, and on their playlists
+        from mainapp import music
+        music.finish_songs(user, chars, parsed["bubbles"])
     if speakers and any(b.get("sender_slug") in speakers for b in parsed["bubbles"]):
         # (the ones picked, and at most one more joining in after them, two bubbles at most; the rest stay quiet.
         # If the model voiced only others, it's kept as it is)

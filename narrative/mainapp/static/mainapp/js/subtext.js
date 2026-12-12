@@ -73,14 +73,11 @@
       const main = this.view === "people" ? this.peopleView() : this.view === "profile" ? this.profileView(this.who)
         : this.view === "notes" ? this.notesView() : this.open ? this.threadView(this.post(this.open)) : this.feedView();
       root.innerHTML = `<div class="sx-shell">
-          <header class="sx-head">
-            <div><h2>Subtext</h2><p class="sx-muted">What they post, and who has seen it.</p></div>
-            <nav class="sx-nav" aria-label="Subtext">
+          ${OS.head("subtext", {sub: "What they post, and who has seen it.", actions: `<nav class="sx-nav" aria-label="Subtext">
               <button type="button" class="${this.view === "feed" ? "is-on" : ""}" onclick="SUBTEXT.go('feed')">Feed</button>
               <button type="button" class="${this.view === "people" || this.view === "profile" ? "is-on" : ""}" onclick="SUBTEXT.go('people')">People</button>
               <button type="button" class="${this.view === "notes" ? "is-on" : ""}" onclick="SUBTEXT.go('notes')" aria-label="Notifications">🔔${this.data.unread ? ` <b class="sx-count">${this.data.unread}</b>` : ""}</button>
-            </nav>
-          </header>
+            </nav>`})}
           ${this.error ? `<div class="sx-alert" role="alert">${esc(this.error)}</div>` : ""}
           ${this.busy ? `<div class="sx-busy" role="status"><span class="sx-dot"></span>${esc(this.busyText())}</div>` : ""}
           <div class="sx-cols"><main class="sx-main">${main}</main>

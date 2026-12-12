@@ -400,13 +400,14 @@ def inbox(user):
         people = []
         for c in t.characters.all():
             prof = messenger.char_profile(c)
-            members[c.slug] = {"slug": c.slug, "name": prof["display_name"], "avatar": prof.get("avatar_url") or ""}
+            members[c.slug] = {"slug": c.slug, "name": prof["display_name"], "avatar": prof.get("avatar_url") or "",
+                               "handle": prof.get("handle") or ""}
             people.append(members[c.slug])
         chats.append({"id": t.id, "title": t.title, "members": people, "live": bool((t.data or {}).get("mail_live"))})
     me = messenger.user_profile(user)
     entries = [packed(e, members) for e in ScreenEntry.objects.filter(owner=user, kind="mail")[:200]]
     return {"mail": [e for e in entries if e["letters"] or e["writing"]], "chats": chats,
-            "me": {"name": me.get("display_name") or "You", "avatar": me.get("avatar_url") or ""},
+            "me": {"name": me.get("display_name") or "You", "avatar": me.get("avatar_url") or "", "handle": me.get("handle") or ""},
             "unread": sum(e["unread"] for e in entries), "cap": DAILY_CAP, "today": today_count(user)}
 
 

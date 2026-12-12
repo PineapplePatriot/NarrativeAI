@@ -5585,6 +5585,13 @@ def messenger_api(request):
                 subtext_state = subtext.load(request.user)
             except Exception as e:  # noqa: BLE001 - the poll must answer
                 log.info("subtext: background step skipped: %s", e)
+            moments_unread = 0
+            try:  # 📸 Moments: a post on its own after a chat had enough going on (a daily cap)
+                from . import moments
+                moments.live_tick(request.user, threads)
+                moments_unread = sum(1 for n in moments.load(request.user)["notes"] if not n.get("seen"))
+            except Exception as e:  # noqa: BLE001 - the poll must answer
+                log.info("moments: background step skipped: %s", e)
             mail_unread = 0
             try:  # ✉️ replies that are due, and letters on their own where a chat said yes
                 from . import mail
@@ -5617,6 +5624,7 @@ def messenger_api(request):
                 "latest_unread": latest_unread,
                 "subtext_unread": subtext.unread(subtext_state) if subtext_state else 0,
                 "mail_unread": mail_unread,
+                "moments_unread": moments_unread,
                 "ringing": ringing,
                 "subtext_latest": next((n for n in (subtext_state or {}).get("notes") or [] if not n.get("seen")), None),
                 "in_app_toasts": u_prof.get("in_app_toasts", True),
@@ -5884,7 +5892,14 @@ def messenger_api(request):
         file_obj = body.get("file") if isinstance(body.get("file"), dict) else None
         photo_obj = body.get("photo") if isinstance(body.get("photo"), dict) else None
         voice_obj = body.get("voice") if isinstance(body.get("voice"), dict) else None
-        if not (text or sticker or file_obj or photo_obj or voice_obj):
+        song_obj = None
+        if isinstance(body.get("song"), dict):  # 🎵 a song you show them (from Wave)
+            from . import music
+            try:
+                song_obj = music.clean_track(body["song"])
+            except ValueError as e:
+                return JsonResponse({"error": str(e)}, status=400)
+        if not (text or sticker or file_obj or photo_obj or voice_obj or song_obj):
             return JsonResponse({"error": "Write a message or attach something first."}, status=400)
 
         now_hm = timezone.localtime(timezone.now()).strftime("%H:%M")
@@ -5915,6 +5930,8 @@ def messenger_api(request):
             msg["photo"] = photo_obj
         if voice_obj:
             msg["voice"] = voice_obj
+        if song_obj:
+            msg["song"] = song_obj
 
         td["messages"].append(msg)
         td["unread"] = 0
@@ -6384,6 +6401,10 @@ def messenger_api(request):
 
     if action == "gallery":  # 🖼️ the photos of every chat
         return JsonResponse({"photos": messenger.gallery(request.user)})
+
+    if action == "gallery_people":  # 🖼️ everyone's pictures: profile, chat expressions, episode looks
+        from . import gallery
+        return JsonResponse({"people": gallery.people(request.user)})
 
     if action == "delete_story":  # ✨ a status taken down (the user's own or a character's)
         owner, sid = body.get("owner") or "user", str(body.get("story_id") or "")

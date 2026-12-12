@@ -8,13 +8,13 @@
     ['moments','Moments','✧','#9b778f'],
     ['gallery','Gallery','▧','#64869e'],
   ];
-  const roots = {files:'screenDriveRoot', pulse:'screenPulseRoot', wave:'screenWaveRoot'};  // ✉️ Mail is its own app (screen_mail.js)
+  const roots = {files:'screenDriveRoot', pulse:'screenPulseRoot'};  // ✉️ Mail, 🗂️ Desk and 🎵 Wave are their own apps
   const kinds = {files:'document',mail:'mail',pulse:'event',wave:'track'};
   const descriptions = {
     files:'Documents, private scratchpads, and an archive of what was actually shared in this chat.',
     mail:'Longer correspondence with the participants of this chat. Draft, review, then deliver.',
     pulse:'Plan meetings, invite your chat cast, and prepare VN scenes. Confirmed plans can deliver free chat reminders.',
-    wave:'A shared playlist and the voice notes already sent in this chat. Playback starts only when you press play.',
+    wave:'Your playlist and theirs. Show someone a song, or listen to one together.',
   };
   const S = {app:'home',thread:null,cache:new Map(),epochs:new Map(),selection:new Map(),dirtyThreads:new Set(),busy:false,errors:new Map(),tab:'documents',overview:null};
   const icons = {
@@ -28,7 +28,7 @@
     wave:'M4 14v-3a8 8 0 0 1 16 0v3 M4 12h3v8H4z M17 12h3v8h-3z',
     pulse:'M4 5h16v16H4z M4 10h16 M8 3v4 M16 3v4 M8 14h1 M12 14h1 M16 14h1 M8 18h1 M12 18h1',
     gallery:'M3 5h18v14H3z M3 16l5-5 4 4 3-3 6 5',
-    moments:'M12 3l3 6 6 3-6 3-3 6-3-6-6-3 6-3z',
+    moments:'M4 8h3l2-3h6l2 3h3v11H4z M12 10.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
   };
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const button = (label, action, attrs='') => `<button type="button" data-action="${action}" ${attrs}>${label}</button>`;
@@ -59,7 +59,7 @@
   }
   function home() {
     const grid = document.getElementById('screenAppGrid');
-    if(!grid.childElementCount)grid.innerHTML=apps.map(([id,label,icon,color])=>`<button type="button" class="screen-app-tile" data-open="${id}"><span class="screen-app-symbol" style="--icon:${color}"><svg aria-hidden="true" width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="${icons[id]}"></path></svg></span><span>${label}</span></button>`).join('');
+    if(!grid.childElementCount)grid.innerHTML=apps.map(([id,label,icon,color])=>`<button type="button" class="screen-app-tile" data-open="${id}"><span class="screen-app-symbol" style="--icon:${window.OS?.APPS[id]?.tile||color}"><svg aria-hidden="true" width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="${icons[id]}"></path></svg></span><span>${label}</span></button>`).join('');
     document.getElementById('screenRecentChats').innerHTML=TG.state.threads.slice(0,3).map(t=>`<button type="button" class="screen-recent" data-thread="${esc(t.id)}"><span>${esc(t.chat_name || t.title || 'Chat')}</span><small>${Number(t.unread)>0 ? esc(t.unread)+' unread' : 'Open'}</small></button>`).join('') || '<p class="screen-muted">Your conversations will appear here. Open TeleChat to start one.</p>';
     const data=S.overview;
     document.getElementById('screenDeskSummary').innerHTML=data ? `<div class="screen-desk-stats"><div><strong>${esc(data.documents)}</strong><span>documents</span></div><div><strong>${esc(data.events)}</strong><span>open plans</span></div><div><strong>${esc(data.mail)}</strong><span>mail subjects</span></div></div>` : '<p class="screen-muted">Open Drive, Mail, or Pulse to start filling your desk.</p>';

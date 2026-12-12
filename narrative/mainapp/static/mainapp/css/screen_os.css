@@ -1,0 +1,163 @@
+/* The Screen's shared look (loaded after every app's own styles).
+   One wallpaper behind everything, frosted glass for the apps, one header, one colour per app. */
+
+/* the wallpaper belongs to the whole Screen, not only Home */
+body {--wall-a:#3b365b;--wall-b:#172e39;--wall-art:none}
+body[data-screen-wallpaper=forest] {--wall-a:#214c45;--wall-b:#2b3c32}
+body[data-screen-wallpaper=clay] {--wall-a:#583d48;--wall-b:#493b2f}
+body[data-screen-wallpaper=midnight] {--wall-a:#1d294a;--wall-b:#1b2230}
+body[data-screen-wallpaper=moonlit-library] {--wall-art:url('../img/screen-wallpapers/moonlit-library.webp')}
+body[data-screen-wallpaper=cloud-station] {--wall-art:url('../img/screen-wallpapers/cloud-station.webp')}
+body[data-screen-wallpaper=night-greenhouse] {--wall-art:url('../img/screen-wallpapers/night-greenhouse.webp')}
+.screen-hub-shell {
+  background: var(--wall-art) center / cover no-repeat,
+    radial-gradient(ellipse at 15% 10%, var(--wall-a), transparent 65%),
+    radial-gradient(ellipse at 90% 90%, var(--wall-b), transparent 65%), #111522;
+}
+
+/* every app but Home and the chats: frosted glass over the wallpaper, lit faintly in its own colour */
+:is(#app-scenes, #app-stories, #app-subtext, #app-desk, #app-mail, #app-wave, #app-moments, #app-gallery, #app-files, #app-pulse) {
+  --tg-bg: transparent;
+  --tg-panel: rgba(29, 33, 52, .74);
+  --tg-panel-alt: rgba(12, 15, 27, .62);
+  --tg-border: rgba(255, 255, 255, .09);
+  --tg-accent: var(--os-accent);
+  --tg-accent-strong: var(--os-strong);
+  background:
+    radial-gradient(ellipse 70% 42% at 50% -8%, color-mix(in srgb, var(--os-tile) 30%, transparent), transparent 72%),
+    rgba(11, 14, 24, .8);
+  -webkit-backdrop-filter: blur(22px) saturate(1.15);
+  backdrop-filter: blur(22px) saturate(1.15);
+}
+/* while an episode or a story plays, the stage gets the dark all to itself */
+#app-scenes.ep-playing {background: #070b14}
+
+/* the header every app starts with */
+.os-head {display: flex; align-items: center; gap: 14px; margin: 0 0 18px; min-width: 0; flex-wrap: wrap; color: var(--tg-text, #f1f5f9)}
+.os-tile {width: 46px; height: 46px; border-radius: 15px; flex: none; display: grid; place-items: center; color: #fff;
+  background: linear-gradient(145deg, var(--os-tile), color-mix(in srgb, var(--os-tile) 52%, #05070d));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 10px 24px -10px var(--os-tile)}
+.os-head-text {flex: 1 1 220px; min-width: 0}
+.os-head h1 {margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.3px; line-height: 1.2}
+.os-head p {margin: 3px 0 0; font-size: 13px; line-height: 1.45; color: var(--tg-muted, #94a3b8); max-width: 62ch}
+.os-actions {display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-left: auto}
+
+.os-mini {display: inline-flex; align-items: center; gap: 9px; font-size: 15px; color: var(--tg-text, #f1f5f9); margin-right: 6px}
+.os-mini .os-tile {width: 32px; height: 32px; border-radius: 10px}
+#app-scenes .vn-top-nav {background: rgba(10, 13, 23, .55); justify-content: flex-start}
+#app-scenes .vn-top-nav > :last-child {margin-left: auto}
+
+/* the pages inside Scenes and Stories: the small caps line carries the app's colour, with its tile in front */
+:is(#app-scenes, #app-stories) .cast-kicker {color: var(--os-accent)}
+:is(#app-scenes, #app-stories) .cast-kicker::before {content: ""; display: inline-block; width: 14px; height: 14px; border-radius: 5px; margin-right: 8px; vertical-align: -2px;
+  background: linear-gradient(145deg, var(--os-tile), color-mix(in srgb, var(--os-tile) 52%, #05070d)); box-shadow: inset 0 1px 0 rgba(255,255,255,.22)}
+/* Stories is paper and lamplight, not the episodes' neon */
+#app-stories, #app-stories :is(.ep-stage, .ep-read) {--ep-accent: #f0c896; --ep-accent-2: #d99566}
+
+/* the rail: glass too, line icons, the open app lit in its colour */
+.screen-dock {background: rgba(9, 12, 21, .72) !important; -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px)}
+.screen-dock .dock-app-btn {background: transparent; color: #8d97ad}
+.screen-dock .dock-app-btn .dock-ico {display: grid; place-items: center; height: 22px}
+.screen-dock .dock-app-btn:hover {background: rgba(255,255,255,.06); color: var(--os-accent, #fff)}
+.screen-dock .dock-app-btn.active {color: #fff; border-color: color-mix(in srgb, var(--os-accent, #a78bfa) 45%, transparent);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--os-tile, #785eaa) 55%, transparent), color-mix(in srgb, var(--os-tile, #785eaa) 18%, transparent));
+  box-shadow: 0 6px 18px -8px var(--os-tile, #785eaa)}
+.screen-dock .dock-app-btn.active .dock-ico {color: #fff}
+
+/* app frames that used to shrink to their content */
+#screenMailRoot, #screenWaveRoot, #screenDeskRoot {width: 100%}
+
+@media (max-width: 760px) {
+  .os-head {gap: 11px; margin-bottom: 14px}
+  .os-tile {width: 38px; height: 38px; border-radius: 12px}
+  .os-tile svg {width: 19px; height: 19px}
+  .os-head h1 {font-size: 19px}
+  .os-head p {font-size: 12.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden}
+  .os-head-text {flex-basis: 160px}
+}
+@media (prefers-reduced-transparency: reduce) {
+  :is(#app-scenes, #app-stories, #app-subtext, #app-desk, #app-mail, #app-wave, #app-moments, #app-gallery, #app-files, #app-pulse) {background: #0f1322; -webkit-backdrop-filter: none; backdrop-filter: none}
+}
+
+/* ---------- each app's own character, inside the shared frame ---------- */
+/* Stories: books. A serif voice and a spine down each story's edge */
+#app-stories .os-head h1, #app-stories .story-row b, #app-stories .cast-head h2 {font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; letter-spacing: 0; font-weight: 600}
+#app-stories .story-row {position: relative; padding-left: 22px; overflow: hidden}
+#app-stories .story-row::before {content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 7px;
+  background: linear-gradient(180deg, #c98b5a, #8f5e30); box-shadow: inset -1px 0 0 rgba(0,0,0,.35), 2px 0 0 rgba(240,200,150,.12)}
+#app-stories .story-row b {font-size: 17px}
+
+/* Gallery: prints on a table, a little crooked, straightened when you look */
+#app-gallery .tg-gallery-grid {gap: 18px 16px; padding: 6px 4px 20px}
+#app-gallery .tg-gallery-item {background: #f3f0e8; border: 0; border-radius: 3px; padding: 8px 8px 0; box-shadow: 0 14px 26px -14px rgba(0,0,0,.85), 0 2px 4px rgba(0,0,0,.25);
+  transform: rotate(var(--tilt, 0deg)); transition: transform .2s ease; --tg-text: #2b2520; --tg-muted: #6f655b}
+#app-gallery .tg-gallery-item:nth-child(3n+1) {--tilt: -1.3deg}
+#app-gallery .tg-gallery-item:nth-child(3n+2) {--tilt: .9deg}
+#app-gallery .tg-gallery-item:nth-child(5n) {--tilt: -.4deg}
+#app-gallery .tg-gallery-item:hover, #app-gallery .tg-gallery-item:focus-within {transform: rotate(0) scale(1.025); z-index: 1}
+#app-gallery .tg-gallery-item img {border-radius: 1px}
+#app-gallery .tg-gallery-item figcaption {padding: 8px 28px 10px 2px}
+
+/* Wave: what's playing turns into a record */
+.wv-row.is-playing .wv-art, body.wv-playing .wv-player:not(.is-mini) .wv-now .wv-art {border-radius: 50%; animation: os-spin 7s linear infinite}
+.wv-row.is-playing .wv-art-none, body.wv-playing .wv-player .wv-now .wv-art-none {
+  background: radial-gradient(circle, var(--os-accent, #e0b0da) 0 16%, #111 17% 19%, #1b1b20 20% 30%, #111 31% 33%, #1b1b20 34% 46%, #111 47% 49%, #202026 50%); color: transparent}
+@keyframes os-spin {to {transform: rotate(360deg)}}
+
+@media (prefers-reduced-motion: reduce) {
+  .wv-row.is-playing .wv-art, body.wv-playing .wv-player .wv-now .wv-art {animation: none}
+  #app-gallery .tg-gallery-item {transition: none}
+}
+
+/* ---------- 🔔 Alerts: a panel over any app ---------- */
+.al-shade {position: fixed; inset: 0; z-index: 7400; background: rgba(4, 6, 12, .35)}
+.al-shade[hidden], .al-panel[hidden] {display: none}
+.al-panel {position: fixed; z-index: 7500; top: 64px; right: 12px; bottom: 12px; width: min(400px, calc(100vw - 24px)); display: flex; flex-direction: column;
+  background: rgba(20, 23, 38, .94); -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); color: #eef1f7;
+  border: 1px solid rgba(255,255,255,.1); border-radius: 18px; box-shadow: 0 24px 60px rgba(0,0,0,.55); overflow: hidden; animation: al-in .18s ease-out}
+.al-panel:focus {outline: none}
+@keyframes al-in {from {opacity: 0; transform: translateX(14px)}}
+.al-head {display: flex; align-items: center; gap: 10px; padding: 14px 14px 10px 16px}
+.al-head .os-tile {width: 34px; height: 34px; border-radius: 11px}
+.al-head h2 {margin: 0; font-size: 18px; flex: 1}
+.al-link {background: none; border: 0; color: #b9c6ff; font-size: 12.5px; cursor: pointer; padding: 6px 4px}
+.al-link:hover {text-decoration: underline}
+.al-x {background: none; border: 0; color: inherit; opacity: .55; cursor: pointer; font-size: 13px; width: 30px; height: 30px; border-radius: 50%; flex: none}
+.al-x:hover, .al-x:focus-visible {opacity: 1; background: rgba(255,255,255,.08)}
+.al-close {font-size: 15px}
+.al-list {flex: 1; overflow-y: auto; padding: 0 8px 8px}
+.al-list h3 {font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #8f9ab3; margin: 12px 10px 6px; font-weight: 650}
+.al-list ul {list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px}
+.al-item {display: flex; align-items: center; gap: 4px; border-radius: 14px; padding-right: 4px}
+.al-item:hover {background: rgba(255,255,255,.05)}
+.al-item .al-x {visibility: hidden}
+.al-item:hover .al-x, .al-item:focus-within .al-x {visibility: visible}
+.al-open {flex: 1; min-width: 0; display: flex; gap: 11px; align-items: flex-start; text-align: left; background: none; border: 0; color: inherit; padding: 10px; border-radius: 14px; cursor: pointer; font: inherit}
+.al-open:focus-visible, .al-btn:focus-visible, .al-link:focus-visible {outline: 2px solid #b9c6ff; outline-offset: 1px}
+.al-av {width: 38px; height: 38px; border-radius: 50%; object-fit: cover; object-position: center top; flex: none; background: rgba(255,255,255,.06)}
+.al-av-app {display: grid; place-items: center; border-radius: 12px; color: #fff; background: linear-gradient(145deg, var(--os-tile), color-mix(in srgb, var(--os-tile) 52%, #05070d))}
+.al-text {display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1}
+.al-top {font-size: 13.5px; line-height: 1.35}
+.al-what {color: #aeb7cb}
+.al-body {font-size: 13px; color: #cfd5e2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere}
+.al-meta {font-size: 11.5px; color: #8590a8}
+.al-app {color: var(--os-accent); font-weight: 600}
+.al-acts {display: flex; flex: none}
+.al-btn {font-size: 12.5px; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); color: inherit; cursor: pointer; white-space: nowrap}
+.al-btn:hover {background: rgba(255,255,255,.12)}
+.al-go {background: #22a35a; border-color: transparent; color: #fff; font-weight: 600}
+.al-go:hover {background: #1c8b4c}
+.al-item.is-call .al-what {color: #fca5a5}
+.al-blank {text-align: center; padding: 48px 20px; color: #9aa4ba}
+.al-blank span {display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: rgba(255,255,255,.05); color: #c8d0e2}
+.al-blank p {margin: 14px 0 4px; color: #e5e9f2; font-size: 15px}
+.al-empty {padding: 30px 14px; text-align: center; color: #9aa4ba; font-size: 13.5px}
+.al-error {margin: 0 16px 8px; font-size: 12.5px; color: #fecaca}
+.al-foot {display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; border-top: 1px solid rgba(255,255,255,.08)}
+.al-list[aria-busy=true] {opacity: .75}
+@media (max-width: 860px) {
+  .al-panel {top: auto; left: 8px; right: 8px; bottom: calc(70px + env(safe-area-inset-bottom)); width: auto; max-height: 78vh; animation-name: al-up}
+  .al-item .al-x {visibility: visible}
+  @keyframes al-up {from {opacity: 0; transform: translateY(14px)}}
+}
+@media (prefers-reduced-motion: reduce) {.al-panel {animation: none}}
