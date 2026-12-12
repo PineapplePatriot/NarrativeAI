@@ -5,8 +5,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Screen Hub · Messenger — Narrative AI</title>
-  <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=9">
-  <link rel="stylesheet" href="{% static 'mainapp/css/messenger.css' %}?v=51">
+  <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=10">
+  <link rel="stylesheet" href="{% static 'mainapp/css/messenger.css' %}?v=52">
   <link rel="stylesheet" href="{% static 'mainapp/css/subtext.css' %}?v=8">
   <link rel="stylesheet" href="{% static 'mainapp/css/vn_scenes.css' %}?v=31">
   <link rel="stylesheet" href="{% static 'mainapp/css/cutout.css' %}?v=2">
@@ -23,8 +23,8 @@
   {% include "partials/topbar.html" with active="screen" %}
 
   <div class="screen-hub-shell">
-    <aside class="tg-bulba-panel" id="tgBulbaPanel" hidden aria-label="Bulba">
-      <iframe id="tgBulbaFrame" title="Bulba" src="about:blank"></iframe>
+    <aside class="tg-bulba-panel" id="tgBulbaPanel" hidden aria-label="Penafora">
+      <iframe id="tgBulbaFrame" title="Penafora" src="about:blank"></iframe>
     </aside>
     <!-- Left Digital Screen App Dock -->
     <aside class="screen-dock" aria-label="Digital Screen Apps">
@@ -82,7 +82,7 @@
               <span>✈️ TeleChat</span>
             </div>
             <div style="display:flex; gap:6px;">
-              <button type="button" class="tg-fmt-btn" onclick="TG.openCreateCharModal()" title="Create a brand-new Messenger character card directly with Bulba">🥔 + Character</button>
+              <button type="button" class="tg-fmt-btn" onclick="TG.openCreateCharModal()" title="Create a brand-new Messenger character card directly with Penafora">🪶 + Character</button>
               <button type="button" class="tg-btn-GroupNew" onclick="TG.openNewChatModal()">+ Chat / Group</button>
             </div>
           </div>
@@ -117,8 +117,8 @@
             <button type="button" class="tg-hdr-btn" onclick="TG.openChats()" title="All chats with them: new chat, branches, rename, delete">
               💬 <span>Chats</span>
             </button>
-            <button type="button" class="tg-hdr-btn tg-hdr-bulba" onclick="TG.openBulba()" title="Bulba, for this chat: how you met, how they text, their look, their voice">
-              🥔 <span>Bulba</span>
+            <button type="button" class="tg-hdr-btn tg-hdr-bulba" onclick="TG.openBulba()" title="Penafora, for this chat: how you met, how they text, their look, their voice">
+              🪶 <span>Penafora</span>
             </button>
             <button type="button" class="tg-hdr-btn" onclick="TG.openDrawer('char')" title="Modernize Character (Modern AU), edit references, voice, texting style or scenario">
               ⚙️ <span>Card / Refs / Voice</span>
@@ -207,8 +207,8 @@
             <button type="button" class="tg-icon-btn" onclick="TG.toggleStickerTray()" title="Stickers & Character Moods">🎭</button>
             <button type="button" class="tg-icon-btn" onclick="TG.toggleEmoji()" title="Emoji">😀</button>
             <button type="button" class="tg-icon-btn" onclick="TG.openMakePicture()" title="Make a picture to send (a photo of you, or anything)">🎨</button>
-            <button type="button" class="tg-icon-btn" onclick="TG.suggestReply(this)" title="Stuck? Bulba suggests what you could text">🥔</button>
-            <button type="button" class="tg-icon-btn" onclick="TG.writeForMe(this)" title="Write for me: type a rough draft (or nothing) and Bulba writes a proper text">✍️</button>
+            <button type="button" class="tg-icon-btn" onclick="TG.suggestReply(this)" title="Stuck? Penafora suggests what you could text">🪶</button>
+            <button type="button" class="tg-icon-btn" onclick="TG.writeForMe(this)" title="Write for me: type a rough draft (or nothing) and Penafora writes a proper text">✍️</button>
             <textarea class="tg-composer-input" id="tgMessageInput" rows="1" placeholder="Write a message… (||spoiler||, **bold**, Enter to send)" onkeydown="TG.onInputKey(event)"></textarea>
             <button type="button" class="tg-icon-btn" id="tgMicBtn" onclick="TG.toggleRecording()" title="Record a voice message (tap again to send)">🎤</button>
             <button type="button" class="tg-send-btn" id="tgSendBtn" onclick="TG.sendUserMessage()">Send ➤</button>
@@ -223,7 +223,7 @@
           <button type="button" class="tg-fmt-btn" onclick="TG.closeDrawer()">✕ Close</button>
         </div>
         <div class="tg-drawer-tabs">
-          <button type="button" class="tg-drawer-tab active" data-tab="char" onclick="TG.switchDrawerTab('char')">🥔 Card & Refs</button>
+          <button type="button" class="tg-drawer-tab active" data-tab="char" onclick="TG.switchDrawerTab('char')">🪶 Card & Refs</button>
           <button type="button" class="tg-drawer-tab" data-tab="clock" onclick="TG.switchDrawerTab('clock')">⏰ Time & Look</button>
           <button type="button" class="tg-drawer-tab" data-tab="me" onclick="TG.switchDrawerTab('me')">👤 My Profile</button>
         </div>
@@ -246,7 +246,7 @@
       </div>
       <div id="vnNotice" role="status" hidden></div>
       <div id="vnLaunchTransition" role="status" hidden>
-        <span class="cast-potato" aria-hidden="true">🥔</span>
+        <span class="cast-potato" aria-hidden="true">🪶</span>
         <h2>Setting the stage…</h2>
         <div id="vnLaunchDetail"></div>
       </div>
@@ -287,7 +287,7 @@
       </div>
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
         <p style="margin:0; font-size:13px; color:var(--tg-muted);" id="newChatHint">Pick who you're texting. Each chat is its own: its own scenario, and who you are in it.</p>
-        <button type="button" class="tg-fmt-btn" onclick="TG.closeModals(); TG.openCreateCharModal();">🥔 Create New Character with Bulba</button>
+        <button type="button" class="tg-fmt-btn" onclick="TG.closeModals(); TG.openCreateCharModal();">🪶 Create New Character with Penafora</button>
       </div>
       <div class="tg-char-pick-list" id="newChatCharList"></div>
       <div class="tg-field-group">
@@ -295,7 +295,7 @@
         <input type="text" class="tg-input" id="newChatTitle" placeholder="Named after them if blank">
       </div>
       <div class="tg-field-group">
-        <label>Scenario (optional; Bulba can help once it starts)</label>
+        <label>Scenario (optional; Penafora can help once it starts)</label>
         <textarea class="tg-textarea" id="newChatScenario" placeholder="e.g. You met at the night market last week and swapped numbers…"></textarea>
       </div>
       <div style="display:flex; justify-content:flex-end; gap:8px;">
@@ -305,16 +305,16 @@
     </div>
   </div>
 
-  <!-- MODAL: Create Messenger-First Character with Bulba -->
+  <!-- MODAL: Create Messenger-First Character with Penafora -->
   <div class="tg-modal-backdrop" id="modalCreateChar">
     <div class="tg-modal">
       <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h3 style="margin:0;">🥔 Create Messenger Character with Bulba</h3>
+        <h3 style="margin:0;">🪶 Create Messenger Character with Penafora</h3>
         <button type="button" class="tg-fmt-btn" onclick="TG.closeModals()">✕</button>
       </div>
-      <p style="margin:0; font-size:13px; color:var(--tg-muted);">Create a ready-to-text character directly (no normal roleplay card required first). Bulba will draft their @handle, bio, texting style, voice, appearance, art style, and opening text.</p>
+      <p style="margin:0; font-size:13px; color:var(--tg-muted);">Create a ready-to-text character directly (no normal roleplay card required first). Penafora will draft their @handle, bio, texting style, voice, appearance, art style, and opening text.</p>
       <div class="tg-field-group">
-        <label>Name (optional — Bulba can invent one)</label>
+        <label>Name (optional — Penafora can invent one)</label>
         <input type="text" class="tg-input" id="createCharName" placeholder="e.g. Dr. Kira Vance or Pantalone">
       </div>
       <div class="tg-field-group">
@@ -334,7 +334,7 @@
       </label>
       <div style="display:flex; justify-content:flex-end; gap:8px;">
         <button type="button" class="tg-fmt-btn" onclick="TG.closeModals()">Cancel</button>
-        <button type="button" class="tg-bulba-btn" id="createCharSubmitBtn" onclick="TG.submitCreateCharBulba()">🥔 Create & Open Chat</button>
+        <button type="button" class="tg-bulba-btn" id="createCharSubmitBtn" onclick="TG.submitCreateCharBulba()">🪶 Create & Open Chat</button>
       </div>
     </div>
   </div>
@@ -373,7 +373,7 @@
       <div class="tg-field-group">
         <label>Scene / Prompt details (optional — leave blank to auto-extract essence from the current chat)</label>
         <textarea class="tg-textarea" id="photoModalPrompt" placeholder="Leave blank to let the scene reader inspect the last messages, or describe a specific selfie, food, or scenery shot…"></textarea>
-        <button type="button" class="tg-fmt-btn" style="align-self:flex-start;margin-top:6px" onclick="TG.suggestInto('their_picture', this, function (x) { document.getElementById('photoModalPrompt').value = x; })">🥔 Suggest from the chat</button>
+        <button type="button" class="tg-fmt-btn" style="align-self:flex-start;margin-top:6px" onclick="TG.suggestInto('their_picture', this, function (x) { document.getElementById('photoModalPrompt').value = x; })">🪶 Suggest from the chat</button>
         <div class="tg-suggest" data-suggest-for="their_picture"></div>
       </div>
       <div style="display:flex; justify-content:flex-end; gap:8px;">
@@ -432,16 +432,16 @@
   </script>
   <script src="{% static 'users/js/persona_parts.js' %}?v=2"></script>
   <script src="{% static 'mainapp/js/screen_os.js' %}?v=4"></script>
-  <script src="{% static 'mainapp/js/messenger.js' %}?v=64"></script>
+  <script src="{% static 'mainapp/js/messenger.js' %}?v=65"></script>
   <script src="{% static 'mainapp/js/screen_drafts.js' %}?v=1"></script>
-  <script src="{% static 'mainapp/js/screen_lore.js' %}?v=3"></script>
+  <script src="{% static 'mainapp/js/screen_lore.js' %}?v=5"></script>
   <script src="{% static 'mainapp/js/subtext.js' %}?v=9"></script>
   <script src="{% static 'mainapp/js/cutout.js' %}?v=2"></script>
   <script src="{% static 'mainapp/js/ep_dialog.js' %}?v=2"></script>
-  <script src="{% static 'mainapp/js/episode_looks.js' %}?v=14"></script>
-  <script src="{% static 'mainapp/js/vn_casting.js' %}?v=10"></script>
-  <script src="{% static 'mainapp/js/vn_scenes.js' %}?v=25"></script>
-  <script src="{% static 'mainapp/js/vn_editor.js' %}?v=7"></script>
+  <script src="{% static 'mainapp/js/episode_looks.js' %}?v=16"></script>
+  <script src="{% static 'mainapp/js/vn_casting.js' %}?v=12"></script>
+  <script src="{% static 'mainapp/js/vn_scenes.js' %}?v=27"></script>
+  <script src="{% static 'mainapp/js/vn_editor.js' %}?v=9"></script>
   <script src="{% static 'mainapp/js/stories.js' %}?v=4"></script>
   <script>
     // 🧭 The Screen's tours: the Screen itself on the first visit, then each app's own the first time it's opened;
@@ -460,11 +460,11 @@
     })();
   </script>
   <script src="{% static 'mainapp/js/pulse.js' %}?v=1"></script>
-  <script src="{% static 'mainapp/js/screen_home.js' %}?v=12"></script>
-  <script src="{% static 'mainapp/js/screen_mail.js' %}?v=3"></script>
+  <script src="{% static 'mainapp/js/screen_home.js' %}?v=13"></script>
+  <script src="{% static 'mainapp/js/screen_mail.js' %}?v=4"></script>
   <script src="{% static 'mainapp/js/moments.js' %}?v=3"></script>
   <script src="{% static 'mainapp/js/gallery.js' %}?v=1"></script>
-  <script src="{% static 'mainapp/js/desk.js' %}?v=3"></script>
+  <script src="{% static 'mainapp/js/desk.js' %}?v=4"></script>
   <script src="{% static 'mainapp/js/call.js' %}?v=2"></script>
   <script src="{% static 'mainapp/js/alerts.js' %}?v=3"></script>
   <script src="{% static 'mainapp/js/wave.js' %}?v=3"></script>

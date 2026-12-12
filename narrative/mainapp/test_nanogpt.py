@@ -47,7 +47,7 @@ class NanoGPTConnectionTests(TestCase):
         self.assertEqual(payload["model"], "anthropic/claude-opus-5.5")
         for field in ("usage", "provider", "safety_settings", "plugins"):
             self.assertNotIn(field, payload)
-        self.assertEqual(sent[1][2]["model"], "xiaomi/mimo-v2.6-pro")  # Bulba's own model, on NanoGPT too
+        self.assertEqual(sent[1][2]["model"], "xiaomi/mimo-v2.6-pro")  # Penafora's own model, on NanoGPT too
         self.assertEqual(sent[2][2]["model"], "google/gemini-3.8-flash-preview")  # the translator
 
     def test_welcome_saves_a_nanogpt_key(self):

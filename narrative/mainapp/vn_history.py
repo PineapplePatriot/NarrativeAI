@@ -82,7 +82,7 @@ def edit(user, beat_id, text):
                           "speaker": passage.get("speaker_name"), "earlier_text": [f"{b.get('speaker_name')}: {b['text']}" for b in base["beats"][-12:]]}, ensure_ascii=False),
             need=("stage",), max_tokens=1800)
     if not isinstance(result.get("stage"), dict):
-        raise ai_client.AIError("Bulba returned invalid continuity. Your original passage is still saved.")
+        raise ai_client.AIError("Penafora returned invalid continuity. Your original passage is still saved.")
     patch = result["stage"]
     if (passage.get("speaker_slug") == "user" or passage.get("kind") == "direction") and not passage.get("generated"):
         stage = vn_story.advance_stage(base["current_stage"], patch,

@@ -7,7 +7,7 @@ One JSON file per model in mainapp/data/models/. A profile says, for every sampl
   fixed       never sent: the model uses its own value (sending another is ignored or an error)
   unused      never sent: not part of that model's API
 A sampler can also be "fixed" only while the model is thinking ("when_reasoning": "fixed").
-The profiles also carry style notes and onboarding questions for Bulba.
+The profiles also carry style notes and onboarding questions for Penafora.
 
 Models without a profile keep the old behaviour: everything is sent, except temperature,
 top-p and top-k on the newest Claude models, which reject them.

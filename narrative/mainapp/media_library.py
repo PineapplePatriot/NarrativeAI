@@ -79,7 +79,7 @@ def built_in(kind):
 
 def radio():
     """The Pit radio's sets (catalog.json "radio"): [{"set", "tracks": [{"id", "name", "url"}]}], only files that
-    are there. Played in the Pit, and offered in a chat's music picker; Bulba and "music follows the scene" keep to
+    are there. Played in the Pit, and offered in a chat's music picker; Penafora and "music follows the scene" keep to
     the named tracks above (these are named only with emoji)."""
     out = []
     for group in catalog().get("radio", []):

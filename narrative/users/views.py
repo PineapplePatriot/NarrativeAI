@@ -338,7 +338,7 @@ def welcome(request):
             data = json.loads(request.body.decode("utf-8"))
         except (ValueError, UnicodeDecodeError):
             return JsonResponse({"error": "Invalid request."}, status=400)
-        if data.get("action") == "ready":  # the ready preset only, no Bulba
+        if data.get("action") == "ready":  # the ready preset only, no Penafora
             from mainapp import starters
             try:
                 obj = starters.apply_ready(request.user, data.get("starter"), mode=data.get("control"), extensions=data.get("extensions") or [])
@@ -386,7 +386,7 @@ def welcome(request):
     }})
 
 
-# --- Extras: the feature switches in plain words (for people who skip Bulba) --------------
+# --- Extras: the feature switches in plain words (for people who skip Penafora) --------------
 
 BACKGROUND_TASKS = ("summary", "memory", "trackers", "emotion", "voice_split")
 
@@ -422,7 +422,7 @@ def _extras_state(user):
         "fix_model": _watch_memory(user)["fix_model"],  # who rewrites habits they approved (bulba/polish.py)
         "background": cheap["id"] if cheap else "chat",
         "jobs_context": get_task_setting(user, "summary").context or 0,  # 0: they follow the chat's context
-        "chat_context_restore": _chat_context_now(user),  # for Undo of Bulba's form
+        "chat_context_restore": _chat_context_now(user),  # for Undo of Penafora's form
         "thinking": _thinking_now(user),
         "background_thinking": _background_thinking(user),
         "cheap_models": [m for m in _cheap_models() if not (main and m["openrouter"] == main.model)],
@@ -460,7 +460,7 @@ def _chat_context_now(user):
 
 
 def set_chat_context(user, value=None, restore=None):
-    """The chat's context size (Bulba's memory slider): remembered for presets made later, and set on the
+    """The chat's context size (Penafora's memory slider): remembered for presets made later, and set on the
     active one now. `restore` puts back what _chat_context_now returned."""
     from mainapp import presets, samplers
     from mainapp.ai_client import get_task_setting
@@ -480,7 +480,7 @@ def _watch_memory(user):
 
 
 def apply_extras(user, data):
-    """Saves the Extras switches (also used by Bulba's proposals). Returns an error message or None."""
+    """Saves the Extras switches (also used by Penafora's proposals). Returns an error message or None."""
     from mainapp.ai_client import get_task_setting, main_profile
     # Check everything first, so a mistake changes nothing
     background = data.get("background")
@@ -587,11 +587,11 @@ def apply_extras(user, data):
 
 
 def _watch_memory_post(user, data, state):
-    """What Bulba Watch looks for and learned: reword, forget, switch habits off and on, add their own.
+    """What Penafora Watch looks for and learned: reword, forget, switch habits off and on, add their own.
     `state(user)` is the page's state, sent back after a change."""
     from mainapp.bulba import watch
     try:
-        if data.get("op") == "word_dislike":  # Bulba words what they dislike; they check it before adding
+        if data.get("op") == "word_dislike":  # Penafora words what they dislike; they check it before adding
             return JsonResponse({"status": "ok", "suggestion": watch.word_dislike(user, data.get("new"))})
         if data.get("op") == "add_dislike":
             watch.add_dislike(user, data.get("name"), data.get("about"))
@@ -623,7 +623,7 @@ def delete_account(request):
 
 @login_required
 def notebook(request):
-    """Bulba's notebook: what Watch looks for (and the user can switch off or add), what it learned about
+    """Penafora's notebook: what Watch looks for (and the user can switch off or add), what it learned about
     their taste, and what the whole account has spent."""
     from mainapp.bulba import watch
     if request.method == "POST":

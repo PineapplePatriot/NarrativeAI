@@ -192,7 +192,7 @@ def normalize_book(data):
 
     title = data.get("title") or data.get("name") or ""
     book = _normalize_book_body(data, title, data.get("description", ""), data.get("settings"))
-    book["based_on"] = str(data.get("based_on") or "").strip()[:200]  # the work and point in the story, for 🥔 Expand
+    book["based_on"] = str(data.get("based_on") or "").strip()[:200]  # the work and point in the story, for 🪶 Expand
     return book
 
 

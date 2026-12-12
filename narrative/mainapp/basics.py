@@ -1,8 +1,8 @@
 """
 The preset's "Basics" block: plain, fixed lines for how the story is written (point of view, tense, speech
-format, inner thoughts, pacing...). Both ways in write it the same way: the Quick setup form and Bulba's basics
+format, inner thoughts, pacing...). Both ways in write it the same way: the Quick setup form and Penafora's basics
 form (the full setup). Each answer owns its own line; changing one answer replaces only that line, so what the
-other form (or Bulba) set stays.
+other form (or Penafora) set stays.
 
 The questions and their wording live in bulba/agent.py (BASICS).
 """
@@ -134,7 +134,7 @@ def set_answers(preset, answers):
 
 @lru_cache(maxsize=1)
 def form():
-    """The questions both forms ask (Bulba's basics form and Quick setup), with the story modules taken from the
+    """The questions both forms ask (Penafora's basics form and Quick setup), with the story modules taken from the
     module catalog (the ones that aren't on anyway, voices apart: those are their own question)."""
     spec = json.loads(FORM_FILE.read_text(encoding="utf-8"))
     mods = [(k, m) for k, m in experiences.catalog()["modules"].items()

@@ -1,4 +1,4 @@
-"""What's this? Bulba explains one thing someone clicked on a page (one small call on Bulba's model)."""
+"""What's this? Penafora explains one thing someone clicked on a page (one small call on Penafora's model)."""
 from pathlib import Path
 
 from mainapp import ai_client
@@ -6,7 +6,7 @@ from mainapp import ai_client
 APP_MAP = Path(__file__).resolve().parent.parent / "data" / "bulba" / "guides" / "app.md"
 
 PROMPT = (
-    "You are Bulba, a dry, friendly potato who helps people use a roleplay app. Someone pressed \"What's this?\" "
+    "You are Penafora, a dry, friendly quill who helps people use a roleplay app. Someone pressed \"What's this?\" "
     "and clicked something on a page, or asked about it. Explain it in two to four short, plain sentences: what it "
     "is, what it's for, and when they'd use it. Use the map below; if the thing isn't in it, say what it most "
     "likely does from its label and the page, and say you're not certain. No headings, no lists, no 'ensure', "
@@ -33,5 +33,5 @@ def explain(user, data):
                               max_tokens=1500, temperature=0.4)
     text = (text or "").strip()
     if not text:
-        raise ai_client.AIError("Bulba drew a blank. Try again.")
+        raise ai_client.AIError("Penafora drew a blank. Try again.")
     return text[:1500]

@@ -9,7 +9,7 @@ specifics picked at random from its pool (a different three each time, so nothin
   "blood") need a second keyword from the same entry, so a hot day doesn't wake the omegaverse.
 - Entries marked mature only wake when mature content is on.
 - The story's own card and lorebook always win (the note says so).
-- Free: no AI call. Bulba can read it too (look_up_texture), for cards, personas and lore.
+- Free: no AI call. Penafora can read it too (look_up_texture), for cards, personas and lore.
 
 The entries are in data/texture/library.json; edit or add them there.
 """
@@ -82,7 +82,7 @@ def for_reply(user, recent_texts):
 
 
 def look_up(query, mature=False):
-    """Bulba's look-up: the entries for words like "regency dress" or "vampires", whole (every specific)."""
+    """Penafora's look-up: the entries for words like "regency dress" or "vampires", whole (every specific)."""
     found = woken(query, mature=mature, most=3)
     if not found:  # by topic or title
         q = (query or "").lower()

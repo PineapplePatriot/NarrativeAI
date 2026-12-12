@@ -5,10 +5,10 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>The Garden</title>
-  <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=9">
+  <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=10">
   <link rel="stylesheet" href="{% static 'css/base.css' %}?v=5">
-  <link rel="stylesheet" href="{% static 'mainapp/css/tomato_pit.css' %}?v=6">
-  <link rel="stylesheet" href="{% static 'mainapp/css/tomato_garden.css' %}?v=26">
+  <link rel="stylesheet" href="{% static 'mainapp/css/tomato_pit.css' %}?v=10">
+  <link rel="stylesheet" href="{% static 'mainapp/css/tomato_garden.css' %}?v=34">
 </head>
 <body class="na-body">
 {% include "partials/topbar.html" with active="garden" %}
@@ -16,7 +16,7 @@
   <header class="pit-head">
     <h1>🌻 The Garden</h1>
     <p class="muted">Plant what the Sauce-o-Matic gives you. Plants grow over real hours, faster while you chat: every tomato
-      you throw at a chat or Bulba waters them. Harvests turn into compost for the machine.
+      you throw at a chat or Penafora waters them. Harvests turn into compost for the machine.
       <a href="{% url 'tomato_pit' %}">🎰 To the Sauce-o-Matic</a></p>
   </header>
 
@@ -55,6 +55,18 @@
       <div class="pit-box-head"><h2>🏘️ The neighbours</h2><span class="muted" id="gLetterCount"></span></div>
       <div id="gVillage"></div>
     </section>
+    <section class="pit-box g-tales-box" aria-label="Story orders">
+      <div class="pit-box-head"><h2>📜 Story orders</h2><span class="muted" id="gTalesNote"></span></div>
+      <div id="gTales"></div>
+    </section>
+    <section class="pit-box g-forest-box" aria-label="The gloomy forest" hidden>
+      <div class="pit-box-head"><h2>🍄 The gloomy forest</h2><span class="muted">past the orchard</span></div>
+      <div id="gForest"></div>
+    </section>
+    <section class="pit-box g-lab-box" aria-label="Il Dattore's experiment field" hidden>
+      <div class="pit-box-head"><h2>🧪 The experiment field</h2><span class="muted" id="gLabNote"></span></div>
+      <div id="gLab"></div>
+    </section>
     <section class="pit-box g-fair-box" aria-label="The village fair">
       <div class="pit-box-head"><h2>🎪 The village fair</h2><span class="muted" id="gFairNote"></span></div>
       <div id="gFair"></div>
@@ -85,6 +97,6 @@
     </section>
   </div>
 </div>
-<script src="{% static 'mainapp/js/tomato_garden.js' %}?v=41"></script>
+<script src="{% static 'mainapp/js/tomato_garden.js' %}?v=52"></script>
 </body>
 </html>

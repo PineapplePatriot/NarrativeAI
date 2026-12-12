@@ -160,7 +160,7 @@ COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
 def _design(item, ftype):
-    """A field Bulba designed: its look, colour and icon, what raises and lowers it, and named levels whose note
+    """A field Penafora designed: its look, colour and icon, what raises and lowers it, and named levels whose note
     changes how the story is written while the value is in that range (numbers and meters)."""
     out = {}
     look = str(item.get("look") or "").strip().lower()

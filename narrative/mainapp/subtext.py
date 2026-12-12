@@ -294,7 +294,7 @@ def unread(state):
 
 
 def learn(state, post, key, how, source):
-    """🥔 Bulba noticed someone found out about a post (or who wrote an AITA thread). Adds only: never undoes a tick
+    """🪶 Penafora noticed someone found out about a post (or who wrote an AITA thread). Adds only: never undoes a tick
     the user set, and never re-adds one they took away."""
     if key in (post.get("knows_no") or []) or key in (post.get("knows") or {}):
         return False
@@ -928,7 +928,7 @@ def set_followers(state, owner, keys, valid):
 
 def set_knows(state, post, key, knows=True, how=""):
     """✓ knows: this character has seen the post because of the story (or, for aita, knows who wrote it). Set by
-    hand it's the user's: Bulba won't undo it, and one they take away isn't added back on its own."""
+    hand it's the user's: Penafora won't undo it, and one they take away isn't added back on its own."""
     knows_map = dict(post.get("knows") or {})
     auto = dict(post.get("knows_auto") or {})
     no = [k for k in post.get("knows_no") or [] if k != key]

@@ -39,7 +39,7 @@
       }
       c.data = result;
       if (action === 'save' || action === 'mode') c.pick = null;  // the server's mode is the truth again
-      if (action === 'draft') replace(c, result.draft, 'Bulba draft');
+      if (action === 'draft') replace(c, result.draft, 'Penafora draft');
       else if (result.preview_book) replace(c, result.preview_book, 'copied book');
       else if (action === 'save') {c.book = clone(result.book || empty()); c.kind = 'saved'; c.dirty = false; c.version = result.version;}
       else if (!c.dirty) {c.book = clone(result.book || empty()); c.version = result.version;}
@@ -128,8 +128,8 @@
       const directions = el('textarea', null, 'tg-textarea'); directions.rows = 2; directions.value = c.directions;
       directions.placeholder = 'What should it cover? (optional) e.g. the modern city they live in, their work, who knows whom';
       directions.addEventListener('input', () => {c.directions = directions.value; persist(c);});
-      bulba.append(el('b', '🥔 Or let Bulba draft it'), directions, button('Draft it (uses tokens)', () => request(c, 'draft', {directions: c.directions})));
-      if (c.data.draft && c.kind !== 'Bulba draft') bulba.append(button('Open Bulba’s last draft', () => {replace(c, c.data.draft, 'Bulba draft'); render();}));
+      bulba.append(el('b', '🪶 Or let Penafora draft it'), directions, button('Draft it (uses tokens)', () => request(c, 'draft', {directions: c.directions})));
+      if (c.data.draft && c.kind !== 'Penafora draft') bulba.append(button('Open Penafora’s last draft', () => {replace(c, c.data.draft, 'Penafora draft'); render();}));
       box.append(start, bulba);
       const edit = el('div', null, 'lore-editor'); editor(c, edit); box.append(edit);
       if (c.recovery) box.append(button('Recover my previous draft', () => {replace(c, c.recovery, 'recovered draft'); render();}, 'lore-link'));

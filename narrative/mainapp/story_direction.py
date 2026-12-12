@@ -5,7 +5,7 @@ on that track instead of wandering into things that don't matter to it.
 - A card has a main direction and an optional second one; "flexible" (the default) adds nothing to the prompt.
 - Stored on the card in card_data["extensions"]["narrative"]["direction"] = {"main", "second"} (so it survives
   export and import), and mirrored as the card's tags (Romance, Adventure…) for the Characters page filter.
-- A chat can override the card's direction (⚙ This chat, or Bulba in the chat): chat file "direction".
+- A chat can override the card's direction (⚙ This chat, or Penafora in the chat): chat file "direction".
 - Imported cards get one from their tags (from_tags), shown on the card and changeable.
 - The prompt gets one line (line_for), in StoryState.
 """
@@ -192,6 +192,6 @@ def label_of(direction):
 
 
 def choices():
-    """For pages and Bulba: [{"key", "label", "emoji", "about"}], flexible first."""
+    """For pages and Penafora: [{"key", "label", "emoji", "about"}], flexible first."""
     return [{"key": FLEXIBLE, "label": "Flexible", "emoji": "🧭", "about": "no direction: the story goes wherever"}] + \
         [{"key": k, "label": v[0], "emoji": v[1], "about": v[2]} for k, v in DIRECTIONS.items()]

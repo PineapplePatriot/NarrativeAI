@@ -1,4 +1,4 @@
-// Bulba Watch on the chat page (mainapp/bulba/watch.py): a number on the 🥔 button when a habit keeps repeating;
+// Penafora Watch on the chat page (mainapp/bulba/watch.py): a number on the 🪶 button when a habit keeps repeating;
 // pressing it shows the note (nothing pops up on its own). The chat tour explains what Watch is.
 window.Watch = (function () {
     const dataEl = document.getElementById('watch-data');
@@ -8,7 +8,7 @@ window.Watch = (function () {
     let hiddenUntilNew = null;  // "Later": the note stays away until a newer one arrives
     let switched = null;  // the "Director mode?" note just used, for its Undo
     let selectedNotice = null;
-    let opened = false;   // notes never pop up on their own: the 🥔 shows a number, a press opens the note
+    let opened = false;   // notes never pop up on their own: the 🪶 shows a number, a press opens the note
     let introDone = false;
     const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     // A quote as it looks in the chat: colour and simple formatting rendered, nothing else let through
@@ -37,11 +37,11 @@ window.Watch = (function () {
         return data;
     }
 
-    // 🧹 on replies shows while Bulba fixes some habit: it says what's on, and polishes that reply on request
+    // 🧹 on replies shows while Penafora fixes some habit: it says what's on, and polishes that reply on request
     function polishButtons() {
         const fixing = state.fixing || [];
         document.body.classList.toggle('polish-on', fixing.length > 0);
-        window.POLISH_TITLE = fixing.length ? `Bulba fixes: ${fixing.join(', ')}. Press to polish this reply now.` : '';
+        window.POLISH_TITLE = fixing.length ? `Penafora fixes: ${fixing.join(', ')}. Press to polish this reply now.` : '';
         document.querySelectorAll('.message-btn.polish-btn').forEach(b => { b.title = window.POLISH_TITLE; });
     }
 
@@ -58,14 +58,14 @@ window.Watch = (function () {
         if (toggle) toggle.checked = !!(state.on && !state.chat_off);
         badge.hidden = !state.count;
         badge.textContent = state.count > 9 ? '9+' : String(state.count || '');
-        btn.title = state.count ? 'Bulba noticed something' : 'Something off? Ask Bulba';
+        btn.title = state.count ? 'Penafora noticed something' : 'Something off? Ask Penafora';
         if (state.intro && !introDone) {  // no card: the chat tour says what Watch is; mark it seen, keep it on
             introDone = true;
             post({ action: 'watch_settings', keep_on: true });
         }
         if (switched) {  // just switched to director mode from a note: a moment to undo it
             card.hidden = false;
-            card.innerHTML = `<div class="watch-head"><span class="potato">🥔</span><b>Director mode is on</b></div>
+            card.innerHTML = `<div class="watch-head"><span class="potato">🪶</span><b>Director mode is on</b></div>
                 <p>Your messages are directions now, and replies read as chapters. The director's note in the pen menu
                 can be sent on its own.</p>
                 <div class="watch-actions"><button type="button" data-w="got-it">Got it</button>
@@ -76,8 +76,8 @@ window.Watch = (function () {
         if (selectedNotice && !notices.some(n => n.id === selectedNotice)) selectedNotice = null;
         if (opened && notices.length > 1 && !selectedNotice) {
             card.hidden = false;
-            card.innerHTML = `<div class="watch-head"><span class="potato">🥔</span><b>${notices.length} findings</b>
-                ${bulbaOpen() ? '' : '<button type="button" class="watch-talk" data-w="talk">💬 Talk to Bulba</button>'}
+            card.innerHTML = `<div class="watch-head"><span class="potato">🪶</span><b>${notices.length} findings</b>
+                ${bulbaOpen() ? '' : '<button type="button" class="watch-talk" data-w="talk">💬 Talk to Penafora</button>'}
                 <button type="button" class="watch-x" data-w="later" aria-label="Close findings">✕</button></div>
                 <div class="watch-findings">${notices.map(n => `<button type="button" class="watch-finding" data-w="select" data-id="${esc(n.id)}">
                     <span>${esc(n.title)}</span>${n.count && n.of ? `<small>${esc(n.count)} of ${esc(n.of)} replies</small>` : ''}
@@ -88,7 +88,7 @@ window.Watch = (function () {
         if (!n || n.id === hiddenUntilNew || !opened) { card.hidden = true; if (!n) opened = false; return; }
         card.hidden = false;
         if (n.kind === 'director') {
-            card.innerHTML = `<div class="watch-head"><span class="potato">🥔</span><b>${esc(n.title)}</b>
+            card.innerHTML = `<div class="watch-head"><span class="potato">🪶</span><b>${esc(n.title)}</b>
                     <button type="button" class="watch-x" data-w="later" title="Later">✕</button></div>
                 <p>${esc(n.text)}</p>
                 <div class="watch-actions"><button type="button" data-w="director" data-id="${esc(n.id)}">Switch to director mode</button>
@@ -97,7 +97,7 @@ window.Watch = (function () {
         }
         if (n.kind === 'polish') {  // a polished reply was undone, edited, regenerated or got a 👎
             const fixes = (n.quotes || []).map(q => `<li>${shownQuote(q)}</li>`).join('');
-            card.innerHTML = `<div class="watch-head"><span class="potato">🥔</span><b>${esc(n.title)}</b>
+            card.innerHTML = `<div class="watch-head"><span class="potato">🪶</span><b>${esc(n.title)}</b>
                     <button type="button" class="watch-x" data-w="later" title="Later">✕</button></div>
                 <p>${esc(n.text)}</p>
                 ${fixes ? `<ul class="watch-quotes">${fixes}</ul>` : ''}
@@ -107,14 +107,14 @@ window.Watch = (function () {
             return;
         }
         const quotes = n.kind === 'taste'  // their taste, in their words: each line can be corrected or dropped first
-            ? (n.quotes || []).map(q => `<li class="taste-line"><textarea rows="2" data-taste-old="${esc(q)}" aria-label="What Bulba learned">${esc(q)}</textarea>
+            ? (n.quotes || []).map(q => `<li class="taste-line"><textarea rows="2" data-taste-old="${esc(q)}" aria-label="What Penafora learned">${esc(q)}</textarea>
                 <button type="button" class="watch-x" data-w="taste-drop" title="Leave this one out">✕</button></li>`).join('')
             : (n.quotes || []).map(q => `<li>“${shownQuote(q)}”</li>`).join('');
-        card.innerHTML = `<div class="watch-head"><span class="potato">🥔</span><b>${['taste', 'keeper', 'continuity'].includes(n.kind) ? esc(n.title) : 'Bulba noticed something'}</b>
+        card.innerHTML = `<div class="watch-head"><span class="potato">🪶</span><b>${['taste', 'keeper', 'continuity'].includes(n.kind) ? esc(n.title) : 'Penafora noticed something'}</b>
                 <button type="button" class="watch-x" data-w="later" title="Later">✕</button></div>
             <p>${esc(n.text)}${n.kind === 'taste' ? ' Change any line, or ✕ to leave it out.' : ''}</p>
             ${quotes ? `<ul class="watch-quotes${n.kind === 'taste' ? ' taste-edit' : ''}">${quotes}</ul>` : ''}
-            <div class="watch-actions"><button type="button" data-w="open" data-id="${esc(n.id)}">${{ pace: 'Get some help', taste: 'Put them in my preset', keeper: 'Keep them (with Bulba)' }[n.kind] || 'Look at it with Bulba'}</button>
+            <div class="watch-actions"><button type="button" data-w="open" data-id="${esc(n.id)}">${{ pace: 'Get some help', taste: 'Put them in my preset', keeper: 'Keep them (with Penafora)' }[n.kind] || 'Look at it with Penafora'}</button>
             ${['pace', 'taste', 'keeper', 'continuity'].includes(n.kind) || n.fixing || n.nofix ? '' : `<button type="button" class="ghost" data-w="fix" data-id="${esc(n.id)}" title="From now on, new replies get a quick polish that rewrites this habit (a small cost each time)">Fix this automatically</button>`}
             ${['pace', 'taste', 'keeper', 'continuity'].includes(n.kind) ? '' : `<button type="button" class="ghost" data-w="mute" data-id="${esc(n.id)}">I don't mind this</button>`}
             <button type="button" class="ghost" data-w="dismiss" data-id="${esc(n.id)}">Not now</button></div>`;
@@ -127,8 +127,8 @@ window.Watch = (function () {
         if (what === 'select') { selectedNotice = b.dataset.id; return render(); }
         if (what === 'list') { selectedNotice = null; return render(); }
         if (what === 'keep') return post({ action: 'watch_settings', keep_on: true });
-        if (what === 'off') { await post({ action: 'watch_settings', keep_on: false }); return showChatNotice('Bulba Watch is off. Turn it back on on the Extras page.'); }
-        if (what === 'chat-off') { await post({ action: 'watch_settings', keep_on: true, chat_off: true }); return showChatNotice('Bulba Watch is off for this chat.'); }
+        if (what === 'off') { await post({ action: 'watch_settings', keep_on: false }); return showChatNotice('Penafora Watch is off. Turn it back on on the Extras page.'); }
+        if (what === 'chat-off') { await post({ action: 'watch_settings', keep_on: true, chat_off: true }); return showChatNotice('Penafora Watch is off for this chat.'); }
         if (what === 'later') { selectedNotice = null; opened = false; return render(); }
         if (what === 'talk') { selectedNotice = null; opened = false; render(); bypass = true; return btn.click(); }
         if (what === 'mute') { await post({ action: 'watch_note', id: b.dataset.id, status: 'muted' }); return showChatNotice("Got it: I won't bring that one up again."); }
@@ -176,7 +176,7 @@ window.Watch = (function () {
         }
         if (what === 'open') {
             card.hidden = true;
-            if (window.openBulbaNote) window.openBulbaNote(b.dataset.id);  // Bulba marks it opened
+            if (window.openBulbaNote) window.openBulbaNote(b.dataset.id);  // Penafora marks it opened
         }
     });
 
@@ -185,12 +185,12 @@ window.Watch = (function () {
     if (chatToggle) chatToggle.addEventListener('change', async () => {
         const on = chatToggle.checked;
         await post(on ? { action: 'watch_settings', chat_off: false, turn_on: true } : { action: 'watch_settings', chat_off: true });
-        showChatNotice(on ? 'Bulba Watch is on in this chat.' : 'Bulba Watch is off in this chat. Other chats keep it.');
+        showChatNotice(on ? 'Penafora Watch is on in this chat.' : 'Penafora Watch is off in this chat. Other chats keep it.');
     });
 
-    // The 🥔 with a number: the first press shows Bulba's note (with its buttons); without one it opens Bulba
-    // One press always does something visible: on a wide screen Bulba opens with the findings beside it; on a
-    // phone (the drawer would cover them) the findings show first, with "Talk to Bulba" right at the top
+    // The 🪶 with a number: the first press shows Penafora's note (with its buttons); without one it opens Penafora
+    // One press always does something visible: on a wide screen Penafora opens with the findings beside it; on a
+    // phone (the drawer would cover them) the findings show first, with "Talk to Penafora" right at the top
     let bypass = false;
     const wide = () => window.innerWidth >= 900;
     function bulbaOpen() { const d = document.querySelector('.bulba-drawer'); return !!(d && !d.hidden && wide()); }
@@ -199,13 +199,13 @@ window.Watch = (function () {
         if ((state.notices || []).length && card.hidden) {
             if (!wide()) e.stopImmediatePropagation();
             opened = true;
-            setTimeout(render, 0);  // after the drawer opened, so the card knows whether to offer "Talk to Bulba"
+            setTimeout(render, 0);  // after the drawer opened, so the card knows whether to offer "Talk to Penafora"
         }
     }, true);
 
     render();
     return {
-        // After each reply: show what's new, and let Bulba read in the background when it's time
+        // After each reply: show what's new, and let Penafora read in the background when it's time
         afterReply(resp) {
             if (!resp) return;
             if (resp.watch) { state = resp.watch; render(); }

@@ -178,7 +178,7 @@ def for_user(user):
     return normalize(presets.get_active(user).data.get("samplers"))
 
 
-# --- Thinking, in plain words (the pen menu, the Extras page and Bulba) ---
+# --- Thinking, in plain words (the pen menu, the Extras page and Penafora) ---
 # The story reply's level is the active preset's "reasoning_effort" sampler; background jobs (trackers, summaries...)
 # think as little as the model allows unless they asked for the model's own default (ai_client.LIGHT_TASKS).
 THINKING = {"default": "Model's default", "off": "Off", "light": "Light", "full": "Full"}

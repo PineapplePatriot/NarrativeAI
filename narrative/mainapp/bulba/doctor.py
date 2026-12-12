@@ -1,5 +1,5 @@
 """
-Bulba inside a chat: "my replies are too long", "he sounds like a therapist". Bulba sees the recent chat,
+Penafora inside a chat: "my replies are too long", "he sounds like a therapist". Penafora sees the recent chat,
 what the model thought before its last reply, the active preset and the character card, works out what
 causes the problem, and proposes one small change: a preset block edit or a card edit. retry_reply shows
 the last reply rewritten with that change before they apply it.
@@ -19,7 +19,7 @@ from mainapp.bulba import watch as watch_mod
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data" / "bulba"
 CARD_FIELDS = ("description", "personality", "scenario", "example_dialogue", "initial_message")
-RECENT = 6           # messages of the chat Bulba sees
+RECENT = 6           # messages of the chat Penafora sees
 MESSAGE_CHARS = 1500
 THOUGHTS_CHARS = 2500
 
@@ -56,7 +56,7 @@ def _settings_section(preset):
             "repeats or fights one)\n" + "\n".join(lines)
             + f"\nYour changes already in this preset: {len(changes)}"
             + (f" (blocks you added: {', '.join(_bulba_blocks(preset))})" if _bulba_blocks(preset) else "")
-            + ". They're listed on the Presets page (🥔 Bulba's changes), where they can remove any.")
+            + ". They're listed on the Presets page (🪶 Penafora's changes), where they can remove any.")
 
 
 def _preset_outline(preset):
@@ -143,7 +143,7 @@ def context(session):
 
 
 def _watch_section(user, chat):
-    """What Bulba Watch learned about them (as they corrected it on the Extras page), and the habits it noticed
+    """What Penafora Watch learned about them (as they corrected it on the Extras page), and the habits it noticed
     in this chat. Nothing when Watch is off."""
     from mainapp.bulba import watch
     if not watch.is_on(user):
@@ -154,7 +154,7 @@ def _watch_section(user, chat):
     landed = watch.user_data(user)["polish"]
     if not (memory["taste"] or memory["muted"] or memory["fix"] or notes):
         return ""
-    lines = ["### What Bulba Watch knows"]
+    lines = ["### What Penafora Watch knows"]
     if memory["taste"]:
         lines += ["Their taste (learned from replies they rewrote or edited; they checked and can correct it):",
                   *[f"- {t}" for t in memory["taste"]]]
@@ -162,7 +162,7 @@ def _watch_section(user, chat):
         lines.append("Habits they said they don't mind (don't treat as problems): "
                      + "; ".join(m["title"] for m in memory["muted"]))
     if memory["fix"]:
-        lines.append("Habits Bulba's polish already rewrites in every new reply (so a preset fix is optional): "
+        lines.append("Habits Penafora's polish already rewrites in every new reply (so a preset fix is optional): "
                      + "; ".join(m["title"] for m in memory["fix"]))
     if any(landed.get(k) for k in ("kept", "liked", "rejected")):
         lines.append(f"How the polish lands: kept {landed.get('kept', 0)}, liked {landed.get('liked', 0)}, turned down "
@@ -233,8 +233,8 @@ def _remind(preset, line):
         block["content"] = (block["content"].rstrip() + "\n" + line).strip()
 
 
-EDIT_LOG = "bulba_edits"  # preset extras: Bulba's applied changes, replayed when the preset is rebuilt
-ORIGINAL = "bulba_original"  # preset extras: the preset as it was before Bulba's first change (to go back to)
+EDIT_LOG = "bulba_edits"  # preset extras: Penafora's applied changes, replayed when the preset is rebuilt
+ORIGINAL = "bulba_original"  # preset extras: the preset as it was before Penafora's first change (to go back to)
 
 
 def _without_logs(data):
@@ -244,7 +244,7 @@ def _without_logs(data):
 
 
 def bulba_changes(data):
-    """For the Presets page: Bulba's changes still in this preset, and whether the original is kept."""
+    """For the Presets page: Penafora's changes still in this preset, and whether the original is kept."""
     extras = (data or {}).get("extras") or {}
     return {"original": bool(extras.get(ORIGINAL)),
             "changes": [{"title": e.get("title") or "A change", "summary": e.get("summary") or []}
@@ -255,14 +255,14 @@ SETTING_BLOCKS = ("Basics", "Reply length")  # written by the app from their set
 
 
 def rebuild(data, drop="all"):
-    """The preset from its original with Bulba's changes made again, except `drop` ("all", or a set of positions in
+    """The preset from its original with Penafora's changes made again, except `drop` ("all", or a set of positions in
     the log). Their settings (the Basics lines, reply length, who writes their character) stay as they are now.
     Returns (data, kept, skipped). Raises ValueError when there's no original to go back to."""
     from mainapp.bulba import control
     current = presets.normalize(data)
     extras = current.get("extras") or {}
     if not extras.get(ORIGINAL):
-        raise ValueError("This preset has no saved original (Bulba changed it before originals were kept). "
+        raise ValueError("This preset has no saved original (Penafora changed it before originals were kept). "
                          "Import your preset file again to start clean.")
     new = presets.normalize(copy.deepcopy(extras[ORIGINAL]))
     kept, skipped = [], []
@@ -291,10 +291,10 @@ def rebuild(data, drop="all"):
 
 
 def replay_edits(old, new):
-    """Bulba's changes to `old` made again on `new` (a rebuild for another model). Returns (new, kept, skipped):
+    """Penafora's changes to `old` made again on `new` (a rebuild for another model). Returns (new, kept, skipped):
     each logged change goes in whole or not at all (a block the new preset doesn't have, say)."""
     kept, skipped = [], []
-    base = _without_logs(new)  # the rebuilt preset before Bulba's changes: the original to go back to from now on
+    base = _without_logs(new)  # the rebuilt preset before Penafora's changes: the original to go back to from now on
     for entry in (old.get("extras") or {}).get(EDIT_LOG) or []:
         if not isinstance(entry, dict) or not entry.get("edits"):
             continue
@@ -330,7 +330,7 @@ def apply_edits(preset, edits):
                 raise ValueError(f"“{name}” is already in the preset; switch it on or edit it instead.")
             if not str(e.get("content") or "").strip():
                 raise ValueError("A new block needs content.")
-            block = presets.normalize_block({"name": name or "Bulba's fix", "kind": "prompt",
+            block = presets.normalize_block({"name": name or "Penafora's fix", "kind": "prompt",
                                              "content": e["content"]})
             history = next((i for i, b in enumerate(preset["blocks"]) if b.get("marker") == "chat_history"),
                            len(preset["blocks"]))
@@ -355,7 +355,7 @@ def apply_edits(preset, edits):
 
 
 def _edit_line(e):
-    action, name = e.get("action"), e.get("block") or "Bulba's fix"
+    action, name = e.get("action"), e.get("block") or "Penafora's fix"
     if action in ("enable", "disable"):
         return f"Switch {'on' if action == 'enable' else 'off'}: {name}"
     if action == "remind":
@@ -398,7 +398,7 @@ CYRILLIC = re.compile(r"[\u0400-\u04ff]")
 
 
 def blocks_read(session):
-    """The block names Bulba read with read_block in this conversation (its recent part)."""
+    """The block names Penafora read with read_block in this conversation (its recent part)."""
     names = set()
     for m in (session.messages or [])[-80:]:
         for call in (m.get("tool_calls") or []) if isinstance(m, dict) else []:
@@ -412,14 +412,14 @@ def blocks_read(session):
 
 
 def _bulba_blocks(preset):
-    """Blocks Bulba added to this preset that are still in it."""
+    """Blocks Penafora added to this preset that are still in it."""
     added = {b for e in (preset.get("extras") or {}).get(EDIT_LOG) or [] if isinstance(e, dict) for b in e.get("added") or []}
     return [b["name"] for b in preset["blocks"] if b["name"] in added]
 
 
 def check_edit(session, preset, edits, settings_checked=""):
-    """What must be fixed before an edit is proposed (one plain sentence for Bulba), or "". Read before rewriting;
-    settings before rules; the preset's own language; one block of Bulba's at a time."""
+    """What must be fixed before an edit is proposed (one plain sentence for Penafora), or "". Read before rewriting;
+    settings before rules; the preset's own language; one block of Penafora's at a time."""
     read = blocks_read(session)
     text = " ".join(b["content"] for b in preset["blocks"] if b["kind"] == "prompt")
     english = len(CYRILLIC.findall(text)) < 0.05 * max(1, len(re.findall(r"[^\W\d_]", text)))
@@ -481,13 +481,13 @@ def tool_propose_preset_edit(session, args):
         return {"error": str(e)}, []
     from mainapp.bulba import watch
     learned = watch.user_data(session.user)["taste"]
-    from_taste = [t for t in (args.get("from_taste") or []) if t in learned]  # lines Bulba Watch learned
+    from_taste = [t for t in (args.get("from_taste") or []) if t in learned]  # lines Penafora Watch learned
     p = _proposal(session, "preset_edit", f"Preset change: {active.name}",
                   [*(_edit_line(e) for e in edits), "Why:", str(args.get("why") or "")[:400]],
                   {"preset_id": active.id, "edits": edits, **({"from_taste": from_taste} if from_taste else {})})
     so_far = len((presets.normalize(active.data).get("extras") or {}).get(EDIT_LOG) or [])
     note = ({"note": f"This preset already has {so_far} of your changes. Mention it in one line and offer to look "
-                     "at them together (Presets page → 🥔 Bulba's changes): fixes stacked on fixes start disagreeing."}
+                     "at them together (Presets page → 🪶 Penafora's changes): fixes stacked on fixes start disagreeing."}
             if so_far >= 3 else {})
     return {"proposal": p["id"], "status": "waiting for Apply", **note}, [{"type": "proposal", "id": p["id"]}]
 
@@ -582,8 +582,8 @@ def tool_propose_card_edit(session, args):
     fields = {f: str(args.get(f)).strip()[:40000] for f in CARD_FIELDS if isinstance(args.get(f), str) and args.get(f).strip()}
     if fields and not args.get("_cleaned"):
         from mainapp.bulba import polish
-        fields = polish.clean_written(session.user, fields)  # the known AI habits out of Bulba's own draft
-    if args.get("section_edits") and not args.get("_cleaned"):  # (sections are Bulba's draft too)
+        fields = polish.clean_written(session.user, fields)  # the known AI habits out of Penafora's own draft
+    if args.get("section_edits") and not args.get("_cleaned"):  # (sections are Penafora's draft too)
         from mainapp.bulba import polish
         texts = {f"s{i}": str(e.get("text") or "") for i, e in enumerate(args["section_edits"])
                  if isinstance(e, dict) and str(e.get("text") or "").strip()}
@@ -738,7 +738,7 @@ PRESET_EDIT_TOOLS = [
                             "active preset's block of the same name"},
             "from_block": {"type": "string", "description": "With from_preset: that preset's block name"}},
             "required": ["action"]}},
-         "from_taste": {"type": "array", "items": STR, "description": "When this puts what Bulba Watch learned "
+         "from_taste": {"type": "array", "items": STR, "description": "When this puts what Penafora Watch learned "
                         "about their taste into the preset: the exact learned lines it covers"},
          "settings_checked": {"type": "string", "description": "Only when the app sent this back saying a setting "
                               "covers it: one line on why that setting can't do it"},

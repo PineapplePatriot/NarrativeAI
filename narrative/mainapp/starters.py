@@ -78,7 +78,7 @@ def apply(user, starter_id, mode=None, extensions=()):
         data = experiences.configure(data, chosen_mode, extensions)
     data["extras"] = {**data["extras"], "starter": {"id": s["id"], "model": s["model"], "based_on": s.get("based_on", [])}}
     from mainapp import ai_client
-    chosen = ai_client.get_task_setting(user, "chat").context  # the memory they picked with Bulba wins
+    chosen = ai_client.get_task_setting(user, "chat").context  # the memory they picked with Penafora wins
     if chosen:
         data["samplers"]["context_size"] = {"on": True, "value": chosen}
     card = _card(s)

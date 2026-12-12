@@ -52,7 +52,7 @@ A small lorebook for a big canon is fine when they asked for Essentials: pick wh
 - **Keys in the chat's language, with their forms.** The app already catches a word with another
   ending (дракон also finds дракона, драконів), so a word goes in once. But in Ukrainian, Polish and
   similar languages some words change inside: add those forms (Київ, Києва, Києві, київський; кінь,
-  коня). An English book needs none of this. On an existing book, the worldbook page's "🥔 Add word
+  коня). An English book needs none of this. On an existing book, the worldbook page's "🪶 Add word
   forms" button does it for every entry; in a chat, propose_lore_edit with the full new key lists.
 - **What's read for keys:** the last few chat messages (the book's scan depth) and the director's
   notes (the pinned one and this reply's), always. The persona and the character's description only
@@ -92,5 +92,5 @@ the name they give (an empty name lists their characters).
   rewrite a card they wrote or like wholesale.
 - The first message (initial_message) only affects new chats; say so if they change it.
 - For a big pass over a whole book (more names and nicknames for every entry, missing places and people),
-  the worldbook page's "🥔 Expand with Bulba" does it in one go and lets them tick what to keep; mention it
+  the worldbook page's "🪶 Expand with Penafora" does it in one go and lets them tick what to keep; mention it
   when they ask for that. In a chat you can still do it entry by entry (look_up, then propose_lore_edit).

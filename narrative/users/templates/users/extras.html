@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Extras - Narrative AI</title>
-    <link rel="stylesheet" href="{% static 'users/css/welcome.css' %}?v=8">
-    <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=9">
+    <link rel="stylesheet" href="{% static 'users/css/welcome.css' %}?v=9">
+    <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=10">
     <link rel="stylesheet" href="{% static 'css/base.css' %}?v=5">
 </head>
 <body class="na-body">
@@ -33,7 +33,7 @@
         <h2>🔊 Voices</h2>
         <p class="help">Replies can be read aloud through <a href="https://elevenlabs.io" target="_blank" rel="noopener">ElevenLabs</a>
             (a separate account and key): press 🔊 on a reply and the narration is read by a narrator, every speaker in their
-            own voice. Pick voices in a character's Advanced settings (or ask Bulba); anyone without one gets a voice that
+            own voice. Pick voices in a character's Advanced settings (or ask Penafora); anyone without one gets a voice that
             stays theirs for the chat. Nothing is spent until you press 🔊; a full reply uses about as many ElevenLabs
             credits as it has characters.</p>
         <input type="password" id="elevenKey" autocomplete="off" placeholder="ElevenLabs API key (leave empty for no voices)">
@@ -101,22 +101,22 @@
     </section>
 
     <section class="option" data-tone="amber">
-        <h2>🥔 Bulba's ideas</h2>
-        <p class="help">A potato button next to the message box, for when you're stuck. Bulba reads the last few messages
+        <h2>🪶 Penafora's ideas</h2>
+        <p class="help">A quill button next to the message box, for when you're stuck. Penafora reads the last few messages
             and suggests three ways to go on: what you could say or do (pick one to send, or have it written out in your
             voice), or, when you direct the story, what could happen next. One small call each time you press it.</p>
         <label class="check"><input type="checkbox" id="ideas"> Show the ideas button in chats</label>
     </section>
 
     <section class="option" data-tone="gold">
-        <h2>🥔 Bulba Watch</h2>
-        <p class="help">Every few replies, Bulba quietly reads the latest ones for habits that keep repeating (the same
+        <h2>🪶 Penafora Watch</h2>
+        <p class="help">Every few replies, Penafora quietly reads the latest ones for habits that keep repeating (the same
             sentence shapes, over-explaining, acting out of character…) and learns what you like from the replies you
-            rewrite or edit. It only speaks up when something keeps happening, with a number on the 🥔 button in the chat.
+            rewrite or edit. It only speaks up when something keeps happening, with a number on the 🪶 button in the chat.
             It also notices when you're taking much longer than usual to reply, and offers a hand. Each read is one small
             call on your key, usually under a cent. Any chat can switch it off for itself.</p>
-        <label class="check"><input type="checkbox" id="watch"> Bulba Watch is on</label>
-        <p class="help notebook-link"><a href="{% url 'users:notebook' %}">📓 Open Bulba's notebook</a>: what Watch looks
+        <label class="check"><input type="checkbox" id="watch"> Penafora Watch is on</label>
+        <p class="help notebook-link"><a href="{% url 'users:notebook' %}">📓 Open Penafora's notebook</a>: what Watch looks
             for (switch habits off, add your own), what it learned about your taste, and what your account has spent.</p>
     </section>
 
@@ -166,7 +166,7 @@
 </main>
 {{ extras_data|json_script:"extras-data" }}
 <script>const EXTRAS_URL = "{% url 'users:extras' %}";</script>
-<script src="{% static 'js/costs.js' %}?v=1"></script>
+<script src="{% static 'js/costs.js' %}?v=2"></script>
 <script src="{% static 'users/js/extras.js' %}?v=5"></script>
 <script>window.NA_PAGE_TOUR = {name: 'extras', auto: true};</script>
 <script src="{% static 'js/show_password.js' %}?v=1" defer></script>

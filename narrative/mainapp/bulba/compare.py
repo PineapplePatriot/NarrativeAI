@@ -1,7 +1,7 @@
 """
 🧪 Compare models: the chat's last reply written again by a few other models (and the current one, as the yardstick),
 each from the same request shaped for that model, shown side by side with what each cost. One click puts any of
-them into the chat as a new version of the last reply. It runs on their own key, so Bulba says the price first.
+them into the chat as a new version of the last reply. It runs on their own key, so Penafora says the price first.
 
 Model names come from OpenRouter's live list (the app's model profiles say which ones it knows how to prompt);
 provider routing follows each model, so a MiMo-only provider list doesn't block the others.

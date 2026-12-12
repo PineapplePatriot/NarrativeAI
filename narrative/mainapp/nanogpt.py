@@ -1,7 +1,7 @@
 """
 NanoGPT (nano-gpt.com), the second hosted provider: OpenAI-compatible chat completions at /api/v1, reasoning as
 `reasoning: {effort}` with the text back in `message.reasoning` (as on OpenRouter). Its model ids are also
-"maker/model" but not always spelled like OpenRouter's, so every model name the app uses (the user's pick, Bulba's
+"maker/model" but not always spelled like OpenRouter's, so every model name the app uses (the user's pick, Penafora's
 model, the translator, fallbacks) is matched to NanoGPT's live list here, by the model profiles' own patterns.
 """
 import logging

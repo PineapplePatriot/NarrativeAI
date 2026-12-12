@@ -1,6 +1,6 @@
 """🔐 Who knows what (mainapp/knowledge.py, wired into story_memory): secrets reach the prompt only as the
 knowledge of someone here; the user's own secrets stay out; witnesses must have been there; lies are beliefs;
-presence; deletes rewind; corrections in plain words (the panel and in-chat Bulba)."""
+presence; deletes rewind; corrections in plain words (the panel and in-chat Penafora)."""
 import json
 from unittest import mock
 

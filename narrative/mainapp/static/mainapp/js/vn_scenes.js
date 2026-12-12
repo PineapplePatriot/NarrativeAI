@@ -88,7 +88,7 @@
 
     init() {
       if (!window.TG || !TG.state) return;
-      // 🍅 a turn, Bulba, a picture or the Watch taking a while: tomatoes to throw, as in the chat
+      // 🍅 a turn, Penafora, a picture or the Watch taking a while: tomatoes to throw, as in the chat
       if (window.NATomato && !this.tomatoes) {
         this.tomatoes = true;
         NATomato.watch(() => this.busy || this.watching || !!window.EPISODE_LOOKS?.busy ||
@@ -135,7 +135,7 @@
 
     async apiPost(payload) {
       if (this.busy) throw new Error("The episode is still working on your previous request.");
-      if (this.watchPromise) await this.watchPromise.catch(() => {});  // let Bulba's check save first
+      if (this.watchPromise) await this.watchPromise.catch(() => {});  // let Penafora's check save first
       this.setBusy(true);
       // A turn can take a while, but never forever: a request that hangs gives the episode back after 5 minutes.
       const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 300000);
@@ -288,7 +288,7 @@
         this.notify("Select a TeleChat conversation first.");
         return;
       }
-      if (window.CASTING?.pending() && !(await EpDialog.confirm("Some of Bulba's suggestions aren't applied yet, so they won't be used.",
+      if (window.CASTING?.pending() && !(await EpDialog.confirm("Some of Penafora's suggestions aren't applied yet, so they won't be used.",
           {ok: "Start anyway", cancel: "Go back to casting"}))) return;
       const casting = window.CASTING?.payload() || null;
       const hintEl = document.getElementById("vnLocationHintInput");
@@ -869,7 +869,7 @@
         </div>` : "";
       const lastId = beats.length ? beats[beats.length - 1].id : "";
       const endHint = isLastBeat && (sc.end_hint || handoff === "climax_ready") && !this.endDismissed?.has(lastId) ? `
-        <div class="ep-end-hint" role="status"><span>🥔 <b>A good place to end the scene.</b> ${this.attr(sc.end_hint || "")}</span>
+        <div class="ep-end-hint" role="status"><span>🪶 <b>A good place to end the scene.</b> ${this.attr(sc.end_hint || "")}</span>
           <span class="ep-end-actions"><button type="button" class="ep-btn ep-btn-primary" onclick="VN_SCENES.openSheet('finish')">End the scene here</button>
           <button type="button" class="ep-btn ep-btn-quiet" onclick="VN_SCENES.keepGoing('${this.attr(lastId)}')">Keep going</button></span></div>` : "";
 
@@ -915,7 +915,7 @@
               <button type="button" class="ep-icon" onclick="VN_SCENES.closeSheet()" aria-label="Close">${this.icon("close")}</button></div>
             ${this.costLine(TG.state.vn_scenes?.cost, "So far")}
             <section class="ep-sheet-part" id="epSheetPassage"><h4>This passage</h4>
-              ${beat.original_text ? `<details class="vn-original"><summary>Before Bulba's edits</summary><div style="white-space:pre-wrap;">${this.attr(beat.original_text)}</div></details>` : ""}
+              ${beat.original_text ? `<details class="vn-original"><summary>Before Penafora's edits</summary><div style="white-space:pre-wrap;">${this.attr(beat.original_text)}</div></details>` : ""}
               ${spBeat && spBeat.look_id ? `<button type="button" class="ep-btn" onclick="VN_SCENES.promptLookMood(this)">Add a mood to ${this.attr(spBeat.speaker_name)}'s look · 1 picture</button>` : ""}
             </section>
             <section class="ep-sheet-part"><h4>Scene</h4>
@@ -928,7 +928,7 @@
               </details>
             </section>
             <section class="ep-sheet-part" id="epSheetEpisode"><h4>Episode</h4>
-              <button type="button" class="ep-btn" onclick="VN_SCENES.closeSheet(); VN_SCENES.runWatch(true)">🥔 Check this turn for slips</button>
+              <button type="button" class="ep-btn" onclick="VN_SCENES.closeSheet(); VN_SCENES.runWatch(true)">🪶 Check this turn for slips</button>
               <label class="ep-toggle"><input type="checkbox" ${this.readAloud ? "checked" : ""} onchange="VN_SCENES.setReadAloud(this.checked)"> Read lines aloud as they come <small>(each line uses voice credits)</small></label>
               ${translated ? `<label class="ep-toggle"><input type="checkbox" ${this.showOriginal ? "checked" : ""} onchange="VN_SCENES.showOriginal = this.checked; VN_SCENES.cutNext = true; VN_SCENES.renderStageOnly()"> Show the original English</label>` : ""}
             </section>
@@ -1029,7 +1029,7 @@
         + (cost.text_cost > 0 ? ` · writing ${money(cost.text_cost)}` : "") + `</p>`;
     },
 
-    /* ---------- Bulba's Watch: continuity slips in the latest turn ---------- */
+    /* ---------- Penafora's Watch: continuity slips in the latest turn ---------- */
 
     runWatch(asked = false) {
       if (this.watching) return this.watchPromise;
@@ -1051,10 +1051,10 @@
         if (!resp.ok || data.error) throw new Error(data.error || `HTTP ${resp.status}`);
         if (this.activeScene()?.id === sc.id) TG.state.vn_scenes = data.vn_scenes;
         const slips = this.activeScene()?.watch?.slips || [];
-        if (asked || slips.length) this.notify(slips.length ? `Bulba noticed ${slips.length === 1 ? "a slip" : slips.length + " slips"} in this turn.` : "Bulba checked this turn: nothing contradicts what's established.");
+        if (asked || slips.length) this.notify(slips.length ? `Penafora noticed ${slips.length === 1 ? "a slip" : slips.length + " slips"} in this turn.` : "Penafora checked this turn: nothing contradicts what's established.");
       } catch (e) {
         // A turn written in the meantime makes the check stale; it simply runs again after that turn.
-        if (asked || !/changed in another tab/.test(e.message)) this.notify("Bulba couldn't check this turn: " + (e.name === "AbortError" ? "it took too long." : e.message), true);
+        if (asked || !/changed in another tab/.test(e.message)) this.notify("Penafora couldn't check this turn: " + (e.name === "AbortError" ? "it took too long." : e.message), true);
       } finally {
         this.watching = false;
         this.renderStageOnly();
@@ -1062,10 +1062,10 @@
     },
 
     watchChip(sc) {
-      if (this.watching) return `<span class="ep-watch is-busy" role="status">🥔 checking…</span>`;
+      if (this.watching) return `<span class="ep-watch is-busy" role="status">🪶 checking…</span>`;
       const slips = sc.watch?.slips || [];
       if (!slips.length) return "";
-      return `<button type="button" class="ep-watch ${this.slipsOpen ? "is-open" : ""}" onclick="VN_SCENES.toggleSlips()" aria-expanded="${this.slipsOpen ? "true" : "false"}" aria-label="Show the slips Bulba found">🥔 ${slips.length} ${slips.length === 1 ? "slip" : "slips"}</button>`;
+      return `<button type="button" class="ep-watch ${this.slipsOpen ? "is-open" : ""}" onclick="VN_SCENES.toggleSlips()" aria-expanded="${this.slipsOpen ? "true" : "false"}" aria-label="Show the slips Penafora found">🪶 ${slips.length} ${slips.length === 1 ? "slip" : "slips"}</button>`;
     },
 
     /* The slips open over the stage where the reader is: the page doesn't move, so the answer options stay. */
@@ -1093,12 +1093,12 @@
         const quote = passage ? (passage.block_text || passage.text || "") : "";
         return `
         <div class="ep-note ep-slip" role="status">
-          <strong>🥔 Bulba noticed a slip${this.slipsOpen ? `<button type="button" class="ep-note-x" onclick="VN_SCENES.toggleSlips()" aria-label="Close">×</button>` : ""}</strong>
+          <strong>🪶 Penafora noticed a slip${this.slipsOpen ? `<button type="button" class="ep-note-x" onclick="VN_SCENES.toggleSlips()" aria-label="Close">×</button>` : ""}</strong>
           ${!here && quote ? `<blockquote class="ep-slip-quote">${passage.speaker_name ? `<b>${this.attr(passage.speaker_name)}:</b> ` : ""}${this.attr(quote.length > 220 ? quote.slice(0, 220) + "…" : quote)}</blockquote>` : ""}
           <p>${this.attr(s.what)}${s.fact ? `<br><span class="ep-slip-fact">Established: ${this.attr(s.fact)}</span>` : ""}</p>
-          ${s.fix ? `<details><summary>Bulba's fix</summary><p class="ep-slip-fix">${this.attr(s.fix)}</p></details>` : ""}
+          ${s.fix ? `<details><summary>Penafora's fix</summary><p class="ep-slip-fix">${this.attr(s.fix)}</p></details>` : ""}
           <div class="ep-note-actions">
-            ${s.fix ? `<button type="button" class="ep-btn ep-btn-primary" onclick="VN_SCENES.useSlipFix('${this.attr(s.beat_id)}')">Use Bulba's fix</button>` : ""}
+            ${s.fix ? `<button type="button" class="ep-btn ep-btn-primary" onclick="VN_SCENES.useSlipFix('${this.attr(s.beat_id)}')">Use Penafora's fix</button>` : ""}
             <button type="button" class="ep-btn" onclick="VN_SCENES.regenerateSlip('${this.attr(s.beat_id)}')">Regenerate from here</button>
             <button type="button" class="ep-btn ep-btn-quiet" onclick="VN_SCENES.dismissSlip('${this.attr(s.beat_id)}')">Ignore</button>
             ${!here && passage ? `<button type="button" class="ep-btn ep-btn-quiet" onclick="VN_SCENES.jumpToSlip('${this.attr(s.beat_id)}')">Read it in the story</button>` : ""}
@@ -1357,7 +1357,7 @@
                   </div>
                 </div>
               </article>`).join("")}</div>`
-            : `<div class="ep-shelf-empty"><span class="cast-potato">🥔</span><p>Nothing saved yet. Finish an episode and it waits here, ready to reread.</p></div>`}
+            : `<div class="ep-shelf-empty"><span class="cast-potato">🪶</span><p>Nothing saved yet. Finish an episode and it waits here, ready to reread.</p></div>`}
           </div>
         </div>`;
     },

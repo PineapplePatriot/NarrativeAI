@@ -108,10 +108,10 @@ class CastingTests(TestCase):
         self.assertEqual(self.client.post(url, data=json.dumps({"action": "casting_propose"}),
                                           content_type="application/json").status_code, 400)
         from mainapp import ai_client
-        with patch.object(messenger, "ask_json", side_effect=ai_client.AIError("Bulba is busy.")):
+        with patch.object(messenger, "ask_json", side_effect=ai_client.AIError("Penafora is busy.")):
             response = self.client.post(url, data=json.dumps({"action": "casting_propose", "thread_id": self.thread.pk}),
                                         content_type="application/json")
-        self.assertEqual(response.json()["error"], "Bulba is busy.")
+        self.assertEqual(response.json()["error"], "Penafora is busy.")
         with patch.object(messenger, "ask_json", return_value=self.answer()):
             response = self.client.post(url, data=json.dumps({"action": "casting_propose", "thread_id": self.thread.pk}),
                                         content_type="application/json")

@@ -8,7 +8,7 @@
   <title>Presets - Narrative AI</title>
   <link rel="stylesheet" href="{% static 'mainapp/css/tracker_setup.css' %}">
   <link rel="stylesheet" href="{% static 'mainapp/css/presets.css' %}?v=3">
-    <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=9">
+    <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=10">
     <link rel="stylesheet" href="{% static 'css/base.css' %}?v=5">
 </head>
 <body class="na-body">
@@ -80,12 +80,12 @@
       </nav>
 
       <section class="card" data-panel="blocks" id="bulbaChanges" hidden>
-        <div class="section-head"><h2>🥔 Bulba's changes</h2><span class="help" id="bulbaCount"></span></div>
-        <p class="help">What Bulba added to this preset, oldest first. Fixes stacked on fixes can start disagreeing with
+        <div class="section-head"><h2>🪶 Penafora's changes</h2><span class="help" id="bulbaCount"></span></div>
+        <p class="help">What Penafora added to this preset, oldest first. Fixes stacked on fixes can start disagreeing with
           each other or with the preset: remove any you don't want. Your settings (the setup form's lines, reply
           length, who writes your character) stay as they are either way.</p>
         <ol class="bulba-changes" id="bulbaList"></ol>
-        <div class="add-row"><button type="button" class="secondary small" id="bulbaReset">↺ Back to the preset as it was before Bulba</button></div>
+        <div class="add-row"><button type="button" class="secondary small" id="bulbaReset">↺ Back to the preset as it was before Penafora</button></div>
         <p class="help" id="bulbaNoOriginal" hidden>These changes were made before the app kept originals, so they can't
           be removed one by one here. To start clean, import your preset file again.</p>
       </section>
@@ -124,7 +124,7 @@
         <h2>Utility prompts</h2>
         <p class="help">Small prompts used for specific actions rather than every message. The “App jobs” below are
           the instructions for summaries, trackers and the helpers; the app adds what they must answer with, so an
-          edit can't break them. Empty means the default; {{'{{'}}char}} and {{'{{'}}user}} work. 🥔 Bulba can change these for you too.</p>
+          edit can't break them. Empty means the default; {{'{{'}}char}} and {{'{{'}}user}} work. 🪶 Penafora can change these for you too.</p>
         <div id="utility"></div>
       </section>
 
@@ -179,7 +179,7 @@
     samplers: "{% url 'samplers' %}",
   };
 </script>
-<script src="{% static 'mainapp/js/presets.js' %}?v=4"></script>
+<script src="{% static 'mainapp/js/presets.js' %}?v=5"></script>
 <script>window.NA_PAGE_TOUR = {name: 'presets', auto: true};</script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 """
 How far the setup has come, for the side panel: each stage with its small steps, which ones are done, which were
 skipped, and roughly how many questions are left. Worked out from what happened in the session (proposals applied,
-samples shown...), so it costs nothing and doesn't depend on Bulba remembering to report it.
+samples shown...), so it costs nothing and doesn't depend on Penafora remembering to report it.
 """
 
 # stage: (label, what happens there, [(step, label, rough questions it takes, optional)])
@@ -77,7 +77,7 @@ def progress(session, order):
         shown = [{"label": s_label, "done": key in done, "optional": optional}
                  for key, s_label, _, optional in steps]
         if i < current:
-            # Moved past without doing any of it: they (or Bulba) skipped it
+            # Moved past without doing any of it: they (or Penafora) skipped it
             status = "done" if any(key in done for key, *_ in steps) else "skipped"
         elif i == current:
             status = "done" if stage == "done" else "current"

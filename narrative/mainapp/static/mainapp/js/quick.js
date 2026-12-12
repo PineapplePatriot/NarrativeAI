@@ -1,4 +1,4 @@
-/* Quick setup: a short form; every part can be handed to Bulba (a panel beside the form). */
+/* Quick setup: a short form; every part can be handed to Penafora (a panel beside the form). */
 const $ = id => document.getElementById(id);
 const data = JSON.parse($('quick-data').textContent);
 const cookie = name => decodeURIComponent((document.cookie.split(';').map(c => c.trim()).find(c => c.startsWith(name + '=')) || '').split('=')[1] || '');
@@ -41,7 +41,7 @@ importForm.querySelector('input[type=file]').addEventListener('change', async (e
 });
 
 // Their own preset (SillyTavern or exported from here): saved, made active, "Keep what I have" picked so the
-// form doesn't swap it for a ready style; Bulba can look it over and tailor it
+// form doesn't swap it for a ready style; Penafora can look it over and tailor it
 $('qPresetFile').addEventListener('change', async (e) => {
     const input = e.target, note = $('qPresetNote'), file = input.files[0];
     if (!file) return;
@@ -67,19 +67,19 @@ $('qPresetFile').addEventListener('change', async (e) => {
         $('qStyleNow').textContent = name;
         note.innerHTML = `✓ “${escQ(name)}” is your writing style now. <button type="button" class="ghost q-bulba" data-ask="${escQ(
             'I just imported my own preset, “' + name + '”. Look it over: tell me briefly what it does well and anything that ' +
-            "fights my taste or my model, and suggest small changes. Keep what works; don't replace it with a ready style.")}">🥔 Have Bulba look it over</button>`;
+            "fights my taste or my model, and suggest small changes. Keep what works; don't replace it with a ready style.")}">🪶 Have Penafora look it over</button>`;
     } catch (err) { note.textContent = err.message; }
     input.value = '';
 });
 
-// Bulba beside the form, already asked about that part (nothing is sent until they press Send)
+// Penafora beside the form, already asked about that part (nothing is sent until they press Send)
 const drawer = $('qDrawer'), frame = $('qFrame');
 document.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-ask]');
     if (!btn) return;
-    await save(false);  // Bulba sees what's already filled in
+    await save(false);  // Penafora sees what's already filled in
     let ask = btn.dataset.ask;
-    if (btn.closest('#qPersona')) {  // a persona fits the character they'll talk to (step 3), so Bulba is told which
+    if (btn.closest('#qPersona')) {  // a persona fits the character they'll talk to (step 3), so Penafora is told which
         const picked = document.querySelector('input[name=character]:checked');
         const name = picked && picked.closest('label').querySelector('b')?.textContent.trim();
         if (name) ask += ` I'll be talking to ${name}.`;
@@ -92,8 +92,8 @@ document.addEventListener('click', async (e) => {
 });
 window.addEventListener('message', (e) => {
     if (e.origin !== window.location.origin || !e.data) return;
-    if (e.data.quickBulba === 'changed') refresh();  // Bulba applied something: the form shows it
-    if (e.data.quickBulba === 'done') {  // Bulba says it's all set: a moment to read its last lines, then the way in
+    if (e.data.quickBulba === 'changed') refresh();  // Penafora applied something: the form shows it
+    if (e.data.quickBulba === 'done') {  // Penafora says it's all set: a moment to read its last lines, then the way in
         setTimeout(() => { closeDrawer(); showStart(); }, 2500);
         return;
     }
@@ -112,7 +112,7 @@ function showStart() {
     start.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
-// What's set now, section by section (Bulba changes things beside the form)
+// What's set now, section by section (Penafora changes things beside the form)
 let personaTouched = false;
 ['personaName', 'personaDescription'].forEach(id => $(id).addEventListener('input', () => { personaTouched = true; }));
 const escQ = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m]));
@@ -126,7 +126,7 @@ async function refresh() {
     } catch (err) { return; }
     $('qStyleNow').textContent = s.style;
     if (!personaTouched) { $('personaName').value = s.persona_name; $('personaDescription').value = s.persona_description; }
-    // A character that wasn't there before (Bulba just made or imported it beside the form) becomes the pick
+    // A character that wasn't there before (Penafora just made or imported it beside the form) becomes the pick
     const fresh = s.characters.find(c => !knownChars.has(c.slug));
     s.characters.forEach(c => knownChars.add(c.slug));
     const chosen = (fresh && fresh.slug) || picked || s.picked;
@@ -134,7 +134,7 @@ async function refresh() {
         <span>${c.photo ? `<img src="${escQ(c.photo)}" alt="">` : `<i class="q-initial">${escQ((c.name || '?')[0].toUpperCase())}</i>`}
         <b>${escQ(c.name)}</b></span></label>`).join('');
     if (!document.querySelector('input[name=character]:checked') && s.characters.length) {
-        document.querySelector('input[name=character]').checked = true;  // the newest (Bulba just made it)
+        document.querySelector('input[name=character]').checked = true;  // the newest (Penafora just made it)
     }
     $('qExtrasNow').textContent = s.extras ? '✓ ' + s.extras : ''; $('qExtrasNow').hidden = !s.extras;
     $('qLookNow').textContent = s.look ? '✓ ' + s.look : ''; $('qLookNow').hidden = !s.look;
@@ -162,7 +162,7 @@ function modulePicks() {
     return picks;
 }
 
-// The basics questions (the same as Bulba's form): selects, text boxes and chip groups marked data-basic
+// The basics questions (the same as Penafora's form): selects, text boxes and chip groups marked data-basic
 function basicPicks() {
     const out = {};
     document.querySelectorAll('[data-basic]').forEach(el => {

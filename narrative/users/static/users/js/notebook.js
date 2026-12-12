@@ -1,4 +1,4 @@
-/* Bulba's notebook: what Watch looks for (switch habits off and on, add your own), what it learned about
+/* Penafora's notebook: what Watch looks for (switch habits off and on, add your own), what it learned about
    your taste, and what the account has spent. Every change saves at once. */
 const $ = id => document.getElementById(id);
 let state = JSON.parse($('notebook-data').textContent);
@@ -35,7 +35,7 @@ function fill() {
         : '<li class="empty">Nothing yet. Add something below.</li>';
     $('nbFix').innerHTML = state.fix.length ? state.fix.map((m, i) => `<li><span>${esc(m.title)}</span><span class="memory-btns">
         <button type="button" class="x" data-stopfix="${i}" title="Stop fixing this">✕</button></span></li>`).join('')
-        : '<li class="empty">Nothing yet. Press "Fix this automatically" on one of Bulba\'s notes in a chat, or add your own above.</li>';
+        : '<li class="empty">Nothing yet. Press "Fix this automatically" on one of Penafora\'s notes in a chat, or add your own above.</li>';
     $('fixModel').value = state.fix_model || 'bulba';
     $('fixKnown').checked = state.fix_known !== false;
     $('fixKnownList').textContent = (state.known_fix || []).join(' · ')
@@ -99,17 +99,17 @@ document.addEventListener('keydown', e => {
     if (e.target.id === 'memoryEdit' && e.key === 'Enter') { e.preventDefault(); document.querySelector('[data-save]').click(); }
 });
 
-// Something they dislike: Bulba words it (a short name and what to look for), they check it, then it's added
+// Something they dislike: Penafora words it (a short name and what to look for), they check it, then it's added
 $('dislikeWord').addEventListener('click', async () => {
     const raw = $('dislikeRaw').value.trim();
     if (!raw) { $('dislikeRaw').focus(); return; }
-    const btn = $('dislikeWord'); btn.disabled = true; btn.textContent = '🥔 Wording…';
+    const btn = $('dislikeWord'); btn.disabled = true; btn.textContent = '🪶 Wording…';
     try {
         const data = await post({ op: 'word_dislike', new: raw });
         $('dislikeName').value = data.suggestion.name; $('dislikeAbout').value = data.suggestion.about;
         $('dislikeCheck').hidden = false; $('dislikeName').focus();
     } catch (err) { $('memoryError').textContent = err.message; $('memoryError').hidden = false; }
-    finally { btn.disabled = false; btn.textContent = '🥔 Word it with Bulba'; }
+    finally { btn.disabled = false; btn.textContent = '🪶 Word it with Penafora'; }
 });
 $('dislikeAdd').addEventListener('click', async () => {
     await change({ op: 'add_dislike', name: $('dislikeName').value, about: $('dislikeAbout').value });

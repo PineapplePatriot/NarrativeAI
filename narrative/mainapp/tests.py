@@ -2204,7 +2204,7 @@ class StarterTests(ChatPromptTests):
         self.assertIn("My own line.", block["content"])
         self.assertIn("Le Guin", block["content"])
         self.assertEqual(block["content"].count(agent.BASICS["pov"][1]["second"]), 1)
-        # Quick setup offers the same questions, worded as Bulba's form
+        # Quick setup offers the same questions, worded as Penafora's form
         form = {f["key"]: f for f in basics.form() if f.get("key")}
         page = self.client.get(reverse("quick_setup"))
         quick = {q["key"]: q for q in page.context["questions"] + page.context["more_questions"]}
@@ -2434,7 +2434,7 @@ class BulbaTests(TestCase):
         self.main = ConnectionProfile.objects.create(user=self.user, name="Main", api_key="sk-or-secret",
                                                      model="anthropic/claude-opus-5.5")
         self.client.force_login(self.user)
-        self.script = []      # replies Bulba's model gives, in order
+        self.script = []      # replies Penafora's model gives, in order
         self.bulba_calls, self.sample_calls = [], []
 
     # -- fake AI ----------------------------------------------------------------
@@ -2467,12 +2467,12 @@ class BulbaTests(TestCase):
         data = page.context["bulba_data"]
         self.assertEqual(data["state"]["model"], "Claude Opus 5.5")
         self.assertEqual(data["state"]["stage"], "extras")
-        self.assertIn("potato", data["events"][0]["text"])
+        self.assertIn("quill", data["events"][0]["text"])
         self.assertTrue(data["events"][0]["choices"])
         self.assertEqual(self.bulba_calls, [])  # starting costs nothing
 
     def test_unknown_model_gets_the_plain_any_model_setup(self):
-        # No profile and no relative: Bulba still runs, on the plain "Any model" presets, under its real name
+        # No profile and no relative: Penafora still runs, on the plain "Any model" presets, under its real name
         self.main.model = "some/other-model"
         self.main.save()
         data = self.client.get(reverse("bulba")).context["bulba_data"]
@@ -2538,7 +2538,7 @@ class BulbaTests(TestCase):
             self.assertIn("under 250 words", system)
             self.assertIn("Mara Voss", system)  # the neutral test character
         self.assertTrue(all(c["messages"][-1]["content"].startswith("Can you fix it?") for c in self.sample_calls))
-        # The turn ends with the samples (the user picks next); Bulba sees which letter was which
+        # The turn ends with the samples (the user picks next); Penafora sees which letter was which
         # variant in its history, while the page only shows letters
         self.assertEqual(len(self.bulba_calls), 1)
         from mainapp.models import BulbaSession
@@ -2706,7 +2706,7 @@ class BulbaGuideTests(BulbaTests):
         self.assertNotIn("sk-or-secret", body)
         data = json.loads(body)
         self.assertEqual(data["target_model"], "claude-opus-5-5")
-        self.assertIn("Bulba", data["system_prompt"])
+        self.assertIn("Penafora", data["system_prompt"])
         self.assertEqual(data["events"][-1]["text"], "Hello.")
 
 
@@ -3321,14 +3321,14 @@ class BulbaRunTwoTests(BulbaTests):
         self.script = [("Hello there.", [])]
         self.api(action="say", text="hi")
         session = BulbaSession.objects.get(user=self.user, mode="setup")
-        session.events += [{"type": "action", "text": "Bulba Watch: Worth keeping?"},
+        session.events += [{"type": "action", "text": "Penafora Watch: Worth keeping?"},
                            {"type": "error", "text": "Main returned an error (429): rate-limited upstream."}]
         session.save()
         self.script = [("Carrying on.", [])]
         data = self.api(action="retry_failed").json()
         self.assertEqual([e["type"] for e in data["events"]][-2:], ["action", "bulba"])
         self.assertNotIn("error", [e["type"] for e in data["events"]])
-        self.assertEqual(self.bulba_calls[-1]["messages"][-1]["content"], agent.CARRY_ON)  # never ends on Bulba's words
+        self.assertEqual(self.bulba_calls[-1]["messages"][-1]["content"], agent.CARRY_ON)  # never ends on Penafora's words
         self.assertEqual(self.api(action="retry_failed").status_code, 400)
 
     def test_a_dropped_connection_can_fetch_the_finished_turn(self):
@@ -3380,7 +3380,7 @@ class BulbaRunTwoTests(BulbaTests):
         self.assertEqual(data["state"]["chat"]["name"], "Corvin")
         self.assertTrue(data["state"]["chat"]["edit_url"].endswith("#spritesSection"))
         told = self.bulba_calls[-1]["messages"][-1]["content"]
-        self.assertIn("#spritesSection", told)                       # Bulba learns where pictures go
+        self.assertIn("#spritesSection", told)                       # Penafora learns where pictures go
         action = next(e for e in data["events"] if e["type"] == "action")
         self.assertEqual(action["text"], "Applied: Character: Corvin")  # the page shows no links
 
@@ -3491,7 +3491,7 @@ class PersonaHintTests(ChatPromptTests):
 
 class WrittenToolCallsTests(ChatPromptTests):
     """A model that writes a tool call as text (note_milestone(...)) gets the extra made, the code removed, and
-    Bulba Watch notes it the first time."""
+    Penafora Watch notes it the first time."""
 
     REPLY = ("Elara's shoulders come down from where they've been living near her ears.\n"
              'note_milestone(who="Elara", toward="Leonardo", now="starting to relax around him, cautiously", '
@@ -3533,7 +3533,7 @@ class MatureInSetupTests(BulbaTests):
         self.assertTrue(mature.wanted(self.user))
         self.assertTrue(mature.is_on(presets_mod.normalize(presets_mod.get_active(self.user).data)))
         some = starters.all_starters()[0]["id"]
-        obj = starters.apply(self.user, some)  # a preset made later (Bulba's preset step, a starter)
+        obj = starters.apply(self.user, some)  # a preset made later (Penafora's preset step, a starter)
         self.assertTrue(mature.is_on(presets_mod.normalize(obj.data)))
         self.script = [("Noted.", [])]
         self.api(action="basics", answers={"mature": "off"})
@@ -3544,7 +3544,7 @@ class MatureInSetupTests(BulbaTests):
         from mainapp import mature, presets as presets_mod
         page = self.client.get(reverse("quick_setup"))
         self.assertContains(page, 'id="qMature"')
-        self.assertContains(page, "Let Bulba pick it")
+        self.assertContains(page, "Let Penafora pick it")
         self.client.post(reverse("quick_setup"), json.dumps({"mature": True}), content_type="application/json")
         self.assertTrue(mature.is_on(presets_mod.normalize(presets_mod.get_active(self.user).data)))
 
@@ -4003,7 +4003,7 @@ class GeminiWordingTests(SimpleTestCase):
 
 
 class CleanDraftTests(TestCase):
-    """Bulba's own card and lore drafts lose the known AI habits before anyone sees them."""
+    """Penafora's own card and lore drafts lose the known AI habits before anyone sees them."""
 
     def setUp(self):
         self.user = get_user_model().objects.create_user("drafter", "d@example.com", "pw12345!")
@@ -4234,7 +4234,7 @@ class BasicsStoryKindTests(BulbaTests):
         session = BulbaSession.objects.get(user=self.user, active=True)
         self.assertEqual(set(agent.form_modules(session)),
                          {"Surprise me", "Hard mode", "Dark themes (18+)", "Voice: Camus (wry)"})
-        # propose_preset switches them on by itself; a voice Bulba picks replaces the form's
+        # propose_preset switches them on by itself; a voice Penafora picks replaces the form's
         self.script = [("Here.", [self.call("propose_preset", starter="opus-experience-drama", taste="x", why="y",
                                             switch_on=["Voice: Kafka (absurd)"])])]
         state = self.api(action="say", text="build it").json()["state"]
@@ -4274,7 +4274,7 @@ class ImageModelTests(SimpleTestCase):
 
 
 class BulbaInChatTests(ChatPromptTests):
-    """Bulba opened from a chat: sees the chat, edits the preset or card, rewrites the last reply."""
+    """Penafora opened from a chat: sees the chat, edits the preset or card, rewrites the last reply."""
 
     def setUp(self):
         super().setUp()
@@ -4325,7 +4325,7 @@ class BulbaInChatTests(ChatPromptTests):
         self.script = [("Let me look.", [])]
         self.api(action="say", text="Replies are too long")
         system = self.bulba_calls[0]["messages"][0]["content"]
-        self.assertIn("Bulba in a chat", system)
+        self.assertIn("Penafora in a chat", system)
         self.assertIn("I should write six long paragraphs.", system)   # the last reply's thoughts
         self.assertIn("Where is the tower?", system)                     # the recent chat
         self.assertIn("Active preset:", system)
@@ -4523,7 +4523,7 @@ class BulbaInChatTests(ChatPromptTests):
 
 
 class BulbaOwnPresetTests(BulbaTests):
-    """They bring their own preset into the setup; Bulba tailors it instead of building one."""
+    """They bring their own preset into the setup; Penafora tailors it instead of building one."""
 
     ST_PRESET = {"temperature": 0.8, "openai_max_tokens": 900,
                  "prompts": [{"identifier": "main", "name": "Main Prompt", "role": "system",
@@ -4554,7 +4554,7 @@ class BulbaOwnPresetTests(BulbaTests):
         self.assertIn("Main Prompt", sent)  # the outline
         steps = {s["label"]: s["done"] for st in data["state"]["progress"]["stages"] for s in st["steps"]}
         self.assertTrue(steps["Preset applied"])
-        # Bulba tailors it in the setup: read a block, propose an edit, test it, apply it
+        # Penafora tailors it in the setup: read a block, propose an edit, test it, apply it
         self.script = [("Let me look.", [self.call("read_block", block="Main Prompt")]),
                        ("Here's a change.", [self.call("propose_preset_edit", why="their short replies", edits=[
                            {"action": "replace", "block": "Main Prompt", "content": "Write {{char}} plainly. Keep replies short."}])])]
@@ -4574,7 +4574,7 @@ class BulbaOwnPresetTests(BulbaTests):
 
 
 class BulbaCardAndLoreTests(BulbaTests):
-    """Bulba takes a card they already have, fixes it, and writes lore for its world."""
+    """Penafora takes a card they already have, fixes it, and writes lore for its world."""
 
     def upload(self, card):
         from unittest import mock
@@ -4623,7 +4623,7 @@ class BulbaCardAndLoreTests(BulbaTests):
         session = BulbaSession.objects.get(user=self.user, active=True)
         self.assertFalse(any(p["kind"] == "card_edit" for p in session.proposals))  # refused: Viktor stays Viktor
         self.assertNotIn("Aslan", Character.objects.get(author=self.user, name="Viktor").description)
-        # A character Bulba makes becomes the one it works on (not the card it looked at before)
+        # A character Penafora makes becomes the one it works on (not the card it looked at before)
         self.script = [("Here.", [self.call("propose_character", direction={"main": "flexible"}, name="Aslan", description=aslan, greeting="He waits.")])]
         pid = self.api(action="say", text="new character then").json()["state"]["proposals"][-1]["id"]
         self.script = [("Done.", [])]
@@ -4813,7 +4813,7 @@ class BulbaChanceTests(BulbaTests):
         self.api(action="apply", id=pid)
         self.assertEqual(game.user_default(self.user), "off")
         self.script = [("", [self.call("get_starter", starter="mimo-frankenstein")]), ("Hm.", [])]
-        # Bulba's own model is Opus here, so it can't pick the MiMo starter; check the library marks instead
+        # Penafora's own model is Opus here, so it can't pick the MiMo starter; check the library marks instead
         from mainapp.bulba import library
         marked = [b for b in library.search("random events world") if b.get("adds_chance")]
         self.assertTrue(marked)
@@ -4903,7 +4903,7 @@ class TextRuleLeftoverTests(StreamChatTests):
 
 
 class PenMenuTests(ChatPromptTests):
-    """The pen menu: director's note (worded by Bulba if they like) and the pinned note."""
+    """The pen menu: director's note (worded by Penafora if they like) and the pinned note."""
 
     def test_pinned_note_and_old_world_state(self):
         self.post({"action": "chat", "message": "Hi"})
@@ -5574,7 +5574,7 @@ class BulbaPicturesAndThemeTests(BulbaCardAndLoreTests):
         with mock.patch.object(vision, "_input_modalities", return_value={"xiaomi/mimo-v2.6-pro": ["text"]}):
             self.assertEqual(vision.looker(self.user)[0], vision.FALLBACK)
         with mock.patch.object(vision, "_input_modalities", return_value={"xiaomi/mimo-v2.6-pro": ["text", "image"]}):
-            self.assertEqual(vision.looker(self.user), ("xiaomi/mimo-v2.6-pro", "Bulba's own model"))
+            self.assertEqual(vision.looker(self.user), ("xiaomi/mimo-v2.6-pro", "Penafora's own model"))
         with mock.patch.object(vision, "_input_modalities", return_value={}), \
                 mock.patch("mainapp.ai_client.complete", return_value="A red square.") as complete:
             url, thumb = vision.prepare(self.png())
@@ -5714,7 +5714,7 @@ class BulbaHandoverTests(BulbaCardAndLoreTests):
         for url in urls:
             self.assertEqual(self.client.get(url).status_code, 200, url)
         self.assertIn("story", self.bulba_calls[-1]["messages"][0]["content"].lower())
-        # a preference Bulba noted can be reworded
+        # a preference Penafora noted can be reworded
         self.script = [("", [self.call("record_preference", wording="shorter", interpretation="Short replies")]),
                        ("Noted.", [])]
         pid = self.api(action="say", text="keep it short").json()["state"]["preferences"][-1]["id"]
@@ -5849,7 +5849,7 @@ class BulbaIdeasTests(ChatPromptTests):
             data = self.post({"action": "ideas"}).json()
         self.assertEqual(data["ideas"][0], "I ask about the ferry.")
         self.assertEqual(data["mode"], "player")
-        self.assertEqual(complete.call_args.args[1], "bulba")  # on Bulba's model
+        self.assertEqual(complete.call_args.args[1], "bulba")  # on Penafora's model
         self.assertIn("as ", complete.call_args.args[2][0]["content"])
         with mock.patch("mainapp.ai_client.complete", return_value="no json here"):
             self.assertFalse(self.post({"action": "ideas"}).json()["success"])
@@ -6040,7 +6040,7 @@ class BulbaVoicesTests(BulbaCardAndLoreTests):
         with mock.patch("mainapp.voice.requests.get", get):
             data = self.api(action="say", text="voices").json()
         read = json.loads(next(m["content"] for m in reversed(self.bulba_calls[-1]["messages"]) if m["role"] == "tool"))
-        self.assertNotIn("el-key", json.dumps(self.bulba_calls))  # the key never reaches Bulba
+        self.assertNotIn("el-key", json.dumps(self.bulba_calls))  # the key never reaches Penafora
         pid = data["state"]["proposals"][-1]["id"]
         self.script = [("Done.", [])]
         self.api(action="apply", id=pid)
@@ -6070,7 +6070,7 @@ class ProposalEditingTests(BulbaCardAndLoreTests):
         self.api(action="apply", id=p["id"])
         self.user.refresh_from_db()
         self.assertEqual(self.user.persona_description, "A tired shinobi with a bad knee.")
-        self.assertIn("edited your proposal", json.dumps(self.bulba_calls[-1]["messages"]))  # Bulba is told
+        self.assertIn("edited your proposal", json.dumps(self.bulba_calls[-1]["messages"]))  # Penafora is told
         # applied proposals can't be edited any more
         self.assertEqual(self.api(action="edit_proposal", id=p["id"], values={"description": "x"}).status_code, 400)
 
@@ -6095,7 +6095,7 @@ class StageCatchUpTests(BulbaTests):
     def test_the_panel_follows_what_was_applied(self):
         self.script = [("Who are you?", [self.call("propose_persona", name="Ola", description="A courier.")])]
         data = self.api(action="say", text="hi").json()
-        self.assertEqual(data["state"]["stage"], "extras")  # Bulba never called set_stage
+        self.assertEqual(data["state"]["stage"], "extras")  # Penafora never called set_stage
         pid = data["state"]["proposals"][-1]["id"]
         self.script = [("Next, who do you want to talk to?", [])]
         data = self.api(action="apply", id=pid).json()
@@ -6175,7 +6175,7 @@ class SetupRoutesTests(BulbaTests):
         self.api(action="undo", id=data["state"]["proposals"][-1]["id"])
         self.assertTrue(watch.is_on(self.user))
         self.assertEqual(watch.memory(self.user)["fix_model"], "bulba")
-        # Bulba knows what was picked
+        # Penafora knows what was picked
         self.script = [("Okay.", [])]
         self.api(action="say", text="hi")
         self.assertIn("Story summary: every 12 messages", json.dumps(self.bulba_calls[-1]["messages"]))
@@ -6226,7 +6226,7 @@ class SetupRoutesTests(BulbaTests):
         self.assertEqual(stages, {"extras": "skipped", "taste": "skipped", "preset": "done", "character": "current",
                                   "persona": "todo", "story": "todo", "done": "todo"})
         self.assertEqual([s["id"] for s in data["state"]["progress"]["stages"]][3:5], ["character", "persona"])
-        # Bulba knows what happened when they answer
+        # Penafora knows what happened when they answer
         self.script = [("Who, then?", [])]
         self.api(action="say", text="Il Dottore")
         sent = json.dumps(self.bulba_calls[-1]["messages"])
@@ -6303,7 +6303,7 @@ class DirectorLaterTests(BulbaTests):
 
 
 class WelcomeReadyPresetTests(TestCase):
-    """The welcome page's ready presets: applied as they are, no Bulba."""
+    """The welcome page's ready presets: applied as they are, no Penafora."""
 
     def setUp(self):
         from users.models import ConnectionProfile
@@ -6341,7 +6341,7 @@ FEOFAN = ("He said Sofia wasn't the prettiest girl in Alykanas in 1981. He said 
 
 
 class WatchLogicTests(SimpleTestCase):
-    """Bulba Watch's free parts: the same-openings check and when slips become a habit."""
+    """Penafora Watch's free parts: the same-openings check and when slips become a habit."""
 
     def test_same_openings_catches_he_he_he(self):
         from mainapp.bulba import watch
@@ -6430,7 +6430,7 @@ class WatchLogicTests(SimpleTestCase):
 
 
 class WatchChatTests(ChatPromptTests):
-    """Bulba Watch in a chat, with a fake reader."""
+    """Penafora Watch in a chat, with a fake reader."""
 
     def setUp(self):
         super().setUp()
@@ -6440,7 +6440,7 @@ class WatchChatTests(ChatPromptTests):
     def fake_post(self, url, headers=None, json=None, timeout=None, **kwargs):
         import json as json_mod
         from unittest import mock
-        if json["messages"][0]["content"].startswith("# Bulba Watch"):
+        if json["messages"][0]["content"].startswith("# Penafora Watch"):
             self.reader_calls.append(json)
             resp = mock.Mock(status_code=200)
             resp.json.return_value = {"choices": [{"message": {"content": json_mod.dumps(self.reader_answer)}}],
@@ -6490,7 +6490,7 @@ class WatchChatTests(ChatPromptTests):
                               "taste": ["Keeps the banter, cuts the speeches"]}
         data = self.post({"action": "watch"}).json()
         self.assertEqual(len(self.reader_calls), 1)
-        self.assertEqual(self.reader_calls[0]["model"], "xiaomi/mimo-v2.6-pro")  # Bulba's model, not the chat's
+        self.assertEqual(self.reader_calls[0]["model"], "xiaomi/mimo-v2.6-pro")  # Penafora's model, not the chat's
         prompt = self.reader_calls[0]["messages"][1]["content"]
         self.assertIn("## The character: Rose", prompt)
         self.assertIn("### Reply 5", prompt)
@@ -6509,7 +6509,7 @@ class WatchChatTests(ChatPromptTests):
         self.post({"action": "watch_settings", "keep_on": False})  # the note's "Turn it off"
         state = self.post({"action": "watch_settings"}).json()["watch"]
         self.assertEqual((state["on"], state["intro"]), (False, False))
-        watch.set_on(self.user, True)  # Extras page, Bulba or the pen menu
+        watch.set_on(self.user, True)  # Extras page, Penafora or the pen menu
         self.assertTrue(self.post({"action": "watch_settings"}).json()["watch"]["intro"])
         # the pen menu's switch for this chat only
         state = self.post({"action": "watch_settings", "chat_off": True}).json()["watch"]
@@ -6541,7 +6541,7 @@ class WatchChatTests(ChatPromptTests):
             self.post({"action": "chat", "message": f"Line {i}."})
         self.post({"action": "watch"})
         self.assertIn("other: constant smirking: A character smirks", self.reader_calls[-1]["messages"][1]["content"])
-        # Bulba in a chat can add one too; stopping it removes the wording
+        # Penafora in a chat can add one too; stopping it removes the wording
         result, _ = watch.tool_add_dislike(SimpleNamespace(user=self.user, chat=self.chat_obj()),
                                            {"name": "Em dashes", "about": "Sentences broken up with em dashes."})
         self.assertEqual(result["added"], "Em dashes")
@@ -6635,7 +6635,7 @@ class WatchChatTests(ChatPromptTests):
         resp = self.client.post(reverse("users:extras"), json.dumps({"watch": False}), content_type="application/json")
         self.assertFalse(resp.json()["state"]["watch"])
         self.assertFalse(watch.is_on(self.user))
-        self.assertContains(self.client.get(reverse("users:extras")), "Bulba Watch")
+        self.assertContains(self.client.get(reverse("users:extras")), "Penafora Watch")
 
 
 class WatchNoteInBulbaTests(BulbaInChatTests):
@@ -6651,15 +6651,15 @@ class WatchNoteInBulbaTests(BulbaInChatTests):
         self.script = [("Look: three replies borrow voices from earlier scenes.", [])]
         resp = self.api(action="note", id=note["id"]).json()
         sent = self.bulba_calls[-1]["messages"][-1]["content"]
-        self.assertIn("Bulba Watch noticed a habit", sent)
+        self.assertIn("Penafora Watch noticed a habit", sent)
         self.assertIn("the voice he used on Stelios", sent)
         self.assertEqual(resp["watch"]["count"], 0)  # opened
-        self.assertEqual(resp["events"][0], {"type": "action", "text": f"Bulba Watch: {note['title']}"})
+        self.assertEqual(resp["events"][0], {"type": "action", "text": f"Penafora Watch: {note['title']}"})
         self.assertEqual(self.api(action="note", id="nope").status_code, 400)
 
 
 class WatchMemoryTests(TestCase):
-    """What Bulba Watch learned, on the Extras page: reword, forget, un-mute."""
+    """What Penafora Watch learned, on the Extras page: reword, forget, un-mute."""
 
     def setUp(self):
         from mainapp.bulba import watch
@@ -6694,7 +6694,7 @@ class WatchMemoryTests(TestCase):
 
 
 class NotebookPageTests(TestCase):
-    """Bulba's notebook: what Watch looks for (switchable), their own, their taste, the all-time spend."""
+    """Penafora's notebook: what Watch looks for (switchable), their own, their taste, the all-time spend."""
 
     def setUp(self):
         from mainapp.bulba import watch
@@ -6722,7 +6722,7 @@ class NotebookPageTests(TestCase):
         self.assertTrue(common["overexplaining"]["on"] and common["overexplaining"]["fixing"])
         self.assertTrue(all(h["about"] for h in state["common"]))
         self.assertEqual(state["taste"], ["Keeps the banter"])
-        self.assertContains(self.client.get(reverse("users:extras")), "Open Bulba's notebook")
+        self.assertContains(self.client.get(reverse("users:extras")), "Open Penafora's notebook")
 
     def test_switch_built_in_habits_and_model_habits(self):
         from mainapp.bulba import watch
@@ -6780,11 +6780,11 @@ class WatchInBulbaContextTests(BulbaInChatTests):
         # off means it isn't used
         watch.set_on(self.user, False)
         self.api(action="say", text="Still off")
-        self.assertNotIn("### What Bulba Watch knows", self.bulba_calls[-1]["messages"][0]["content"])
+        self.assertNotIn("### What Penafora Watch knows", self.bulba_calls[-1]["messages"][0]["content"])
 
 
 class PolishLogicTests(SimpleTestCase):
-    """Bulba's polish: which fixes survive the free checks."""
+    """Penafora's polish: which fixes survive the free checks."""
 
     TEXT = ('He looked up. His voice is the one he used on Stelios in the water. <font color="#9cf">"Sit."</font> '
             'You sit down, feeling nervous. [[extra 1]] The pen scratches on.')
@@ -6818,7 +6818,7 @@ class PolishLogicTests(SimpleTestCase):
 
 
 class PolishChatTests(WatchChatTests):
-    """Bulba's polish in a chat, with a fake rewriter."""
+    """Penafora's polish in a chat, with a fake rewriter."""
 
     def setUp(self):
         super().setUp()
@@ -6886,7 +6886,7 @@ class PolishChatTests(WatchChatTests):
     def fake_post(self, url, headers=None, json=None, timeout=None, **kwargs):
         import json as json_mod
         from unittest import mock
-        if json["messages"][0]["content"].startswith("# Bulba's polish"):
+        if json["messages"][0]["content"].startswith("# Penafora's polish"):
             self.polish_calls.append(json)
             resp = mock.Mock(status_code=200)
             resp.json.return_value = {"choices": [{"message": {"content": json_mod.dumps(self.polish_answer)}}],
@@ -6951,7 +6951,7 @@ class PolishChatTests(WatchChatTests):
         self.assertEqual(data["reply"], "A quieter reply.")
         self.assertEqual(data["polish"]["original"], "A reply.")
         sent = self.polish_calls[0]
-        self.assertEqual(sent["model"], "xiaomi/mimo-v2.6-pro")  # Bulba's model by default
+        self.assertEqual(sent["model"], "xiaomi/mimo-v2.6-pro")  # Penafora's model by default
         self.assertIn("which meant he was sad", sent["messages"][1]["content"])  # real quotes from this chat
         self.assertNotIn("Go on.", sent["messages"][1]["content"])  # the summary, not the chat
         last = self.saved_messages()[-1]
@@ -7097,7 +7097,7 @@ class PolishChatTests(WatchChatTests):
 
 
 class PolishInBulbaTests(BulbaInChatTests):
-    """Asking the in-chat Bulba to fix a message, or to fix a habit automatically."""
+    """Asking the in-chat Penafora to fix a message, or to fix a habit automatically."""
 
     def setUp(self):
         super().setUp()
@@ -7107,7 +7107,7 @@ class PolishInBulbaTests(BulbaInChatTests):
     def bulba_post(self, url, headers=None, json=None, timeout=None, **kw):
         import json as json_mod
         from unittest import mock
-        if json["messages"][0]["content"].startswith("# Bulba's polish"):
+        if json["messages"][0]["content"].startswith("# Penafora's polish"):
             self.polish_calls.append(json)
             resp = mock.Mock(status_code=200)
             resp.json.return_value = {"choices": [{"message": {"content": json_mod.dumps(self.polish_answer)}}],
@@ -7173,7 +7173,7 @@ class PolishWriteMyMessageTests(PolishChatTests):
 
 
 class DirectorNoteTests(WatchChatTests):
-    """The director's note sent on its own, Bulba's two ideas, and the "Director mode?" note."""
+    """The director's note sent on its own, Penafora's two ideas, and the "Director mode?" note."""
 
     def fake_post(self, url, headers=None, json=None, timeout=None, **kwargs):
         import json as json_mod
@@ -7365,7 +7365,7 @@ class DirectorNoteTests(WatchChatTests):
 
 
 class TasteIntoPresetTests(BulbaInChatTests):
-    """What Bulba Watch learned about their taste, put into the preset with Bulba."""
+    """What Penafora Watch learned about their taste, put into the preset with Penafora."""
 
     def test_offer_after_three_lines_then_apply_marks_them(self):
         from mainapp.bulba import watch
@@ -7383,7 +7383,7 @@ class TasteIntoPresetTests(BulbaInChatTests):
                                            "content": "Keep room descriptions to a line. Keep the banter."}],
             from_taste=["Cuts long descriptions of rooms", "Keeps the banter", "Not a learned line"], why="Their taste")])]
         data = self.api(action="note", id=note["id"]).json()
-        self.assertIn("Bulba Watch learned these", self.bulba_calls[-1]["messages"][-1]["content"])
+        self.assertIn("Penafora Watch learned these", self.bulba_calls[-1]["messages"][-1]["content"])
         self.assertIn("their persona, never the preset", self.bulba_calls[-1]["messages"][-1]["content"])
         proposal = data["state"]["proposals"][-1]
         self.script = [("Done.", [])]
@@ -7435,7 +7435,7 @@ class TasteIntoPresetTests(BulbaInChatTests):
 
 
 class BulbaMemoryAndRulesTests(BulbaInChatTests):
-    """Bulba in a chat sees the chat's memory and can fix it; it reads and changes text rules."""
+    """Penafora in a chat sees the chat's memory and can fix it; it reads and changes text rules."""
 
     def seed_memory(self):
         from mainapp import chats
@@ -7920,7 +7920,7 @@ class WatchMarkupTests(SimpleTestCase):
 
 
 class QuickSetupBesideBulbaTests(BulbaTests):
-    """Quick setup shows what's set now (Bulba changes things beside it), and its Basics."""
+    """Quick setup shows what's set now (Penafora changes things beside it), and its Basics."""
 
     def post_quick(self, **data):
         return self.client.post(reverse("quick_setup"), json.dumps(data), content_type="application/json")
@@ -7958,7 +7958,7 @@ class QuickSetupBesideBulbaTests(BulbaTests):
 
 
 class HelpAndToursTests(BulbaTests):
-    """The guided tours' way into Bulba, "What's this?", and the app map Bulba explains from."""
+    """The guided tours' way into Penafora, "What's this?", and the app map Penafora explains from."""
 
     def explain(self, **body):
         from unittest import mock
@@ -7971,7 +7971,7 @@ class HelpAndToursTests(BulbaTests):
         page = self.client.get(reverse("quick_setup"))
         self.assertContains(page, "How roleplay works here")
         self.assertEqual(len(page.context["ready"]), 4)  # the model's tested writing styles
-        self.assertContains(page, "Let Bulba do it", count=6)
+        self.assertContains(page, "Let Penafora do it", count=6)
         self.assertNotContains(page, ">None<")
         self.assertContains(self.client.get(reverse("bulba")), "Switch to the quick setup")  # halfway, too
         self.assertContains(self.client.get(reverse("bulba") + "?embed=1"), "helping with your setup")
@@ -8018,7 +8018,7 @@ class HelpAndToursTests(BulbaTests):
                             label="Preview", heading="Your presets", question="")
         self.assertEqual(resp.json(), {"text": "Sample number 1."})
         sent = self.sample_calls[0]
-        self.assertEqual(sent["model"], "xiaomi/mimo-v2.6-pro")  # Bulba's model, not the chat model
+        self.assertEqual(sent["model"], "xiaomi/mimo-v2.6-pro")  # Penafora's model, not the chat model
         self.assertIn("Answer in Ukrainian.", sent["messages"][0]["content"])
         self.assertIn("The app, page by page", sent["messages"][0]["content"])
         self.assertIn("'Preview'", sent["messages"][1]["content"])
@@ -8026,10 +8026,10 @@ class HelpAndToursTests(BulbaTests):
         self.assertNotIn("sk-or-secret", json.dumps(sent))
 
     def test_whats_this_passes_their_question_and_the_known_help(self):
-        self.explain(lang="en", label="🥔 Bulba", known="The setup potato.", question="Does it cost money?")
+        self.explain(lang="en", label="🪶 Penafora", known="The setup quill.", question="Does it cost money?")
         user = self.sample_calls[0]["messages"][1]["content"]
         self.assertIn("Their question: Does it cost money?", user)
-        self.assertIn("The app's own short help for it: The setup potato.", user)
+        self.assertIn("The app's own short help for it: The setup quill.", user)
         self.assertIn("Answer in English.", self.sample_calls[0]["messages"][0]["content"])
 
     def test_whats_this_needs_a_key_and_a_proper_request(self):
@@ -8165,7 +8165,7 @@ class BasicsAndStoryFormTests(BulbaTests):
         from mainapp.bulba import agent
         session, character = self.make_character()
         form = agent.tool_show_extras_form(session, {"trackers": ["world", "milestones"]})[1][0]
-        self.assertTrue(form["values"]["ideas"])  # on unless Bulba says otherwise
+        self.assertTrue(form["values"]["ideas"])  # on unless Penafora says otherwise
         ids = [t["id"] for t in form["trackers"]]
         self.assertNotIn("milestones", ids)  # these come with their story extras
         self.assertNotIn("scrapbook", ids)
@@ -8192,7 +8192,7 @@ class BasicsAndStoryFormTests(BulbaTests):
 
 
 class MemoryAndCostTests(BulbaTests):
-    """Bulba's setup form: the chat's memory (context size) with cost estimates from OpenRouter's prices."""
+    """Penafora's setup form: the chat's memory (context size) with cost estimates from OpenRouter's prices."""
 
     PRICES = {"data": [{"id": "anthropic/claude-opus-5.5", "pricing": {"prompt": "0.000005", "completion": "0.000025"}},
                        {"id": "deepseek/deepseek-v4-flash", "pricing": {"prompt": "0.0000001", "completion": "0.0000004"}},
@@ -8359,7 +8359,7 @@ class SecurityTests(TestCase):
 
 
 class EditableTextProposalTests(SimpleTestCase):
-    """Bulba's text cards can be edited by hand: a memory fix and a fixed message too."""
+    """Penafora's text cards can be edited by hand: a memory fix and a fixed message too."""
 
     def session(self, *proposals):
         return types.SimpleNamespace(proposals=list(proposals))
@@ -8367,8 +8367,8 @@ class EditableTextProposalTests(SimpleTestCase):
     def test_memory_and_message_fix_are_editable(self):
         from mainapp.bulba import editing
         memory = {"id": "m", "kind": "memory_edit", "status": "pending", "title": "Story summary, piece 1",
-                  "summary": ["Before:", "Old.", "After:", "Bulba's.", "Why:", "wrong name"],
-                  "payload": {"what": "summary", "piece": 0, "before": "Old.", "text": "Bulba's."}}
+                  "summary": ["Before:", "Old.", "After:", "Penafora's.", "Why:", "wrong name"],
+                  "payload": {"what": "summary", "piece": 0, "before": "Old.", "text": "Penafora's."}}
         fix = {"id": "f", "kind": "message_fix", "status": "pending", "title": "Fixed reply (1 change)",
                "summary": ["Fix:", "  Before: a", "  After: b"],
                "payload": {"chat_id": 1, "index": 3, "original": "a", "text": "b", "fixes": []}}
@@ -8455,7 +8455,7 @@ class LoginAndProfileFieldsTests(TestCase):
         self.assertContains(page, "Date of birth")
         for gone in ("Last name", "Persona name", "Persona description", "Username"):
             self.assertNotContains(page, gone)
-        self.assertContains(page, "You in stories")  # the persona Bulba makes can be edited here
+        self.assertContains(page, "You in stories")  # the persona Penafora makes can be edited here
         self.client.logout()
         page = self.client.get(reverse("users:register"))
         self.assertNotContains(page, "Persona")
@@ -8463,7 +8463,7 @@ class LoginAndProfileFieldsTests(TestCase):
 
 
     def test_edit_the_persona_on_the_profile(self):
-        self.user.persona_name, self.user.persona_description = "Wren", "A field medic."  # as Bulba leaves it
+        self.user.persona_name, self.user.persona_description = "Wren", "A field medic."  # as Penafora leaves it
         self.user.save()
         self.client.force_login(self.user)
         page = self.client.get(reverse("users:profile"))
@@ -8992,7 +8992,7 @@ class TomatoGalleryTests(TestCase):
 
 
 class TomatoMachineTests(TestCase):
-    """🎰 The Sauce-o-Matic: spins from chat tomatoes, fair draws with pity, Bulba's Promise, compost, perks."""
+    """🎰 The Sauce-o-Matic: spins from chat tomatoes, fair draws with pity, Penafora's Promise, compost, perks."""
 
     def setUp(self):
         from mainapp.models import TomatoScore
@@ -9145,7 +9145,7 @@ def quiet_garden(test):
     """No random mutations and no order board in tests about other things (OrderBoardTests covers them)."""
     from unittest import mock
     from mainapp import tomato_garden as G, tomato_house as H, tomato_village as V
-    for mod, name, value in ((G, "MUTATION_ODDS", 10 ** 12), (G, "ORDERS_OPEN", 0), (H, "ENABLED", False), (V, "ENABLED", False)):
+    for mod, name, value in ((G, "MUTATION_ODDS", 10 ** 12), (G, "ORDERS_OPEN", 0), (G, "SEASON_GROW", 0), (G, "MOOD_COMPOST", 0), (G, "MOOD_EXTRA", 0), (H, "ENABLED", False), (V, "ENABLED", False)):
         patcher = mock.patch.object(mod, name, value)
         patcher.start()
         test.addCleanup(patcher.stop)
@@ -9244,7 +9244,7 @@ class TomatoGardenTests(TestCase):
 
 
 class TomatoBoardTests(TestCase):
-    """🏆 Chat + Bulba tomatoes: counted apart from the Pit's, believed only at a human pace, ranked for those who join."""
+    """🏆 Chat + Penafora tomatoes: counted apart from the Pit's, believed only at a human pace, ranked for those who join."""
 
     def setUp(self):
         self.user = get_user_model().objects.create_user(username="thrower", password="pw12345!")
@@ -9508,7 +9508,7 @@ class PitSoundAndTrackerLookTests(TestCase):
         looks = (Path(settings.BASE_DIR) / "mainapp/static/mainapp/js/tracker_looks.js").read_text(encoding="utf-8")
         from mainapp import trackers
         for t in trackers.TRACKERS:
-            if t["id"] != "custom":  # the custom tracker already has Bulba's designed looks
+            if t["id"] != "custom":  # the custom tracker already has Penafora's designed looks
                 self.assertIn(f"        {t['id']}(", looks, t["id"])
 
 
@@ -9602,7 +9602,7 @@ class SmallFixesNovemberTests(SimpleTestCase):
         picker = media_library.radio_for_picker()
         self.assertEqual(len(picker), 7)
         self.assertTrue(all(p["name"].startswith("🎶 ") and p["url"].endswith(".mp3") for p in picker))
-        self.assertNotIn("🔮🎭💫", [t["name"] for t in media_library.built_in("music")])  # not for Bulba's picks
+        self.assertNotIn("🔮🎭💫", [t["name"] for t in media_library.built_in("music")])  # not for Penafora's picks
 
 
 class CardCheckTests(SimpleTestCase):
@@ -9640,7 +9640,7 @@ class CardCheckTests(SimpleTestCase):
 
 class CardSectionsTests(BulbaTests):
     """Structured cards (mainapp/card_sections.py): sections composed into the description, sorted from old
-    cards, written by Bulba, edited section by section."""
+    cards, written by Penafora, edited section by section."""
     APPEAR = "Short, grey hair in a knot, ink on her cuffs, a coat two sizes too big that she never takes off."
     LONG = " She keeps the shop open late on market days, counts the till twice and remembers every face."
 
@@ -9742,7 +9742,7 @@ class CardSectionsTests(BulbaTests):
         c.refresh_from_db()
         self.assertEqual(c.sections, {})
         self.assertIn("[Appearance]\nTall.", c.description)  # the composed text stays
-        # A card with no headings: Bulba sorts it; whatever it drops comes back in "More" (switched off)
+        # A card with no headings: Penafora sorts it; whatever it drops comes back in "More" (switched off)
         c.description = "A long rambling card about Mara, who is tall and dry and grew up above a bindery in the old town."
         c.save()
         answer = json.dumps({"kind": "character", "people": [{"name": "Mara", "sections": {"appearance": "tall"}}], "more": ""})
@@ -9975,7 +9975,7 @@ for _name in [n for n in dir(StoryMemoryTests) if n.startswith("test_")]:
 
 
 class BulbaConnectionsTests(BulbaTests):
-    """Bulba switches models and connections as cards they Apply, and never sees a key."""
+    """Penafora switches models and connections as cards they Apply, and never sees a key."""
 
     def test_read_shows_no_key_and_use_new_model_apply_and_undo(self):
         from mainapp import ai_client
@@ -10010,7 +10010,7 @@ class BulbaConnectionsTests(BulbaTests):
 
 
 class ChatLookTests(BulbaTests):
-    """Custom chat looks: a recipe Bulba fills, checked here, turned into the chat page's styles."""
+    """Custom chat looks: a recipe Penafora fills, checked here, turned into the chat page's styles."""
     PURPL = {"name": "Purpl", "base": "light", "colors": {"page": "#d9cdee", "text": "#1f1a2e", "accent": "#7a5cc7",
                                                           "outline": "url(evil)"},
              "font": "gaegu", "bold": True, "bubble": {"shape": "wobbly", "outline": "sketch", "shadow": "offset", "name_tag": "tab"},
@@ -10104,7 +10104,7 @@ class LookPreviewAndOnboardingTests(ChatLookTests):
         self.script = [("Here.", [self.call("propose_chat_look", look=self.PURPL)])]
         p = self.api(action="say", text="purple please").json()["state"]["proposals"][-1]
         page = self.client.get(reverse("bulba_look_preview", args=[p["id"]]))
-        self.assertEqual(page["X-Frame-Options"], "SAMEORIGIN")  # Bulba's card frames it
+        self.assertEqual(page["X-Frame-Options"], "SAMEORIGIN")  # Penafora's card frames it
         self.assertContains(page, "skin-custom")
         self.assertContains(page, "Ant")
         self.assertContains(page, "family=Gaegu")
@@ -10703,7 +10703,7 @@ for _name in [n for n in dir(ChatLookTests) if n.startswith("test_")]:
 
 
 class BulbaTextingTests(BulbaTests):
-    """🥔📱 Bulba inside the messenger: one conversation per messenger chat, cards for the texting profile."""
+    """🪶📱 Penafora inside the messenger: one conversation per messenger chat, cards for the texting profile."""
     def setUp(self):
         super().setUp()
         from mainapp.models import Character, MessengerThread
@@ -10886,7 +10886,7 @@ class LoreGlossaryTests(TestCase):
 
 
 class CardFocusTests(TestCase):
-    """🎯 What a card is mainly about: kept on its sections, and Bulba gives the words to it."""
+    """🎯 What a card is mainly about: kept on its sections, and Penafora gives the words to it."""
     def test_focus_is_kept_and_guides_filling(self):
         from unittest import mock
         from mainapp import card_sections
@@ -11009,7 +11009,7 @@ class LibraryUploadTests(TestCase):
 
 
 class ReadableLookTests(TestCase):
-    """👓 A look Bulba makes is never unreadable: faint text is lightened or darkened until it reads."""
+    """👓 A look Penafora makes is never unreadable: faint text is lightened or darkened until it reads."""
     def test_dark_on_dark_is_fixed_and_good_colours_stay(self):
         from mainapp import chat_looks as L
         bad = L.clean({"base": "dark", "colors": {"surface": "#1b2a3a", "bubble_ai": "#22303f", "bubble_user": "#283545",
@@ -11040,7 +11040,7 @@ class ExtrasCustomObjectTests(TestCase):
 
 
 class BulbaChatPersonaTests(BulbaTests):
-    """🎭 Bulba on the chat page: a persona just for this chat."""
+    """🎭 Penafora on the chat page: a persona just for this chat."""
     def test_chat_scope(self):
         from mainapp import chats
         from mainapp.models import BulbaSession, Character
@@ -11064,7 +11064,7 @@ for _name in [n for n in dir(BulbaTests) if n.startswith("test_")]:
 
 
 class BulbaOrderTests(BulbaTests):
-    """🥔 Every Bulba knows the setup order, and calls out a proposal still waiting for Apply."""
+    """🪶 Every Penafora knows the setup order, and calls out a proposal still waiting for Apply."""
     def test_order_and_waiting_proposals(self):
         from mainapp import chats
         from mainapp.models import BulbaSession, Character
@@ -11132,7 +11132,7 @@ for _name in [n for n in dir(BulbaTests) if n.startswith("test_")]:
 
 
 class BulbaBasicsTests(BulbaTests):
-    """Point of view, reply length and the other form settings, from Bulba in a chat: the same lines the form writes."""
+    """Point of view, reply length and the other form settings, from Penafora in a chat: the same lines the form writes."""
     def test_basics_replace_their_own_line(self):
         from mainapp import basics, chats, presets
         from mainapp.models import BulbaSession, Character
@@ -11175,7 +11175,7 @@ for _name in [n for n in dir(BulbaTests) if n.startswith("test_")]:
 
 
 class AfterNewCardTests(BulbaTests):
-    """🧭 After a new character, Bulba goes on to the persona, the world and the extras."""
+    """🧭 After a new character, Penafora goes on to the persona, the world and the extras."""
     def test_bulba_is_told_to_go_on_after_a_new_character(self):
         self.script = [("Here.", [self.call("propose_character", direction={"main": "flexible"}, name="Rafe", description="A tired detective. Tall, grey coat.",
                                             scenario="A rainy city.", greeting="You again.")])]
@@ -11195,7 +11195,7 @@ for _name in [n for n in dir(BulbaTests) if n.startswith("test_")]:
 
 
 class BulbaModelChangeTests(TestCase):
-    """🔁 After Bulba changes the chat's model, it hears whether the preset still fits (as the chat page would)."""
+    """🔁 After Penafora changes the chat's model, it hears whether the preset still fits (as the chat page would)."""
     def test_the_preset_offer_reaches_bulba(self):
         from unittest import mock
         from mainapp.bulba import connections, doctor

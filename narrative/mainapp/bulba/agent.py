@@ -1,4 +1,4 @@
-"""Bulba's conversation loop and tools. See mainapp/data/bulba/instructions.md for its instructions."""
+"""Penafora's conversation loop and tools. See mainapp/data/bulba/instructions.md for its instructions."""
 import json
 import logging
 import random
@@ -13,7 +13,7 @@ from mainapp.bulba import analyst, cardsearch, control, doctor, flow, library, l
 
 INSTRUCTIONS = Path(__file__).resolve().parent.parent / "data" / "bulba" / "instructions.md"
 GUIDES_DIR = Path(__file__).resolve().parent.parent / "data" / "bulba" / "guides"
-# Which guides Bulba reads at each stage (keeps the prompt, and the bill, small)
+# Which guides Penafora reads at each stage (keeps the prompt, and the bill, small)
 STAGE_GUIDES = {"extras": ["extras"], "taste": ["asking", "presets", "writing", "slop"], "preset": ["presets", "writing", "slop"],
                 "character": ["characters", "lore", "writing"], "persona": ["characters", "writing"],
                 "story": ["extras", "tuning"], "done": ["characters", "lore", "writing", "tuning", "slop"]}
@@ -22,7 +22,7 @@ TEST_CHARACTER = Path(__file__).resolve().parent.parent / "data" / "bulba" / "te
 
 STAGES = ["extras", "taste", "preset", "character", "persona", "story", "done"]  # the character first: the persona fits it
 MAX_TOOL_ROUNDS = 8
-HISTORY_LIMIT = 60      # messages of conversation sent to Bulba's model
+HISTORY_LIMIT = 60      # messages of conversation sent to Penafora's model
 SAMPLE_WORDS = 250
 
 
@@ -31,7 +31,7 @@ class BudgetReached(Exception):
 
 
 # ---------------------------------------------------------------------------
-# What Bulba knows
+# What Penafora knows
 # ---------------------------------------------------------------------------
 
 def target_profile(session):
@@ -66,11 +66,11 @@ def model_knowledge(profile):
         lines += [f"They actually use {profile['_actual']}, which we have no notes for. What follows is about "
                   f"{profile['name']}, its closest relative: the ready presets and known habits usually carry over "
                   "within a family, but its exact settings and limits may differ. Say so if they ask; watch the "
-                  "replies (Bulba Watch learns this model's own habits as it goes) rather than assuming.", ""]
+                  "replies (Penafora Watch learns this model's own habits as it goes) rather than assuming.", ""]
     elif profile.get("_generic"):
         lines += [f"They use {profile['_actual']}, which we have no notes for and no relative of. Work from the plain "
                   "'Any model' presets below, which rely on no one model's quirks. Its settings and limits are unknown: "
-                  "test samples before promising anything, and tell them Bulba Watch will learn its habits as they "
+                  "test samples before promising anything, and tell them Penafora Watch will learn its habits as they "
                   "chat. If they have a preset they like for it (a SillyTavern JSON), offer to import that instead.", ""]
     if card:
         lines += [f"Where it shines: {card.get('best_for', '')}", f"Watch out: {card.get('watch_out', '')}",
@@ -109,7 +109,7 @@ BESIDE_QUICK = ("## Beside the Quick setup form\n"
                 "then stop; don't walk them through the other stages. If they say they're finished, or everything is "
                 "set, call set_stage(\"done\") and write two short lines only: what's ready, and that they press "
                 "**Save and start chatting** on the form (this panel closes by itself). No list of where to change "
-                "things: they can open 🥔 Bulba from the menu any time and this conversation will still be there.")
+                "things: they can open 🪶 Penafora from the menu any time and this conversation will still be there.")
 
 
 def system_prompt(session):
@@ -227,13 +227,13 @@ TOOLS = [
                           "description": "Story extras drawn by the app: letters/notes/signs, phone screens, "
                                          "relationship milestones, news and rumours, scrapbook keepsakes, suggested "
                                          "actions. [] turns them all off"},
-         "ideas": {"type": "boolean", "description": "A 🥔 button by the message box: three ideas for what they "
+         "ideas": {"type": "boolean", "description": "A 🪶 button by the message box: three ideas for what they "
                                                      "could write next (or, directing, what could happen next)"},
          "game": {"type": "string", "enum": ["off", "dice", "full"],
                   "description": "Dice and inventory: off (no chance in the story), dice only, or dice + inventory "
                                  "and conditions kept by the app"},
          "background": {"type": "string", "description": "'chat', or a cheap model id: mimo-v2-6-pro, gemini-3-8-flash, glm-5-3, deepseek-v4-pro, deepseek-v4-flash"},
-         "watch": {"type": "boolean", "description": "Bulba Watch (on by default): include only to switch it off "
+         "watch": {"type": "boolean", "description": "Penafora Watch (on by default): include only to switch it off "
                                                      "(false) or back on"},
          "thinking": {"type": "string", "enum": ["default", "off", "light", "full"],
                       "description": "How much the chat model thinks before each story reply: off is fastest and "
@@ -379,7 +379,7 @@ def _has_persona(session):
 
 
 def advance_stage(session, p):
-    """Moves the setup's stage forward when a proposal shows they're past it (never back): Bulba doesn't
+    """Moves the setup's stage forward when a proposal shows they're past it (never back): Penafora doesn't
     always remember to call set_stage, and the panel and the guides it reads follow the stage.
     Returns the page event, or None."""
     target = stage_after(p) if session.mode != "chat" else None
@@ -712,7 +712,7 @@ def tool_show_basics_form(session, args):
 
 
 def apply_basics(session, answers):
-    """Records the form's answers as confirmed preferences; returns the message Bulba reads."""
+    """Records the form's answers as confirmed preferences; returns the message Penafora reads."""
     answers = answers if isinstance(answers, dict) else {}
     lines = []
     if answers.get("mature") in ("on", "off"):  # no AI: the preset's mature rule, now and for presets made later
@@ -877,10 +877,10 @@ def tool_propose_extras(session, args):
         summary.append("Story extras: " + (", ".join(extras.KINDS[k].lower() for k in kinds) or "off"))
     if isinstance(args.get("ideas"), bool):
         payload["ideas"] = args["ideas"]
-        summary.append("Bulba's ideas button in chats: " + ("on" if args["ideas"] else "off"))
+        summary.append("Penafora's ideas button in chats: " + ("on" if args["ideas"] else "off"))
     if isinstance(args.get("watch"), bool):
         payload["watch"] = args["watch"]
-        summary.append("Bulba Watch: " + ("on" if args["watch"] else "off"))
+        summary.append("Penafora Watch: " + ("on" if args["watch"] else "off"))
     if args.get("game") in ("off", "dice", "full"):
         from mainapp import game
         payload["game"] = args["game"]
@@ -1063,7 +1063,7 @@ def tool_propose_persona(session, args):
         or str(args.get("description", "")).strip()[:8000]
     if not name or not desc:
         return {"error": "Need a name and the persona (sections, or a description)."}, []
-    if args.get("scope") == "chat":  # 🎭 just this chat (Bulba opened from a chat page)
+    if args.get("scope") == "chat":  # 🎭 just this chat (Penafora opened from a chat page)
         if not session.chat_id:
             return {"error": "There's no chat open here: use scope \"story\" or \"account\"."}, []
         p = _proposal(session, "persona", f"You in this chat: {name}", [desc, "Only in this chat; your usual persona stays as it is."],
@@ -1071,7 +1071,7 @@ def tool_propose_persona(session, args):
         return {"proposal": p["id"], "status": "waiting for Apply"}, [{"type": "proposal", "id": p["id"]}]
     story = args.get("scope") == "story"
     character = None
-    if story:  # 🎭 just for this story: the character Bulba is working on
+    if story:  # 🎭 just for this story: the character Penafora is working on
         from mainapp.bulba import lore
         character = lore.target_character(session)
         if character is None:
@@ -1209,7 +1209,7 @@ def _clean_calls(calls):
 
 
 def _tidy(messages):
-    """Bulba's history in a shape every provider takes: no two user messages in a row (a message sent again after
+    """Penafora's history in a shape every provider takes: no two user messages in a row (a message sent again after
     failed turns), no empty assistant turns, no tool result without the call it answers."""
     out, open_calls = [], set()
     for m in messages:
@@ -1260,14 +1260,14 @@ REJECTED = re.compile(r"\(400\)|\(413\)|invalid request|context length|too long|
 
 
 def opening(session):
-    """Bulba's first message (canned, so starting costs nothing): the full setup or the fast route."""
+    """Penafora's first message (canned, so starting costs nothing): the full setup or the fast route."""
     name = shown_name(target_profile(session))
-    text = (f"Hi. I'm Bulba. Yes, a potato. You picked {name}, which is a choice.\n\n"
+    text = (f"Hi. I'm Penafora. Yes, a quill. You picked {name}, which is a choice.\n\n"
             "Two ways to do this:\n\n"
             "**Full setup** (about twenty minutes): I find out how you like stories told, show you samples written by "
             "your own model, and build everything around that.\n\n"
             f"**Quick setup** (a few minutes): a short form. Pick a ready writing style for {name}, say who you "
-            "are in the story, pick or import your character. Every part has a 🥔 button if you'd rather I did it.\n\n"
+            "are in the story, pick or import your character. Every part has a 🪶 button if you'd rather I did it.\n\n"
             "In the full setup you can skip any step (press **Skip** in the panel, or just tell me), or switch to "
             "the quick setup halfway. Just know that every step you skip is one less thing tuned to you.")
     choices = [{"label": "Full setup", "route": "full"}, {"label": "Quick setup: a short form", "route": "fast"}]
@@ -1279,7 +1279,7 @@ FAST_FEELS = starters.READY_FEELS
 
 
 def _canned(session, picked, text, choices=None, extra_events=(), after=()):
-    """A step that needs no AI: what they picked, then Bulba's prepared answer (kept in its history too)."""
+    """A step that needs no AI: what they picked, then Penafora's prepared answer (kept in its history too)."""
     session.messages += [{"role": "user", "content": f"[{picked}]"}, {"role": "assistant", "content": text}]
     bulba = {"type": "bulba", "text": text, **({"choices": choices} if choices else {})}
     events = [{"type": "action", "text": picked}, *extra_events, bulba, *after]
@@ -1357,7 +1357,7 @@ FORM_HIDDEN_TRACKERS = {"custom", "milestones", "scrapbook"}
 
 
 def extras_form_event(session, part, suggest=None, why=""):
-    """The form's page event, filled with what's set now (or, for the story part, Bulba's suggestions)."""
+    """The form's page event, filled with what's set now (or, for the story part, Penafora's suggestions)."""
     from users.views import _extras_state
     from mainapp import extras as extras_mod
     state = _extras_state(session.user)
@@ -1380,7 +1380,7 @@ def extras_form_event(session, part, suggest=None, why=""):
         from mainapp import trackers as tracker_mod
         from mainapp.bulba import lore
         character = lore.target_character(session)
-        if character:  # its trackers, pre-ticked with Bulba's picks (or what it has now)
+        if character:  # its trackers, pre-ticked with Penafora's picks (or what it has now)
             config = tracker_mod.normalize_config(character.tracker_config)
             on_now = [t for t, c in config["trackers"].items() if c["on"] and t != "custom"]
             picks = [t for t in (suggest or {}).get("trackers") or [] if t in config["trackers"] and t != "custom"]
@@ -1389,7 +1389,7 @@ def extras_form_event(session, part, suggest=None, why=""):
                                  for t in tracker_mod.TRACKERS if t["id"] not in FORM_HIDDEN_TRACKERS]
             values["trackers"] = [t for t in picks or on_now if t not in FORM_HIDDEN_TRACKERS]
     if part == "story" and "ideas" not in (suggest or {}):
-        values["ideas"] = True  # on unless Bulba (or they) said otherwise
+        values["ideas"] = True  # on unless Penafora (or they) said otherwise
     return event
 
 
@@ -1449,14 +1449,14 @@ def form_payload(part, answers):
             payload["memory"] = {"on": item["on"], "interval": every}
             summary.append("Story memory: " + (f"on for new chats, updated every {every} messages" if item["on"]
                                                else "off (new chats use the story summary)"))
-        for key, label in (("sprites", "Character pictures that change with the mood"), ("watch", "Bulba Watch")):
+        for key, label in (("sprites", "Character pictures that change with the mood"), ("watch", "Penafora Watch")):
             if isinstance(answers.get(key), bool):
                 payload[key] = answers[key]
                 summary.append(f"{label}: {'on' if answers[key] else 'off'}")
         if answers.get("fix_model") in ("bulba", "chat"):
             payload["fix_model"] = answers["fix_model"]
             summary.append("Fixing habits you approve: " + ("your chat model" if answers["fix_model"] == "chat"
-                                                             else "Bulba's model (cheaper)"))
+                                                             else "Penafora's model (cheaper)"))
         if isinstance(answers.get("background"), str) and answers["background"]:
             payload["background"] = answers["background"][:64]
             summary.append("Background jobs: " + ("your chat model" if answers["background"] == "chat" else answers["background"]))
@@ -1470,7 +1470,7 @@ def form_payload(part, answers):
             summary.append("Story extras: " + (", ".join(extras_mod.KINDS[k].lower() for k in payload["story_extras"]) or "none"))
         if isinstance(answers.get("ideas"), bool):
             payload["ideas"] = answers["ideas"]
-            summary.append(f"Bulba's ideas button: {'on' if answers['ideas'] else 'off'}")
+            summary.append(f"Penafora's ideas button: {'on' if answers['ideas'] else 'off'}")
     return payload, summary
 
 
@@ -1512,7 +1512,7 @@ def skip_stage(session):
     return skipped, {"type": "stage", "stage": session.stage}
 
 
-# Tools after which Bulba waits for the user (see instructions.md, "Tools, briefly")
+# Tools after which Penafora waits for the user (see instructions.md, "Tools, briefly")
 TURN_ENDING = {"offer_choices", "write_samples", "show_basics_form", "show_extras_form", "retry_reply",
                "propose_preset_edit", "propose_card_edit", "propose_lorebook", "propose_lore_edit", "propose_theme", "propose_control", "offer_card_upload", "propose_extras", "propose_preset", "propose_persona", "propose_character",
                "polish_message", "fix_automatically", "propose_memory_edit", "propose_text_rules",
@@ -1520,7 +1520,7 @@ TURN_ENDING = {"offer_choices", "write_samples", "show_basics_form", "show_extra
                "retry_texting_reply"}
 
 
-# What a provider's content filter sends back instead of Bulba's answer. The app first retries on a backup model
+# What a provider's content filter sends back instead of Penafora's answer. The app first retries on a backup model
 # (ai_client.BULBA_FALLBACK); this is for when both refuse: a way forward instead of the filter's words
 MODERATION = ai_client.MODERATION
 
@@ -1548,7 +1548,7 @@ def failed_tail(session):
 
 
 def _cut_to_last_user(session, keep_it):
-    """Bulba's conversation back to their last message (kept, or removed too)."""
+    """Penafora's conversation back to their last message (kept, or removed too)."""
     i = next((i for i in range(len(session.messages) - 1, -1, -1) if session.messages[i].get("role") == "user"), None)
     if i is not None:
         session.messages = session.messages[:i + 1] if keep_it else session.messages[:i]
@@ -1564,7 +1564,7 @@ CARRY_ON = "[The last request failed on the provider's side (not your fault). Ca
 
 def retry_failed(session):
     """Their last message again, after a turn that failed (no second copy of it); or, when the turn failed midway
-    (after a proposal, a tool, an Apply), Bulba carries on from there. Returns the new events."""
+    (after a proposal, a tool, an Apply), Penafora carries on from there. Returns the new events."""
     idx = failed_tail(session)
     if idx is not None:
         del session.events[idx + 1:]
@@ -1576,20 +1576,20 @@ def retry_failed(session):
         session.events.pop()
     last = session.messages[-1] if session.messages else None
     if last and last.get("role") == "assistant" and not last.get("tool_calls"):
-        session.messages.append({"role": "user", "content": CARRY_ON})  # never end on Bulba's own words
+        session.messages.append({"role": "user", "content": CARRY_ON})  # never end on Penafora's own words
     return run_turn(session, "")
 
 
 def remove_failed(session):
-    """Their last message and the error after it, gone (Bulba never answered it)."""
+    """Their last message and the error after it, gone (Penafora never answered it)."""
     idx = failed_tail(session)
     if idx is None:
-        raise ValueError("Only a message Bulba couldn't answer can be removed.")
+        raise ValueError("Only a message Penafora couldn't answer can be removed.")
     del session.events[idx:]
     _cut_to_last_user(session, keep_it=False)
 
 
-# Bulba said "press Apply" without making the card (the model only wrote about it): one more round to make it
+# Penafora said "press Apply" without making the card (the model only wrote about it): one more round to make it
 APPLY_WORDS = re.compile(r"\bApply\b|«Застосувати»|\bЗастосувати\b")  # the button's name, not the verb
 NO_CARD_NOTE = ("[App note, not from them: you told them to press Apply, but no card with an Apply button was made "
                 "this turn and none is waiting on the page. Make the proposal now with its tool (one card), or, if "
@@ -1609,7 +1609,7 @@ def promised_apply(session, content, new_events):
 
 def run_turn(session, user_text, action_note=None, model_note=None):
     """
-    Adds the user's message (or a note about something they did, like pressing Apply), lets Bulba
+    Adds the user's message (or a note about something they did, like pressing Apply), lets Penafora
     think and use tools, and returns the new page events.
     """
     user_text = str(user_text or "").strip()[:12000]  # room for a pasted piece of writing they like
@@ -1625,9 +1625,9 @@ def run_turn(session, user_text, action_note=None, model_note=None):
     try:
         for _ in range(MAX_TOOL_ROUNDS):
             _check_budget(session)
-            set_activity(session, "Bulba is thinking…")
+            set_activity(session, "Penafora is thinking…")
             in_chat = session.mode in ("chat", "texting")
-            if in_chat:  # Bulba in a chat (the doctor) or in a messenger chat (texting): their own prompt and tools
+            if in_chat:  # Penafora in a chat (the doctor) or in a messenger chat (texting): their own prompt and tools
                 from mainapp.bulba import doctor, texting
                 helper = texting if session.mode == "texting" else doctor
             system = {"role": "system", "content": helper.system_prompt(session) if in_chat else system_prompt(session)}
@@ -1638,14 +1638,14 @@ def run_turn(session, user_text, action_note=None, model_note=None):
             except ai_client.AIError as e:
                 if not REJECTED.search(str(e)):
                     raise
-                logging.getLogger(__name__).warning("Bulba's request was turned away (%s): again with a short history", e)
+                logging.getLogger(__name__).warning("Penafora's request was turned away (%s): again with a short history", e)
                 message, cost = ai_client.complete_message(session.user, "bulba",
                                                            [system] + _trimmed(session.messages, limit=16, chars=30_000, clip=1500),
                                                            tools=tools, tool_choice="auto", max_tokens=6000)
             session.spent += cost or 0
             calls = message.get("tool_calls") or []
             content = (message.get("content") or "").strip()
-            if not calls and MODERATION.search(content) and len(content) < 400:  # the provider's filter, not Bulba
+            if not calls and MODERATION.search(content) and len(content) < 400:  # the provider's filter, not Penafora
                 content = refused(session)
             if not content and not calls:
                 said = any(e.get("type") not in ("user", "action") for e in new_events)
@@ -1654,7 +1654,7 @@ def run_turn(session, user_text, action_note=None, model_note=None):
                     # thinking. Once more with thinking off, before anything reaches them
                     emptied = True
                     logging.getLogger(__name__).warning(
-                        "Bulba's model answered with nothing (keys %s, thinking %s characters): again without thinking",
+                        "Penafora's model answered with nothing (keys %s, thinking %s characters): again without thinking",
                         sorted(message), len(str(message.get("reasoning") or "")))
                     message, cost = ai_client.complete_message(session.user, "bulba", [system] + _trimmed(session.messages, clip=TOOL_CLIP),
                                                                tools=tools, tool_choice="auto", max_tokens=16000,
@@ -1664,7 +1664,7 @@ def run_turn(session, user_text, action_note=None, model_note=None):
                     content = (message.get("content") or "").strip()
                 if not content and not calls:
                     if not said:  # never silence: a note with Try again, like any failed turn
-                        new_events.append({"type": "error", "text": "Bulba came back empty (the model wrote nothing). "
+                        new_events.append({"type": "error", "text": "Penafora came back empty (the model wrote nothing). "
                                                                     "Press Try again; if it keeps happening, "
                                                                     "say it in fewer words or press Start over."})
                     break  # nothing more to say; an empty assistant turn would only confuse some providers
@@ -1713,7 +1713,7 @@ def run_turn(session, user_text, action_note=None, model_note=None):
                 if name in TURN_ENDING and "error" not in result:
                     waiting_for_user = True
             # Buttons, samples or a proposal mean "your move": no extra (paid) round just to hear nothing
-            # new. A tool that failed doesn't count, so Bulba still sees the error and can fix it.
+            # new. A tool that failed doesn't count, so Penafora still sees the error and can fix it.
             if waiting_for_user:
                 break
     except BudgetReached as e:
@@ -1721,8 +1721,8 @@ def run_turn(session, user_text, action_note=None, model_note=None):
     except ai_client.AIError as e:
         new_events.append({"type": "error", "text": str(e)})
 
-    # A rewrite of the last reply that arrived without a word from Bulba (it called the tool straight away, and
-    # the turn ends on the sample): a short line, so it never looks like Bulba went quiet
+    # A rewrite of the last reply that arrived without a word from Penafora (it called the tool straight away, and
+    # the turn ends on the sample): a short line, so it never looks like Penafora went quiet
     if any(e.get("type") == "samples" and e.get("retry_id") for e in new_events) \
             and not any(e.get("type") == "bulba" and e.get("text") for e in new_events):
         line = ("Here's the rewrite. If you like it, “Use this in the chat” adds it as a new version of the last "

@@ -1,7 +1,7 @@
 """
 python manage.py usage_report [--days N] [--include-demo] [--csv FILE]
 
-The usage numbers (users/usage.py): unique users, sessions and their length, who came back, messages, Bulba,
+The usage numbers (users/usage.py): unique users, sessions and their length, who came back, messages, Penafora,
 spend. --csv writes one row per user. On Railway: run it from the service's shell, or open /users/stats/.
 """
 from django.core.management.base import BaseCommand

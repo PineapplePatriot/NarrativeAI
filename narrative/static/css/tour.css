@@ -35,7 +35,7 @@
 .na-tbtn:disabled { opacity: .55; cursor: default; }
 .na-tbtn:focus-visible, .na-route:focus-visible, .na-help-menu .item:focus-visible { outline: 2px solid #c4b5fd; outline-offset: 2px; }
 
-/* The tour's last step: the two ways Bulba can set things up */
+/* The tour's last step: the two ways Penafora can set things up */
 .na-routes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
 .na-route {
     display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 12px; text-decoration: none;

@@ -3,12 +3,12 @@ const INIT = JSON.parse($('bulba-data').textContent);
 let state = INIT.state;
 let events = INIT.events;
 let busy = false;
-if (window.NATomato) NATomato.watch(() => busy, 'bulba');  // 🍅 a long Bulba turn
+if (window.NATomato) NATomato.watch(() => busy, 'bulba');  // 🍅 a long Penafora turn
 
 const STAGE_LABELS = { extras: 'Extras', taste: 'How replies read', preset: 'Your preset', persona: 'You in the story',
                        character: 'Your character', story: 'Story extras', done: 'Done' };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-// Light formatting for Bulba's messages: paragraphs, **bold**, *italics*, [links](https://… or /an/app/page) (only
+// Light formatting for Penafora's messages: paragraphs, **bold**, *italics*, [links](https://… or /an/app/page) (only
 // those two kinds: a link opens in a new tab, so the setup stays where it is)
 const LINK = /\[([^\]\n]{1,120})\]\((https:\/\/[^\s()<>"]+|\/[^\s()<>"]*)\)/g;
 const fmt = t => esc(t).split(/\n{2,}/).map(p => `<p>${p.replace(LINK, '<a href="$2" target="_blank" rel="noopener">$1</a>')
@@ -30,7 +30,7 @@ function getCookie(name) {
     return m ? decodeURIComponent(m.slice(name.length + 1)) : null;
 }
 
-// In the panel beside the Quick setup form (not the in-chat Bulba, which is framed too)
+// In the panel beside the Quick setup form (not the in-chat Penafora, which is framed too)
 const BESIDE_QUICK = window.parent !== window && document.body.classList.contains('embed') && INIT.state && INIT.state.mode === 'setup';
 async function api(body) {
     if (BESIDE_QUICK && !(body instanceof FormData) && body.action === 'say') body = { ...body, beside_quick: true };
@@ -42,7 +42,7 @@ async function api(body) {
                                               : { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
             body: body instanceof FormData ? body : JSON.stringify(body),
         });
-    } catch (e) {  // the connection dropped (the phone slept, they switched apps): Bulba carries on on the server
+    } catch (e) {  // the connection dropped (the phone slept, they switched apps): Penafora carries on on the server
         throw Object.assign(new Error('The connection dropped.'), { lost: true });
     }
     const data = await resp.json().catch(() => ({}));
@@ -190,7 +190,7 @@ function fillCosts() {
 }
 
 // The extras in one form: "setup" (summaries, trackers, pictures, Watch, background model) or "story" (dice,
-// story extras, the ideas button, pre-ticked by Bulba). Sent answers are applied at once.
+// story extras, the ideas button, pre-ticked by Penafora). Sent answers are applied at once.
 function extrasForm(ev, live) {
     const dis = live ? '' : 'disabled';
     const v = { ...ev.values, ...(ev.answers || {}) };
@@ -221,19 +221,19 @@ function extrasForm(ev, live) {
             + row('Story summary', radio('summary', [['auto', 'Automatic'], ['manual', 'Only when I ask']], (v.summary || {}).mode) + every('summary', v.summary) + cost('summary'), 'the simpler "story so far" note, for chats without story memory')
             + row('Story trackers', radio('trackers', [['auto', 'Automatic'], ['manual', 'Only when I ask']], (v.trackers || {}).mode) + every('trackers', v.trackers) + cost('trackers'), 'keeps long, plot-heavy stories consistent: where, when, who, how they feel, what you carry')
             + row('Character pictures', check('sprites', 'Change with the mood', v.sprites), 'one small call per reply')
-            + row('Bulba Watch', check('watch', 'On', v.watch), 'reads replies now and then for habits that repeat')
-            + row('Fixing habits', radio('fix_model', [['bulba', "Bulba's model (cheaper)"], ['chat', 'My chat model (closer to its voice)']], v.fix_model || 'bulba'),
+            + row('Penafora Watch', check('watch', 'On', v.watch), 'reads replies now and then for habits that repeat')
+            + row('Fixing habits', radio('fix_model', [['bulba', "Penafora's model (cheaper)"], ['chat', 'My chat model (closer to its voice)']], v.fix_model || 'bulba'),
                   'only habits you approve get rewritten, in new replies')
             + ((ev.cheap_models || []).length ? row('Background jobs', `<select name="x_background" ${dis}>
                 <option value="chat" ${v.background === 'chat' ? 'selected' : ''}>My chat model</option>
                 ${ev.cheap_models.map(m => `<option value="${esc(m.id)}" ${v.background === m.id ? 'selected' : ''}>${esc(m.name)} (cheaper)</option>`).join('')}
               </select>`, 'summaries and trackers') : '');
     } else {
-        rows = (ev.why ? `<p class="help form-why">🥔 ${esc(ev.why)}</p>` : '')
+        rows = (ev.why ? `<p class="help form-why">🪶 ${esc(ev.why)}</p>` : '')
             + row('Chance', radio('game', [['off', 'No dice'], ['dice', 'Dice'], ['full', 'Dice, inventory and conditions']], v.game))
             + row('Story extras', (ev.kinds || []).map(k => `<label class="pill"><input type="checkbox" name="x_story_extras"
                 value="${esc(k.id)}" ${(v.story_extras || []).includes(k.id) ? 'checked' : ''} ${dis}><span>${esc(k.label)}</span></label>`).join(''))
-            + row("Bulba's ideas button", check('ideas', 'Show it by the message box', v.ideas))
+            + row("Penafora's ideas button", check('ideas', 'Show it by the message box', v.ideas))
             + (ev.trackers ? row(`Trackers for ${ev.character}`, ev.trackers.map(t => `<label class="pill" title="${esc(t.help)}"><input type="checkbox" name="x_trackers"
                 value="${esc(t.id)}" ${(v.trackers || []).includes(t.id) ? 'checked' : ''} ${dis}><span>${t.icon} ${esc(t.label)}</span></label>`).join('')) : '');
     }
@@ -339,10 +339,10 @@ function render() {
         if (ev.type === 'bulba') {
             const choices = (ev.choices || []).map(c => c.url
                 ? `<a class="choice" href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.label)} ↗</a>`
-                : c.route  // the opening's full setup / fast route: handled without Bulba's model
+                : c.route  // the opening's full setup / fast route: handled without Penafora's model
                 ? `<button type="button" class="choice${c.hint ? ' with-hint' : ''}" data-route="${esc(c.route)}" data-label="${esc(c.label)}" ${liveChoices(i) ? '' : 'disabled'}>${esc(c.label)}${c.hint ? `<small>${esc(c.hint)}</small>` : ''}</button>`
                 : `<button type="button" class="choice" data-say="${esc(c.label)}" ${liveChoices(i) ? '' : 'disabled'}>${esc(c.label)}</button>`).join('');
-            return `<div class="msg bulba"><span class="potato">🥔</span><div class="bubble">${fmt(ev.text)}
+            return `<div class="msg bulba"><span class="potato">🪶</span><div class="bubble">${fmt(ev.text)}
                     ${choices ? `<div class="choices">${choices}</div>` : ''}</div></div>`;
         }
         if (ev.type === 'user') return `<div class="msg user"><div class="bubble">${esc(ev.text)}</div>
@@ -351,7 +351,7 @@ function render() {
                 <img src="${esc(ev.src)}" alt="Your picture">${ev.text ? `<div>${esc(ev.text)}</div>` : ''}</div></div>`;
         if (ev.type === 'action') return `<div class="action">${esc(ev.text)}</div>`;
         if (ev.type === 'note') return `<div class="note">✓ ${esc(ev.text)}</div>`;
-        if (ev.type === 'watch') return '';  // sent to the chat page (Bulba switched Watch)
+        if (ev.type === 'watch') return '';  // sent to the chat page (Penafora switched Watch)
         if (ev.type === 'error') {  // the last thing on the page after their message: try it again, copy it, or drop it
             // any error that ended the turn can be tried again (a rate limit after a proposal too); copy and
             // remove only when their message never got an answer
@@ -469,7 +469,7 @@ function renderPanel() {
     $('panelChat').innerHTML = state.chat
         ? `<a class="btn" href="${esc(state.chat.url)}">Chat with ${esc(state.chat.name)} →</a>` : '';
     if (state.month) $('monthLine').textContent =
-        `All AI use this month (chat and Bulba): $${state.month.spent.toFixed(2)} of $${state.month.limit.toFixed(2)}.`;
+        `All AI use this month (chat and Penafora): $${state.month.spent.toFixed(2)} of $${state.month.limit.toFixed(2)}.`;
     $('prefs').innerHTML = state.preferences.length ? state.preferences.map(p => `
         <li><span>${esc(p.interpretation)}${p.status === 'tentative' ? ' <i>(guess)</i>' : ''}</span>
             <span class="pref-btns"><button type="button" class="x" data-edit-pref="${p.id}" title="Change the wording">✎</button>
@@ -491,7 +491,7 @@ function pollActivity() {
     }, 1200);
 }
 
-// After a dropped connection: Bulba keeps working on the server, so wait for it and show what it did. The
+// After a dropped connection: Penafora keeps working on the server, so wait for it and show what it did. The
 // server's copy of the conversation is the truth (its cards included): the page takes it as it is, rather than
 // guessing from how many lines it holds itself (local notes like an earlier "connection dropped" throw that off)
 const FULL_URL = BULBA_API + (BULBA_API.includes('?') ? '&' : '?') + 'full=1';
@@ -505,7 +505,7 @@ function adopt(data) {
     if (window.parent !== window) window.parent.postMessage({ quickBulba: 'changed' }, window.location.origin);
 }
 async function recover() {
-    $('thinkingText').textContent = '📶 The connection dropped, but Bulba keeps working. Waiting for its answer…';
+    $('thinkingText').textContent = '📶 The connection dropped, but Penafora keeps working. Waiting for its answer…';
     const before = JSON.stringify(events);
     for (let i = 0; i < 120; i++) {  // up to six minutes: longer than any turn can take
         await new Promise(r => setTimeout(r, 3000));
@@ -560,22 +560,22 @@ async function run(body, label) {
         const data = await api(body);
         if (window.parent !== window && ['apply', 'undo'].includes(body.action)) {
             const changed = (data.state.proposals || []).find(x => x.id === body.id);
-            // A fixed message changes what the chat shows: the page reloads with Bulba still open
+            // A fixed message changes what the chat shows: the page reloads with Penafora still open
             // (a new chat look too: its styles come with the page)
             window.parent.postMessage({ bulba: changed && ['message_fix', 'chat_look', 'persona'].includes(changed.kind) ? 'reply' : body.action },
                                       window.location.origin);
         }
         if (window.parent !== window && data.watch) window.parent.postMessage({ watch: data.watch }, window.location.origin);
-        // Bulba switched Watch on or off: the chat page shows it at once
+        // Penafora switched Watch on or off: the chat page shows it at once
         const switched = (data.events || []).filter(ev => ev.type === 'watch' && ev.watch).pop();
         if (window.parent !== window && switched) window.parent.postMessage({ watch: switched.watch }, window.location.origin);
         if (body.action === 'say') events.pop();  // the server sends it back with the rest
         events = (body.action === 'restart' || data.replace) ? data.events : events.concat(data.events);
         const wasDone = state.stage === 'done';
         state = data.state;
-        // Beside Quick setup: the form shows what Bulba just set (a character, persona, worldbook, extras…)
+        // Beside Quick setup: the form shows what Penafora just set (a character, persona, worldbook, extras…)
         if (window.parent !== window) window.parent.postMessage({ quickBulba: 'changed' }, window.location.origin);
-        // …and when Bulba says it's all set, the panel closes so "Save and start chatting" is in view
+        // …and when Penafora says it's all set, the panel closes so "Save and start chatting" is in view
         if (BESIDE_QUICK && !wasDone && state.stage === 'done')
             window.parent.postMessage({ quickBulba: 'done' }, window.location.origin);
     } catch (err) {
@@ -583,7 +583,7 @@ async function run(body, label) {
         const recovered = err.lost && await recover();
         if (!recovered && body.action === 'say' && !$('input').value.trim()) $('input').value = body.text;  // not lost
         if (!recovered) {
-            events.push({ type: 'error', text: err.lost ? "The connection dropped and Bulba didn't get to finish that one. Send it again." : err.message });
+            events.push({ type: 'error', text: err.lost ? "The connection dropped and Penafora didn't get to finish that one. Send it again." : err.message });
             if (err.lost) lateCheck();  // it may still turn up: the page looks again for a couple of minutes
         }
     } finally {
@@ -599,12 +599,12 @@ async function run(body, label) {
 
 function say(text) {
     text = text.trim();
-    if (text) run({ action: 'say', text }, 'Bulba is thinking… (samples take a little longer)');
+    if (text) run({ action: 'say', text }, 'Penafora is thinking… (samples take a little longer)');
 }
 
 $('composer').addEventListener('submit', e => {
     e.preventDefault();
-    if (busy) return;  // keep what they typed until Bulba is done
+    if (busy) return;  // keep what they typed until Penafora is done
     const text = $('input').value;
     $('input').value = '';
     fitInput(false);
@@ -682,15 +682,15 @@ $('log').addEventListener('submit', e => {
         if (el && el.value.trim()) answers[f.key] = el.value.trim();
     });
     const formEvent = [...events].reverse().find(ev => ev.type === 'form');
-    if (formEvent) formEvent.answers = answers;  // keep the choices visible while Bulba reads them
-    run({ action: 'basics', answers }, 'Bulba is reading your answers…');
+    if (formEvent) formEvent.answers = answers;  // keep the choices visible while Penafora reads them
+    run({ action: 'basics', answers }, 'Penafora is reading your answers…');
 });
 
 $('prefs').addEventListener('click', async e => {
     const edit = e.target.closest('[data-edit-pref]');
     if (edit) {
         const pref = state.preferences.find(p => p.id === edit.dataset.editPref);
-        const text = pref && await NADialog.prompt('How should Bulba remember this?', pref.interpretation,
+        const text = pref && await NADialog.prompt('How should Penafora remember this?', pref.interpretation,
                                                    { multiline: true, ok: 'Save' });
         if (!text || !text.trim() || text.trim() === pref.interpretation) return;
         try { state = (await api({ action: 'edit_preference', id: pref.id, text: text.trim() })).state; renderPanel(); }
@@ -703,14 +703,14 @@ $('prefs').addEventListener('click', async e => {
     catch (err) { alert(err.message); }
 });
 
-// Bulba's own limit, shown against what the subscription covers this month (chat and Bulba together)
+// Penafora's own limit, shown against what the subscription covers this month (chat and Penafora together)
 function budgetNote() {
     const m = state.month, value = parseFloat($('budgetInput').value);
     if (!m) return;
-    const room = m.left + state.spent;  // what Bulba could still use this month, counting this session
-    let text = `Your subscription covers $${m.limit.toFixed(2)} a month for chatting and Bulba together; both stop when it's used up. ` +
+    const room = m.left + state.spent;  // what Penafora could still use this month, counting this session
+    let text = `Your subscription covers $${m.limit.toFixed(2)} a month for chatting and Penafora together; both stop when it's used up. ` +
                `This month you've used $${m.spent.toFixed(2)}, so $${m.left.toFixed(2)} is left.`;
-    if (!isNaN(value) && value > room) text += ` A $${value.toFixed(2)} limit is more than that: everything (chat and Bulba) stops when the month's money runs out.`;
+    if (!isNaN(value) && value > room) text += ` A $${value.toFixed(2)} limit is more than that: everything (chat and Penafora) stops when the month's money runs out.`;
     else if (!isNaN(value) && value > room / 2) text += ` That leaves about $${Math.max(0, room - value).toFixed(2)} for chatting.`;
     $('budgetNote').textContent = text;
     $('budgetNote').classList.toggle('warn', !isNaN(value) && value > room);
@@ -747,7 +747,7 @@ document.addEventListener('click', (e) => {
 });
 
 // Opened from the chat's pen menu with something already typed: put it in the box, unsent.
-// Or from a Bulba Watch note: Bulba looks at it straight away.
+// Or from a Penafora Watch note: Penafora looks at it straight away.
 (function () {
     // (the box then grows to fit it, as when typing)
     const fill = (text) => {
@@ -756,7 +756,7 @@ document.addEventListener('click', (e) => {
         $('input').focus();
         setTimeout(() => $('input').dispatchEvent(new Event('input')), 0);  // after the box's resize handler exists
     };
-    const note = (id) => { if (id) run({ action: 'note', id }, 'Bulba is looking at it…'); };
+    const note = (id) => { if (id) run({ action: 'note', id }, 'Penafora is looking at it…'); };
     const params = new URLSearchParams(window.location.search);
     fill(params.get('draft'));
     note(params.get('note'));
@@ -767,8 +767,8 @@ document.addEventListener('click', (e) => {
     });
 })();
 
-// Pictures: just to show Bulba, or the character's (neutral or a mood) or a background, applied at once (Undo on
-// the card). Several at a time: Add puts them in a list, each with what it is; Send uploads them, Bulba answers once
+// Pictures: just to show Penafora, or the character's (neutral or a mood) or a background, applied at once (Undo on
+// the card). Several at a time: Add puts them in a list, each with what it is; Send uploads them, Penafora answers once
 (function () {
     const form = $('pictureForm');
     if (!form) return;
@@ -826,7 +826,7 @@ document.addEventListener('click', (e) => {
     $('attachBtn').onclick = () => { form.hidden = !form.hidden; if (!form.hidden && !picked.length) $('pictureFile').click(); };
     $('pictureAdd').onclick = () => $('pictureFile').click();
     $('pictureFile').addEventListener('change', () => {
-        // 📚 a preset file (.json, .docx, .txt, .md) goes straight to Bulba: saved, not switched on, to switch or mix
+        // 📚 a preset file (.json, .docx, .txt, .md) goes straight to Penafora: saved, not switched on, to switch or mix
         const files = [...$('pictureFile').files];
         const docs = files.filter(f => /\.(json|docx|txt|md)$/i.test(f.name));
         docs.forEach(file => {
@@ -853,9 +853,9 @@ document.addEventListener('click', (e) => {
             body.append('as', target(items[i]));
             if (items[i].kind === 'character' && items[i].emotion) body.append('emotion', items[i].emotion.trim());
             body.append('text', i === items.length - 1 ? text : '');
-            if (i < items.length - 1) body.append('quiet', '1');  // Bulba answers after the last one, about all of them
+            if (i < items.length - 1) body.append('quiet', '1');  // Penafora answers after the last one, about all of them
             await run(body, items.length > 1 ? `Adding picture ${i + 1} of ${items.length}…`
-                : ['look', 'appearance', 'ui', 'ui_background'].includes(target(items[i])) ? 'Bulba is looking at the picture…' : 'Adding the picture…');
+                : ['look', 'appearance', 'ui', 'ui_background'].includes(target(items[i])) ? 'Penafora is looking at the picture…' : 'Adding the picture…');
         }
         reset();
     });
@@ -951,7 +951,7 @@ if ($('skipBtn')) {
     $('miniSkip').addEventListener('click', skip);
 }
 
-// Beside the Quick setup form: the ✕ closes the panel (the form reloads to show what Bulba applied)
+// Beside the Quick setup form: the ✕ closes the panel (the form reloads to show what Penafora applied)
 document.querySelector('[data-embed-close]')?.addEventListener('click', () => {
     window.parent.postMessage({ quickBulba: 'close' }, window.location.origin);
 });
@@ -970,5 +970,5 @@ $('input').addEventListener('input', () => fitInput());
 $('growBtn').addEventListener('click', () => { fitInput(!$('input').closest('.composer-field').classList.contains('big')); $('input').focus(); });
 
 // Opened again from the browser's back/forward memory (phones keep pages): the conversation may have moved on
-// meanwhile (Bulba beside Quick setup, another tab), so load it fresh instead of showing an old copy
+// meanwhile (Penafora beside Quick setup, another tab), so load it fresh instead of showing an old copy
 window.addEventListener('pageshow', (e) => { if (e.persisted) window.location.reload(); });

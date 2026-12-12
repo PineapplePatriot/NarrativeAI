@@ -215,10 +215,10 @@
         <button type="button" class="ml-btn ml-primary" data-act="${isNew ? "send-new" : "send"}">${this.busy === "send" ? "Sending…" : "Send"}</button>
         <label class="ml-icon ml-keep" title="Attach a photo or a text file" aria-label="Attach a file">${icon("M20 12l-8 8a5 5 0 0 1-7-7l9-9a3 3 0 0 1 4 4l-9 9a1 1 0 0 1-1-1l8-8", 17)}<input type="file" id="mailFile" accept="image/*,.txt,.md,.csv,.json" hidden></label>
         <button type="button" class="ml-icon" data-act="sources" title="Attach photos, files and documents from this chat" aria-label="Attach from the chat">${icon("M3 6V4h7l2 3h9v13H3V6z", 17)}</button>
-        <button type="button" class="ml-btn" data-act="write" title="Type a rough draft (or nothing) and Bulba writes a proper email">✍️ Write for me</button>
+        <button type="button" class="ml-btn" data-act="write" title="Type a rough draft (or nothing) and Penafora writes a proper email">✍️ Write for me</button>
         <span class="ml-grow"></span>
         <button type="button" class="ml-icon" data-act="discard" title="Discard" aria-label="Discard draft">${icon("M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13", 16)}</button></div>
-        ${this.busy && this.busy !== "send" ? `<p class="ml-muted ml-status">${esc({write: "Bulba is writing…", now: "They're writing back…", draw: "Drawing…", sources: "Looking through the chat…", upload: "Uploading…"}[this.busy] || "…")}</p>` : ""}`;
+        ${this.busy && this.busy !== "send" ? `<p class="ml-muted ml-status">${esc({write: "Penafora is writing…", now: "They're writing back…", draw: "Drawing…", sources: "Looking through the chat…", upload: "Uploading…"}[this.busy] || "…")}</p>` : ""}`;
     },
     replyBox(c) {
       const to = this.them(c);

@@ -81,31 +81,31 @@ TASKS = {
         "timeout": 60,
     },
     "bulba": {
-        "label": "Bulba",
+        "label": "Penafora",
         "help": "The setup assistant. Runs on a model we pick, through your OpenRouter or NanoGPT key.",
         "timeout": 120,
         "hidden": True,  # not on the Connections page: the model is ours to choose
     },
     "watch": {
-        "label": "Bulba Watch",
-        "help": "Every few replies, Bulba reads the latest ones for habits that keep repeating. Leave it empty for "
-                "Bulba's model; a stronger model notices more (it reads several replies, so it costs more than polish).",
+        "label": "Penafora Watch",
+        "help": "Every few replies, Penafora reads the latest ones for habits that keep repeating. Leave it empty for "
+                "Penafora's model; a stronger model notices more (it reads several replies, so it costs more than polish).",
         "timeout": 90,
         "model_only": True,  # switched on and off on the Extras page; here only its model
     },
     "polish": {
-        "label": "Bulba's polish",
-        "help": "Rewrites the sentences with habits you asked to have fixed. Leave it empty for Bulba's model (or "
+        "label": "Penafora's polish",
+        "help": "Rewrites the sentences with habits you asked to have fixed. Leave it empty for Penafora's model (or "
                 "your chat model, if picked on the Extras page). It only gets the flagged sentences, so even a "
                 "stronger model costs little here.",
         "timeout": 90,
         "model_only": True,
     },
     "card_writing": {
-        "label": "Card writing (Bulba)",
-        "help": "Optional: a model that rewrites Bulba's drafts of cards, personas, greetings and lore before you see "
+        "label": "Card writing (Penafora)",
+        "help": "Optional: a model that rewrites Penafora's drafts of cards, personas, greetings and lore before you see "
                 "them, plainly and without the AI habits. Every reply copies the card's voice, and cards are written "
-                "rarely, so a stronger model here costs little. Empty: Bulba's own drafts, cleaned as now.",
+                "rarely, so a stronger model here costs little. Empty: Penafora's own drafts, cleaned as now.",
         "timeout": 120,
         "model_only": True,
     },
@@ -131,14 +131,14 @@ class LimitReached(AIError):
 
 
 def check_limit(user):
-    """Stops chatting and Bulba once the month's subscription is used up. Resets on the 1st."""
+    """Stops chatting and Penafora once the month's subscription is used up. Resets on the 1st."""
     from django.conf import settings
     if not getattr(settings, "SUBSCRIPTION_LIMIT_ENFORCED", True) or user is None or not getattr(user, "pk", None):
         return
     s = spending(user)
     if s["spent"] >= s["limit"]:
         raise LimitReached(f"This month's ${s['limit']:.2f} is used up (${s['spent']:.2f} so far), so chatting "
-                           "and Bulba are paused until the 1st.")
+                           "and Penafora are paused until the 1st.")
 
 
 def get_task_setting(user, task):
@@ -166,12 +166,12 @@ def is_enabled(user, task):
     return get_task_setting(user, task).enabled
 
 
-# Bulba's own model (the samples it shows always come from the user's chat model)
+# Penafora's own model (the samples it shows always come from the user's chat model)
 BULBA_MODEL = "xiaomi/mimo-v2.6-pro"
 # Translation (profile → Story language) without a model of its own: cheap and strong in Ukrainian and other
 # languages. Not the chat model, which is often the one weak in that language: that's why it writes English
 TRANSLATION_MODEL = "google/gemini-3.8-flash"
-# When a provider's filter refuses one of Bulba's requests ("considered high risk"), that one request is sent
+# When a provider's filter refuses one of Penafora's requests ("considered high risk"), that one request is sent
 # again down this chain, only on a refusal: Gemini 4 Argon first (dependable with conventional adult content),
 # DeepSeek V4 Flash only if Argon refuses too
 BULBA_FALLBACKS = ["google/gemini-4-argon", "deepseek/deepseek-v4-flash"]
@@ -224,7 +224,7 @@ def _blocked(text):
 
 
 def card_writer_set(user):
-    """They chose a model for rewriting Bulba's card drafts (Connections page)."""
+    """They chose a model for rewriting Penafora's card drafts (Connections page)."""
     own = get_task_setting(user, "card_writing")
     return own.profile_id is not None or bool(own.model)
 
@@ -240,7 +240,7 @@ def resolve(user, task):
             if profile is None:
                 raise NoConnection("No AI connection is set up yet.")
             return profile, (own.model or profile.model)
-    if task == "polish":  # Bulba's model unless they chose their chat model on the Extras page
+    if task == "polish":  # Penafora's model unless they chose their chat model on the Extras page
         from mainapp.models import ChatSettings
         obj = ChatSettings.objects.filter(author=user).first()
         task = "chat" if obj and (obj.watch or {}).get("fix_model") == "chat" else "bulba"
@@ -253,7 +253,7 @@ def resolve(user, task):
         profile = main_profile(user)
         if profile is None:
             raise NoConnection("No AI connection is set up yet.")
-        # Through OpenRouter Bulba uses our model; on a custom server (local testing) the server's own
+        # Through OpenRouter Penafora uses our model; on a custom server (local testing) the server's own
         return profile, (BULBA_MODEL if _hosted(profile) else profile.model)
     setting = get_task_setting(user, task)
     if task == "memory" and setting.profile_id is None and not setting.model:
@@ -440,7 +440,7 @@ def spending(user):
 
 
 # Background jobs fill in JSON or short notes: a thinking model thinks as little as it allows there (the story reply
-# keeps the Samplers page's setting; Bulba and polishing keep the model's own default, they're writing work)
+# keeps the Samplers page's setting; Penafora and polishing keep the model's own default, they're writing work)
 LIGHT_TASKS = ("summary", "memory", "trackers", "emotion", "voice_split", "watch", "writing_tools", "translation", "polish")
 
 
@@ -508,13 +508,13 @@ def _request(user, task, messages, timeout=None, **params):
     except requests.RequestException as e:
         raise AIError(f"{label}: could not reach {profile.name} ({e.__class__.__name__}).")
 
-    # A provider's filter refused one of Bulba's requests: this request again on the next model in the chain
+    # A provider's filter refused one of Penafora's requests: this request again on the next model in the chain
     chain = [BULBA_MODEL] + BULBA_FALLBACKS
     asked = str(params.get("model") or model)  # the app's name for it (NanoGPT's spelling may differ)
     if (task in ("bulba", "watch", "polish") and asked in chain[:-1]
             and _hosted(profile) and _blocked_reply(resp)):
         nxt = chain[chain.index(asked) + 1]
-        logging.getLogger(__name__).info("%s refused one of Bulba's requests; trying %s", asked, nxt)
+        logging.getLogger(__name__).info("%s refused one of Penafora's requests; trying %s", asked, nxt)
         return _request(user, task, messages, timeout, **{**params, "model": nxt})
 
     if resp.status_code >= 400:

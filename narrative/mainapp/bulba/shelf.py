@@ -1,12 +1,12 @@
 """
-📚 Bulba and the rest of their presets: not just the active one.
+📚 Penafora and the rest of their presets: not just the active one.
 
-- list_presets / read_preset: every preset they have saved (and the ones they sent Bulba as a file), its outline or one
-  block's text, so Bulba can compare, switch or mix.
+- list_presets / read_preset: every preset they have saved (and the ones they sent Penafora as a file), its outline or one
+  block's text, so Penafora can compare, switch or mix.
 - propose_preset_switch: another saved preset becomes the active one (Apply; Undo switches back).
 - Mixing goes through propose_preset_edit with from_preset + from_block (doctor.py): that block's text, word for word,
   into the active preset (a new block, or replacing the one with the same name).
-- A preset sent as a file in Bulba's 📎 (our export or SillyTavern .json; a .docx, .txt or .md of written-out
+- A preset sent as a file in Penafora's 📎 (our export or SillyTavern .json; a .docx, .txt or .md of written-out
   instructions) is saved but NOT switched on, so it can be looked at, mixed from, or switched to (from_file).
   A written-out one keeps the app's slots (card, chat history...) from their current preset, its own text blocks off,
   with the file's sections as the new blocks: usable if they switch, easy to mix from.

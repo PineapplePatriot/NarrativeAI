@@ -354,14 +354,14 @@ def chat_block(thread, limit=3):
 # ---------------------------------------------------------------------------------------------------------------
 
 def write_for_me(user, thread, entry=None, hint=""):
-    """✍️ Bulba writes the user's letter: their draft made proper, or one from scratch, in how they write."""
+    """✍️ Penafora writes the user's letter: their draft made proper, or one from scratch, in how they write."""
     data = messenger.thread_data(thread)
     me = messenger.user_name_for(user, data)
     _, who, chat = messenger._chat_brief(user, thread)
     style = messenger.my_style(user, data)
     so_far = "\n\n".join(describe(m) for m in letters(entry)[-6:]) if entry else ""
     names = ", ".join(c.name for c in thread.characters.all())
-    prompt = (f"You are Bulba, helping {me} write an email to {names}.\n"
+    prompt = (f"You are Penafora, helping {me} write an email to {names}.\n"
               + (f"Who {me} is here: {who}\n" if who else "")
               + (f"How {me} writes (follow it, in the written register of an email): {style}\n" if style else "")
               + f"\nTheir chat lately:\n{chat or '(nothing yet)'}\n"

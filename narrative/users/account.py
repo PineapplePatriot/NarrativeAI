@@ -1,6 +1,6 @@
 """
 Deleting an account: everything the person made goes with it (characters and their chats, worldbooks, presets,
-Bulba conversations, settings, keys, usage and activity records) plus the files those point to (pictures, chat
+Penafora conversations, settings, keys, usage and activity records) plus the files those point to (pictures, chat
 logs, voice clips, their own backgrounds and music). Files another account still uses are left alone.
 """
 import logging
@@ -78,7 +78,7 @@ def _remove_files(files):
 
 
 def delete_character(character):
-    """One character, its chats (and their Bulba talks) and its files. Its worldbook stays: it's a separate
+    """One character, its chats (and their Penafora talks) and its files. Its worldbook stays: it's a separate
     thing on the Worldbooks page and may be used by other characters."""
     files = _character_files(character, [character.id])
     with transaction.atomic():
@@ -111,7 +111,7 @@ def delete_account(user):
         Character.objects.filter(id__in=char_ids).delete()   # their chats go with them
         Worldbook.objects.filter(author=user).delete()        # after the characters that used them
         ChatSettings.objects.filter(author=user).delete()
-        user.delete()                                          # presets, keys, Bulba, usage, activity: cascade
+        user.delete()                                          # presets, keys, Penafora, usage, activity: cascade
 
     _remove_files(files)
     for folder in folders:
