@@ -1,7 +1,7 @@
 """
-Bulba's fine-tuning tools: model settings (samplers), a character's trackers, alternate greetings, a card's own
+Penafora's fine-tuning tools: model settings (samplers), a character's trackers, alternate greetings, a card's own
 text rules, lorebook settings, and making mood pictures. Each change is a proposal with Apply and Undo; making
-pictures spends money, so it's a button they press, never a proposal Bulba applies.
+pictures spends money, so it's a button they press, never a proposal Penafora applies.
 """
 from mainapp.bulba import connections as connections_mod
 from mainapp.bulba import looks as looks_mod
@@ -12,7 +12,7 @@ from mainapp.bulba.lore import target_character
 
 KINDS = ("samplers", "trackers", "greetings", "card_rules", "lore_settings", "voices", "story_systems", "connections", "chat_look")
 LORE_SETTINGS = {"scan_depth": (1, 50), "token_budget": (200, 20000), "recursive_scan": None}
-# What each tracker id means, for Bulba (the panel's own help text)
+# What each tracker id means, for Penafora (the panel's own help text)
 TRACKER_IDS = [t["id"] for t in tracker_mod.TRACKERS]
 
 
@@ -29,7 +29,7 @@ def _active_model(user):
 # ---------------------------------------------------------------------------
 
 def tool_read_settings(session, args):
-    """The settings Bulba can tune, as they are now."""
+    """The settings Penafora can tune, as they are now."""
     from mainapp import lorebook, model_profiles, regex_rules
     user = session.user
     preset = presets.get_active(user)

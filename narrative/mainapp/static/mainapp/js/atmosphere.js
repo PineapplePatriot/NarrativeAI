@@ -57,7 +57,7 @@ window.Atmosphere = (function () {
 
     function update(world) {
         world = world || {};
-        // Until the World tracker says what the weather is, the character's theme does (Bulba's pick, or the
+        // Until the World tracker says what the weather is, the character's theme does (Penafora's pick, or the
         // background's name): a rainy scene opens with rain
         // Weather it doesn't recognise ("cold, still air", "indoors") keeps the theme's; only a clear sky ends it
         const told = weather(world.weather);

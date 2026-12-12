@@ -1,4 +1,4 @@
-"""🥔 Bulba's preset changes: settings first, read first, one language, no stacking; the original kept; changes
+"""🪶 Penafora's preset changes: settings first, read first, one language, no stacking; the original kept; changes
 removed one by one or all at once, settings untouched (mainapp/bulba/doctor.py)."""
 import json
 from types import SimpleNamespace
@@ -60,25 +60,25 @@ class PresetChangeTests(TestCase):
         return p
 
     def test_one_block_of_bulbas_at_a_time(self):
-        self.apply([{"action": "add", "block": "Bulba's fix", "content": "Show what {{char}} feels through what he does."}])
+        self.apply([{"action": "add", "block": "Penafora's fix", "content": "Show what {{char}} feels through what he does."}])
         self.assertIn("rewrite that", self.check([{"action": "add", "block": "Another", "content": "More warmth."}]))
 
     def test_the_original_is_kept_and_changes_come_out(self):
         self.apply([{"action": "append", "block": "Style", "content": "Leave the room in the background."}], "First")
-        self.apply([{"action": "add", "block": "Bulba's fix", "content": "Let {{char}}'s feelings slip through."}], "Second")
+        self.apply([{"action": "add", "block": "Penafora's fix", "content": "Let {{char}}'s feelings slip through."}], "Second")
         data = self.norm()
         self.assertEqual([c["title"] for c in doctor.bulba_changes(data)["changes"]], ["First", "Second"])
         self.assertTrue(doctor.bulba_changes(data)["original"])
-        # their settings change after Bulba's edits: they must survive a rebuild
+        # their settings change after Penafora's edits: they must survive a rebuild
         data["blocks"][1]["content"] = "Write in the first person, present tense."
         new, kept, skipped = doctor.rebuild(data, {0})
         style = next(b for b in new["blocks"] if b["name"] == "Style")["content"]
         self.assertNotIn("Leave the room", style)  # the first change is out
-        self.assertTrue(any(b["name"] == "Bulba's fix" for b in new["blocks"]))  # the second stays
+        self.assertTrue(any(b["name"] == "Penafora's fix" for b in new["blocks"]))  # the second stays
         self.assertIn("first person", next(b for b in new["blocks"] if b["name"] == "Basics")["content"])
         self.assertEqual([e["title"] for e in kept], ["Second"])
         new, kept, _ = doctor.rebuild(data, "all")
-        self.assertFalse(any(b["name"] == "Bulba's fix" for b in new["blocks"]))
+        self.assertFalse(any(b["name"] == "Penafora's fix" for b in new["blocks"]))
         self.assertEqual(kept, [])
 
     def test_no_original_says_so(self):
@@ -86,11 +86,11 @@ class PresetChangeTests(TestCase):
             doctor.rebuild(self.norm(), "all")
 
     def test_the_presets_page_removes_one(self):
-        self.apply([{"action": "add", "block": "Bulba's fix", "content": "Let {{char}}'s feelings slip through."}], "Only")
+        self.apply([{"action": "add", "block": "Penafora's fix", "content": "Let {{char}}'s feelings slip through."}], "Only")
         self.client.force_login(self.user)
         page = self.client.get(reverse("presets")).content.decode()
-        self.assertIn("Bulba's changes", page)
+        self.assertIn("Penafora's changes", page)
         resp = self.client.post(reverse("presets"), json.dumps({"action": "bulba_remove", "id": self.preset.id, "index": 0}),
                                 content_type="application/json").json()
         self.assertEqual(resp["bulba_changes"]["changes"], [])
-        self.assertFalse(any(b["name"] == "Bulba's fix" for b in self.norm()["blocks"]))
+        self.assertFalse(any(b["name"] == "Penafora's fix" for b in self.norm()["blocks"]))

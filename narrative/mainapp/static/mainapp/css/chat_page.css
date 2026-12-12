@@ -1340,7 +1340,7 @@ body.has-you .message.user .message-text .sc { color: var(--you); }
 .hud-pill:hover { border-color: var(--accent-1); }
 .hud-pill.changed, .t-card.changed { border-color: var(--accent-2); background: rgba(16, 185, 129, 0.12); }
 .hud-empty { color: var(--text-muted); font-size: 0.8rem; }
-/* Story systems (meters, story clock, events) Bulba set up: read-only, above the tracker tabs */
+/* Story systems (meters, story clock, events) Penafora set up: read-only, above the tracker tabs */
 .hud-pill.story-pill { border-style: dashed; }
 .story-card { margin: 10px 12px 4px; }
 .story-card .tf.meter { display: grid; grid-template-columns: 1fr 2fr auto; align-items: center; gap: 8px; }
@@ -1597,7 +1597,7 @@ details.thoughts[open] summary::before { content: "▾ "; }
 details.thoughts .thoughts-text { white-space: pre-wrap; font-size: .85rem; opacity: .75; max-height: 320px; overflow: auto; margin-top: 6px; }
 .thinking-note { opacity: .6; font-style: italic; }
 
-/* Bulba inside the chat */
+/* Penafora inside the chat */
 .bulba-drawer { position: fixed; top: 52px; right: 0; bottom: 0; width: min(440px, 100vw); z-index: 60;
     background: #12141f; border-left: 1px solid rgba(148, 163, 184, .2); box-shadow: -12px 0 30px rgba(0, 0, 0, .35); }
 .bulba-drawer[hidden] { display: none; }
@@ -1723,7 +1723,7 @@ details.thoughts .thoughts-text { white-space: pre-wrap; font-size: .85rem; opac
 }
 .character-images-wrapper:has(.standing + .standing:not([style*="none"])) .character-image-container.standing { max-width: 48%; }
 
-/* Bulba's ideas, above the message box */
+/* Penafora's ideas, above the message box */
 .ideas-btn { font-size: 1.05rem; line-height: 1; }
 .magic-btn-container { display: flex; gap: 4px; }
 .ideas-box { margin: 0 0 8px; padding: 10px 12px; border: 1px solid rgba(167, 139, 250, .35); border-radius: 12px;
@@ -1768,7 +1768,7 @@ details.thoughts .thoughts-text { white-space: pre-wrap; font-size: .85rem; opac
         background: transparent; border: none; padding: 0; justify-content: flex-end; }
 }
 
-/* Bulba Watch (mainapp/static/mainapp/js/watch.js): a number on the 🥔 button and a small note */
+/* Penafora Watch (mainapp/static/mainapp/js/watch.js): a number on the 🪶 button and a small note */
 #bulbaBtn { position: relative; }
 .watch-badge { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
     background: #f59e0b; color: #1f2937; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
@@ -1790,7 +1790,7 @@ details.thoughts .thoughts-text { white-space: pre-wrap; font-size: .85rem; opac
 @media (max-width: 640px) { .watch-card { right: 16px; left: 16px; width: auto; bottom: 88px; } }
 @media (max-width: 480px) { .watch-badge { font-size: 11px; } }
 
-/* Bulba's polish under a reply */
+/* Penafora's polish under a reply */
 .polish-line { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-top: 6px; font-size: .8rem; opacity: .8; }
 .polish-line details { flex-basis: 100%; }
 .polish-line summary { cursor: pointer; }
@@ -1800,7 +1800,7 @@ details.thoughts .thoughts-text { white-space: pre-wrap; font-size: .85rem; opac
 .polish-line .link { background: none; border: none; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font-size: inherit; }
 .polish-busy { font-style: italic; }
 
-/* The director's note: Bulba's two ideas, and the note that steered a reply */
+/* The director's note: Penafora's two ideas, and the note that steered a reply */
 .note-ideas { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .note-ideas[hidden] { display: none; }
 .note-idea { text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; cursor: pointer;
@@ -1887,7 +1887,7 @@ body:has(#toolsMenu.show) .watch-card { display: none; }  /* the pen menu wins w
 .theme-check.music-follow { display: block; margin: 0 0 12px; }
 .theme-check.music-follow small { display: block; margin-left: 24px; opacity: .75; }
 
-/* 🧹 Bulba's polish on one reply: only while it fixes some habit (it doubles as the "it's on" sign) */
+/* 🧹 Penafora's polish on one reply: only while it fixes some habit (it doubles as the "it's on" sign) */
 .message-btn.polish-btn { display: none; }
 body.polish-on .message-btn.polish-btn { display: flex; }
 
@@ -2347,7 +2347,7 @@ iframe.html-object { display: block; width: 100%; border: 0; margin: 10px 0; bac
 body.skin-parchment .message-text .thought { color: #6b4a2a; }
 body.skin-lab .message-text .thought { color: #3d5a78; }
 
-/* The taste note: each line can be corrected or left out before Bulba words them */
+/* The taste note: each line can be corrected or left out before Penafora words them */
 .watch-quotes.taste-edit { list-style: none; padding-left: 0; font-style: normal; opacity: 1; display: flex; flex-direction: column; gap: 6px; }
 .watch-quotes.taste-edit li { display: flex; gap: 6px; align-items: flex-start; }
 .watch-quotes.taste-edit textarea { flex: 1; min-width: 0; resize: vertical; font: inherit; font-size: .85rem; line-height: 1.4;
@@ -2355,14 +2355,14 @@ body.skin-lab .message-text .thought { color: #3d5a78; }
 .watch-quotes.taste-edit li.dropped textarea { opacity: .4; text-decoration: line-through; }
 .watch-quotes.taste-edit .watch-x { position: static; flex: none; }
 
-/* The custom tracker before it has fields: say what to track, Bulba proposes them */
+/* The custom tracker before it has fields: say what to track, Penafora proposes them */
 .tr-custom-setup p { margin: 0 0 8px; font-size: .88rem; line-height: 1.45; }
 .tr-custom-setup textarea { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; font-size: .88rem;
     background: rgba(255,255,255,.05); color: inherit; border: 1px solid rgba(167,139,250,.35); border-radius: 8px; padding: 8px 10px; }
 .tr-custom-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 .tr-custom-actions a.tr-btn { text-decoration: none; display: inline-flex; align-items: center; }
 
-/* Custom fields Bulba designed (trackers.js designedField) */
+/* Custom fields Penafora designed (trackers.js designedField) */
 .cf-card { border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); border-radius: 14px; padding: 12px 14px; margin: 4px 0 8px;
     background: color-mix(in srgb, var(--c) 7%, rgba(0,0,0,.25)); }
 .cf-head { display: flex; align-items: center; gap: 8px; }
@@ -2704,3 +2704,38 @@ body.skin-lab .message-text .thought { color: #3d5a78; }
 .tools-menu .dialogue-colors .link-btn { font-size: .78rem; margin-left: 6px; align-self: center; }
 .tools-menu .pen-spend { margin-top: 14px; font-size: .72rem; opacity: .65; }
 .tools-menu .pen-spend + .spending-meter { height: 3px; margin-top: 4px; }
+
+/* 🖼️ The side panel never spills: the name card keeps its place at the top, the picture shrinks to the room left
+   under it (its card shape kept), and a cropped picture keeps the face (top) rather than the middle */
+.character-info-panel { flex-shrink: 0; }
+.character-images-wrapper { flex: 1 1 0; min-height: 0; height: auto; }
+.character-image-container:not(.standing) { height: min(560px, 100%); width: auto; aspect-ratio: 380 / 560; max-width: 100%; }
+@media (max-width: 1200px) { .character-image-container:not(.standing) { height: min(450px, 100%); } }
+.character-image-container:not(.standing) .character-sprite { object-position: center top; }
+
+/* 🎭 The chat persona's pictures (pen menu → who you are in this chat) */
+.persona-pics { display: grid; gap: 6px; margin-top: 4px; }
+.persona-pics[hidden] { display: none; }
+.pp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px 4px; }
+.pp-tile { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: .75rem; color: var(--text-secondary); }
+.pp-pic { width: 52px; height: 68px; border-radius: 10px; overflow: hidden; border: 1px dashed var(--border-color, rgba(255,255,255,.18));
+    display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.03); }
+.pp-tile.round .pp-pic { width: 52px; height: 52px; border-radius: 50%; margin: 8px 0; }
+.pp-pic img { width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+.pp-pic span { font-size: .7rem; opacity: .7; text-align: center; padding: 2px; }
+.pp-tile.busy .pp-pic { animation: ppPulse 1s ease-in-out infinite; }
+@keyframes ppPulse { 50% { opacity: .45; } }
+.pp-btns { display: flex; gap: 2px; }
+.pp-btns button { background: none; border: 1px solid var(--border-color, rgba(255,255,255,.15)); border-radius: 6px; padding: 0 3px;
+    cursor: pointer; font-size: .8rem; color: inherit; }
+.pp-btns button:disabled { opacity: .35; cursor: not-allowed; }
+.pp-note { opacity: .75; }
+.pp-known { display: grid; gap: 6px; max-height: 260px; overflow-y: auto; }
+.pp-known[hidden] { display: none; }
+.pp-known button { display: flex; gap: 8px; align-items: center; text-align: left; background: rgba(255,255,255,.04); color: inherit;
+    border: 1px solid var(--border-color, rgba(255,255,255,.12)); border-radius: 10px; padding: 6px; cursor: pointer; }
+.pp-known button:hover { border-color: var(--accent-1, #a78bfa); }
+.pp-known img, .pp-known .pp-nopic { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; object-position: center top; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.06); }
+.pp-known span { display: flex; flex-direction: column; min-width: 0; font-size: .8rem; }
+.pp-known small { opacity: .8; } .pp-known em { opacity: .6; font-size: .72rem; }

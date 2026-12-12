@@ -1,11 +1,11 @@
 """
-🔎 Cards from the big card sites, found and brought in by Bulba (in any Bulba chat).
+🔎 Cards from the big card sites, found and brought in by Penafora (in any Penafora chat).
 
 - Chub (chub.ai / characterhub.org): search by words (find_card), or a link. A card comes in as its PNG (picture
   and card together) when the site gives one, else as the card's text. Its lorebook comes with it.
 - Janitor AI (janitorai.com): a link only (it has no public search). Many bots hide their definitions: then
-  there's nothing to bring in, and Bulba says so (they can paste the text instead).
-- RisuRealm (realm.risuai.net): its rules ask for downloads from the person's own browser, not a server, so Bulba
+  there's nothing to bring in, and Penafora says so (they can paste the text instead).
+- RisuRealm (realm.risuai.net): its rules ask for downloads from the person's own browser, not a server, so Penafora
   asks them to press Download there and send the file with 📎 (the usual card import).
 
 Adult cards only when mature content is switched on (mainapp/mature.py). One request per search or card, made
@@ -255,7 +255,7 @@ def bring_in(session, where):
     except ValueError as e:
         raise CardSiteError(f"The card didn't read as a character card: {e}")
     p["title"] = f"Character: {character.name} (from {'Chub' if site == 'chub' else 'Janitor'})"
-    p["summary"] = [f"Brought in from {where}. Bulba can suggest changes; nothing else was touched."]
+    p["summary"] = [f"Brought in from {where}. Penafora can suggest changes; nothing else was touched."]
     return character, p
 
 

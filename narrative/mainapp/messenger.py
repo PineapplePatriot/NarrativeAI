@@ -7,7 +7,7 @@ Moments (profile status/stories feed) and Notes & Files.
 Key capabilities:
 - 1-on-1 and multi-character Group Chats (`MessengerThread`), separate from narrative roleplay chats.
 - Separate `Character.messenger_profile` so modernizing a character (Modern AU) or setting a texting
-  scenario never overwrites their main roleplay card. Bulba can draft the Modern AU profile automatically,
+  scenario never overwrites their main roleplay card. Penafora can draft the Modern AU profile automatically,
   and every field is editable by hand.
 - Frankenstein-inspired Texting Preset & safeguards: zero stage directions (`*sighs*`), natural multi-bubble
   bursts, distinct texting fingerprints from each character's Voice & Temperament sections, anti-therapy-speak,
@@ -83,14 +83,14 @@ THEMES = {"classic": "Telegram classic", "forest": "Forest", "rose": "Rose", "se
 REACTIONS = ["❤️", "🔥", "👍", "😂", "😮", "😢", "👀", "🎉", "😡", "🤔"]
 
 BUILT_IN_STICKERS = [
-    {"id": "bulba_wave", "pack": "Bulba & Friends", "name": "Bulba Wave", "emoji": "🥔👋", "label": "Hey there!"},
-    {"id": "bulba_judge", "pack": "Bulba & Friends", "name": "Bulba Judging", "emoji": "🥔😒", "label": "Seriously?"},
-    {"id": "bulba_hype", "pack": "Bulba & Friends", "name": "Bulba Hype", "emoji": "🥔✨", "label": "Let's go!"},
-    {"id": "bulba_tea", "pack": "Bulba & Friends", "name": "Bulba Sipping Tea", "emoji": "🥔☕", "label": "Spill the tea"},
-    {"id": "tomato_splat", "pack": "Bulba & Friends", "name": "Tomato Splat", "emoji": "🍅💥", "label": "SPLAT!"},
-    {"id": "tomato_love", "pack": "Bulba & Friends", "name": "Golden Tomato", "emoji": "🍅💛", "label": "Approved"},
-    {"id": "cat_stare", "pack": "Bulba & Friends", "name": "Midnight Cat", "emoji": "🐈‍⬛👀", "label": "Watching you"},
-    {"id": "coffee_sos", "pack": "Bulba & Friends", "name": "Need Coffee", "emoji": "☕🆘", "label": "Too early"},
+    {"id": "bulba_wave", "pack": "Penafora & Friends", "name": "Penafora Wave", "emoji": "🪶👋", "label": "Hey there!"},
+    {"id": "bulba_judge", "pack": "Penafora & Friends", "name": "Penafora Judging", "emoji": "🪶😒", "label": "Seriously?"},
+    {"id": "bulba_hype", "pack": "Penafora & Friends", "name": "Penafora Hype", "emoji": "🪶✨", "label": "Let's go!"},
+    {"id": "bulba_tea", "pack": "Penafora & Friends", "name": "Penafora Sipping Tea", "emoji": "🪶☕", "label": "Spill the tea"},
+    {"id": "tomato_splat", "pack": "Penafora & Friends", "name": "Tomato Splat", "emoji": "🍅💥", "label": "SPLAT!"},
+    {"id": "tomato_love", "pack": "Penafora & Friends", "name": "Golden Tomato", "emoji": "🍅💛", "label": "Approved"},
+    {"id": "cat_stare", "pack": "Penafora & Friends", "name": "Midnight Cat", "emoji": "🐈‍⬛👀", "label": "Watching you"},
+    {"id": "coffee_sos", "pack": "Penafora & Friends", "name": "Need Coffee", "emoji": "☕🆘", "label": "Too early"},
 ]
 
 # Speaker name colors for group chats (Telegram palette)
@@ -133,7 +133,7 @@ def user_profile(user):
         "stories": [s for s in (raw.get("stories") or []) if isinstance(s, dict)][:30],
         "custom_stickers": [s for s in (raw.get("custom_stickers") or []) if isinstance(s, dict) and s.get("url")][-200:],
         "tz": str(raw.get("tz") or "")[:64],  # 🌍 the browser's time zone
-        "texting_style": str(raw.get("texting_style") or "").strip()[:2000],  # ✍️ how the user texts (Bulba writes like it)
+        "texting_style": str(raw.get("texting_style") or "").strip()[:2000],  # ✍️ how the user texts (Penafora writes like it)
         "notes": [n for n in (raw.get("notes") or []) if isinstance(n, dict)][:100],
         "browser_notifications": bool(raw.get("browser_notifications", False)),
         "in_app_toasts": bool(raw.get("in_app_toasts", True)),
@@ -261,7 +261,7 @@ def char_profile(character):
         "avatar_url": char_avatar(character),
         "stories": [s for s in (raw.get("stories") or []) if isinstance(s, dict)][:30],
         "lore": clean_lore(raw.get("lore")),
-        # ✨ how often they post statuses, as who they are (Bulba sets it; editable): rarely / sometimes / often
+        # ✨ how often they post statuses, as who they are (Penafora sets it; editable): rarely / sometimes / often
         "status_habit": raw.get("status_habit") if raw.get("status_habit") in STATUS_HABITS else "sometimes",
         # 🖼️ when they last changed their own profile picture, and the ones before
         "avatar_changed": float(raw.get("avatar_changed") or 0),
@@ -298,7 +298,7 @@ def lore_block(chars, messages):
     return lorebook.format_for_prompt(lorebook.activate(book, recent)["entries"])
 
 
-LORE_PROMPT = """You are Bulba, writing the worldbook for {char}'s texting setup in a messenger app: short entries the
+LORE_PROMPT = """You are Penafora, writing the worldbook for {char}'s texting setup in a messenger app: short entries the
 chat model reads when they matter (its places, people, groups and recurring terms), so the texts stay consistent.
 
 The setup ({mode}):
@@ -344,7 +344,7 @@ def make_texting_lore(user, character, save=True):
     out = ask_json(user, prompt, need=("lore",), max_tokens=2500, task="summary", temperature=0.5)
     lore = clean_lore(out.get("lore"))
     if not lore:
-        raise ai_client.AIError("Bulba's worldbook came back empty. Try again.")
+        raise ai_client.AIError("Penafora's worldbook came back empty. Try again.")
     if save:
         save_char_profile(character, {"lore": lore})
     return lore
@@ -375,7 +375,7 @@ def _read_json(text):
 
 
 def ask_json(user, prompt, need, max_tokens=1600, task="bulba", temperature=0.6):
-    """One JSON answer from Bulba (or another task's model) for the messenger. Thinking models (Bulba runs on MiMo)
+    """One JSON answer from Penafora (or another task's model) for the messenger. Thinking models (Penafora runs on MiMo)
     get room to think on top of the answer; the answer is read leniently (_read_json); if it still lacks the `need`
     fields, one more try asks for the JSON alone, kept short. Raises AIError in plain words."""
     from mainapp import thinking
@@ -394,19 +394,19 @@ def ask_json(user, prompt, need, max_tokens=1600, task="bulba", temperature=0.6)
         if all(str(data.get(k) or "").strip() for k in need):
             return data
     log.warning("messenger: no usable JSON from %s (%s chars): %r", task, len(last), last[:300])
-    raise ai_client.AIError("Bulba's answer came back cut off or empty twice. Try again in a moment; if it keeps "
+    raise ai_client.AIError("Penafora's answer came back cut off or empty twice. Try again in a moment; if it keeps "
                             "happening, the model may be busy.")
 
 
 def is_set_up(character):
-    """Whether the character has been adapted for texting (Bulba's modernize, or written by hand): a texting persona
-    or texting style of their own. If not, the chat offers Bulba's setup."""
+    """Whether the character has been adapted for texting (Penafora's modernize, or written by hand): a texting persona
+    or texting style of their own. If not, the chat offers Penafora's setup."""
     raw = character.messenger_profile if isinstance(getattr(character, "messenger_profile", None), dict) else {}
     return bool(str(raw.get("modern_persona") or "").strip() or str(raw.get("texting_style") or "").strip())
 
 
 def redraw_setup_look(user, character, outfit=""):
-    """🥔 Bulba's second setup step: the character drawn again for this texting setup (modern clothes, say), from
+    """🪶 Penafora's second setup step: the character drawn again for this texting setup (modern clothes, say), from
     their current pictures so the face stays theirs. The new portrait becomes their messenger picture (neutral and
     avatar) with one waist-up reference of the outfit; the main roleplay card's pictures are left alone.
     Returns (profile, cost)."""
@@ -638,10 +638,10 @@ def character_stickers(character):
 
 
 # ---------------------------------------------------------------------------
-# Bulba Modern AU & Texting Profile Generator
+# Penafora Modern AU & Texting Profile Generator
 # ---------------------------------------------------------------------------
 
-MODERNIZE_PROMPT = """You are Bulba, preparing a character card for NarrativeAI's Telegram-style Messenger app.
+MODERNIZE_PROMPT = """You are Penafora, preparing a character card for NarrativeAI's Telegram-style Messenger app.
 The user wants to text with {char} ({mode_desc}).
 Read {char}'s original roleplay card below and translate who they are into a sharp, specific Messenger profile
 (without losing their temperament, flaws, goals, or how they treat {user}).
@@ -701,7 +701,7 @@ Answer with JSON only:
 }}"""
 
 
-CREATE_MESSENGER_CHAR_PROMPT = """You are Bulba, creating a brand-new Messenger-first character card for NarrativeAI's Telegram-style chat app.
+CREATE_MESSENGER_CHAR_PROMPT = """You are Penafora, creating a brand-new Messenger-first character card for NarrativeAI's Telegram-style chat app.
 The user wants to create a character to text with directly (without needing to write a full traditional roleplay card first).
 
 User's idea / concept:
@@ -736,7 +736,7 @@ Answer with JSON only:
 
 
 def modernize_with_bulba(user, character, mode="modern_au", hint="", save=True):
-    """Ask Bulba's model to draft a Modern AU or Canon texting profile for `character`."""
+    """Ask Penafora's model to draft a Modern AU or Canon texting profile for `character`."""
     from mainapp.cards import user_name
     u_name = user_name(user)
     card_text = card_sections.compose(character.sections) if character.sections else (character.description or "")
@@ -804,7 +804,7 @@ def create_messenger_character_with_bulba(user, idea, name="", mode="modern_au",
     idea_text = str(idea or "").strip()
     name_hint = str(name or "").strip()
     if not idea_text and not name_hint:
-        raise ai_client.AIError("Give Bulba at least a name or a short character idea.")
+        raise ai_client.AIError("Give Penafora at least a name or a short character idea.")
     mode = "modern_au" if mode == "modern_au" else "canon"
     mode_desc = "Modern-day real-world setting" if mode == "modern_au" else "In-world / canon setting"
     prompt = CREATE_MESSENGER_CHAR_PROMPT.format(
@@ -1221,7 +1221,7 @@ def real_time_context(thread, now=None):
 
 
 def group_scenario(user, thread, hint=""):
-    """🥔 A group chat's shared scenario, from its members' texting profiles: how they all know each other and the
+    """🪶 A group chat's shared scenario, from its members' texting profiles: how they all know each other and the
     user, and what's going on as the chat begins. The user's directions are binding. Saved as the chat's scenario."""
     from mainapp.cards import user_name
     u_name = (thread_data(thread).get("persona") or {}).get("name") or user_name(user)
@@ -1231,7 +1231,7 @@ def group_scenario(user, thread, hint=""):
         people.append(f"- {c.name} ({prof['handle']}): {prof['modern_persona'] or c.description[:500]}\n  Their own "
                       f"scenario with {u_name}: {prof['scenario'] or '(none)'}")
     hint = str(hint or "").strip()[:1500]
-    prompt = (f"You are Bulba, setting up a group chat in NarrativeAI's messenger. Members:\n" + "\n".join(people) +
+    prompt = (f"You are Penafora, setting up a group chat in NarrativeAI's messenger. Members:\n" + "\n".join(people) +
               f"\n\nWrite the group chat's shared scenario: why these people and {u_name} are in one group chat, how "
               f"they know each other, and what's going on as the chat begins (3-5 sentences, no 'tonight' anchors). "
               f"Keep each member's own setup true; where two disagree, find what makes both true."
@@ -1383,7 +1383,13 @@ def known_personas(user, limit=40):
         key = (name.lower(), about[:200].lower())
         if name and key not in seen:
             seen.add(key)
-            out.append({"name": name, "description": about, "photo": str((p or {}).get("photo") or ""), "where": where})
+            from mainapp import persona_pictures as PP
+            pics = {m: v for m, v in ((p or {}).get("pictures") or {}).items() if m in PP.MOODS and v} \
+                if isinstance((p or {}).get("pictures"), dict) else {}
+            # 🖼️ a roleplay chat's persona keeps a set of pictures: its neutral one stands for it here
+            photo = str((p or {}).get("photo") or "") or (PP.picture(p, "neutral") if pics else "")
+            out.append({"name": name, "description": about, "photo": photo, "where": where,
+                        "pictures": pics, "avatar": str((p or {}).get("avatar") or "")})
 
     for t in MessengerThread.objects.filter(user=user).order_by("-updated")[:limit]:
         add((t.data or {}).get("persona"), f"Screen chat “{t.title}”")
@@ -2101,7 +2107,7 @@ def continuity_check(user, thread):
 
 
 def watch_notice(messages):
-    """🥔 Bulba Watch for texts (free: no model reads them), on the characters' latest message: a phrase they keep
+    """🪶 Penafora Watch for texts (free: no model reads them), on the characters' latest message: a phrase they keep
     repeating (3 of their recent texts, so short chats count), stage directions, therapy-speak, a wall of text, or
     texts that keep opening the same way. Returns {"message_id", "text", "note"} or None."""
     from mainapp.bulba import watch
@@ -2592,7 +2598,7 @@ DEFAULT_ART_STYLE = ("semi-realistic anime illustration (anime realism), with th
                      "palette of the reference image(s); lively, expressive faces")
 
 
-# 📸 How far a tease photo goes, per chat (the user or Bulba sets it). "Bold" only with mature content switched on.
+# 📸 How far a tease photo goes, per chat (the user or Penafora sets it). "Bold" only with mature content switched on.
 PHOTO_MOODS = {
     "daily": ("📷 Daily", "no tease photos: their photos show what they're up to (their food, the view, their desk, "
                          "a thing they found), not themselves; a selfie only when asked for one"),
@@ -2882,7 +2888,7 @@ def generate_messenger_photo(user, character, description="", kind="casual", thr
             refs = (refs[:4] if len(refs) >= 5 else refs) + [face]
             prompt += (f"\nThe LAST attached picture is an EXPRESSION REFERENCE ONLY ({face_mood}): copy how the face "
                        "moves (eyes, brows, mouth), never its clothes, background or framing.")
-    # 🔍 Bulba checks it (limbs, fingers, the face, who's in it) and it's drawn once more if something's wrong
+    # 🔍 Penafora checks it (limbs, fingers, the face, who's in it) and it's drawn once more if something's wrong
     from mainapp import picture_checks
     img_bytes, cost, _ = picture_checks.draw_checked(
         user, prompt, refs, kind="photo", what=desc_clean[:400],
@@ -3239,7 +3245,7 @@ def one_reference(user, character, slot):
 
 
 def _chat_brief(user, thread, last=20):
-    """(the user's name in this chat, who they are, the recent chat as lines) for Bulba's suggestions."""
+    """(the user's name in this chat, who they are, the recent chat as lines) for Penafora's suggestions."""
     from mainapp.cards import user_name
     data = thread_data(thread)
     persona = data.get("persona") or {}
@@ -3283,7 +3289,7 @@ STYLE_PROMPT = ("Describe only the ART STYLE of this picture, for an image model
 
 
 def style_from_pictures(user, character):
-    """🥔🎨 Their art style in words, read from their texting pictures (the neutral one, else the roleplay one)."""
+    """🪶🎨 Their art style in words, read from their texting pictures (the neutral one, else the roleplay one)."""
     from mainapp.bulba import vision
     prof = char_profile(character)
     item = _read_storage_image(prof.get("neutral_url") or "") or _read_storage_image(getattr(character, "photo_neutral", None))
@@ -3295,13 +3301,13 @@ def style_from_pictures(user, character):
 
 
 def setup_ideas(user, character, mode="modern_au", hint=""):
-    """🥔 Ideas for the first setup step: 3 different directions for bringing them onto a phone (who they are there,
+    """🪶 Ideas for the first setup step: 3 different directions for bringing them onto a phone (who they are there,
     how the user knows them, what's going on), written as directions the user can keep or change."""
     from mainapp.cards import user_name
     me = user_name(user)
     card = card_sections.compose(character.sections) if character.sections else (character.description or "")
     modern = mode == "modern_au"
-    prompt = (f"You are Bulba, helping {me} set up {character.name} for texting in a messenger app"
+    prompt = (f"You are Penafora, helping {me} set up {character.name} for texting in a messenger app"
               + (", in a Modern AU (today's world)" if modern else ", in their own world (with a phone or communicator there)")
               + f".\n\n{character.name}'s card:\n{card[:3000]}\n\nSuggest 3 clearly different directions, each 1-2 "
               "sentences written as {me}'s directions: who " + character.name + " is there" + (" (a modern job that "
@@ -3313,12 +3319,12 @@ def setup_ideas(user, character, mode="modern_au", hint=""):
     out = ask_json(user, prompt, need=("ideas",), max_tokens=900, task="summary", temperature=0.9)
     ideas = [str(x).strip()[:500] for x in (out.get("ideas") or []) if str(x).strip()]
     if not ideas:
-        raise ai_client.AIError("Bulba came back with nothing. Try again.")
+        raise ai_client.AIError("Penafora came back with nothing. Try again.")
     return ideas[:3]
 
 
-def suggest(user, thread, what, hint=""):
-    """🥔 Bulba's ideas when they're stuck: what = "reply" (3 texts they could send), "write" (their draft in `hint`
+def suggest(user, thread, what, hint="", reply_to=None):
+    """🪶 Penafora's ideas when they're stuck: what = "reply" (3 texts they could send), "write" (their draft in `hint`
     made into a proper text, or one from scratch: 2 versions), "my_picture" (3 photos they
     could send) or "their_picture" (a photo to ask a character for, read from the scene). Returns a list of strings."""
     me, who, chat = _chat_brief(user, thread)
@@ -3337,7 +3343,7 @@ def suggest(user, thread, what, hint=""):
     elif what == "write":  # ✍️ write for me: their draft made into a proper text, or one from scratch
         task = ((f"{me} drafted this and wants it made into a proper text, keeping what they mean and how they feel "
                  f"(not adding new ideas): «{hint}». " if hint else
-                 f"{me} wants Bulba to write their next text from scratch: the most natural thing for {me} to send "
+                 f"{me} wants Penafora to write their next text from scratch: the most natural thing for {me} to send "
                  "right now, from the chat, the time and how long it's been. ")
                 + f"Write 2 versions in {me}'s own voice and language, as real texting (it may be split into 2-3 short "
                 "bubbles with line breaks, if that's how they text). Never write for the other characters.")
@@ -3351,7 +3357,7 @@ def suggest(user, thread, what, hint=""):
         task = (f"Suggest 3 people {me} could be in this chat, each fitting what's set up (the scenario, how they "
                 f"know each other, the world {names} live in): each as \"Name — one or two sentences: who they are here "
                 f"and what they're to {names}\". They differ from each other, but every one belongs in this setup.")
-    elif what == "scenario":  # 🥔 a new chat with someone already set up: what this chat is about
+    elif what == "scenario":  # 🪶 a new chat with someone already set up: what this chat is about
         task = (f"Suggest 3 scenarios for this new chat between {me} and {names}: each 1-2 sentences on how they know "
                 f"each other here and what's going on when the texting starts, true to who they are and their world "
                 f"(and to their roleplay history, if there is one). They differ from each other, but none is a stunt.")
@@ -3370,8 +3376,14 @@ def suggest(user, thread, what, hint=""):
         task = (f"{me} wants to ask {names} for a photo. Suggest 3 photos that fit this moment, from what was just "
                 "said and what they'd be doing now: each a concrete one-sentence description of what the photo shows, "
                 "including the camera angle. Vary them (a selfie, their surroundings, something from the chat).")
+    # ↩️ they pressed Reply on one message: the text answers that one, even if newer messages came after it
+    quoted = " ".join(str((reply_to or {}).get("text") or "").split())[:600] if what in ("reply", "write") else ""
+    if quoted:
+        sender = " ".join(str((reply_to or {}).get("sender") or "").split())[:60] or "someone"
+        task += (f" {me} is replying to one particular message, from {sender}: «{quoted}». The text answers THAT "
+                 "message (it shows as a quoted reply), even if newer ones came after it.")
     style = my_style(user, thread_data(thread))
-    prompt = (f"You are Bulba, helping in a messenger chat between {me} and {names}.\n"
+    prompt = (f"You are Penafora, helping in a messenger chat between {me} and {names}.\n"
               + (f"Who {me} is here: {who}\n" if who else "")
               + (f"How {me} texts (follow it): {style}\n" if style and what in ("reply", "write", "status", "bio") else "")
               + f"\nThe chat:\n{chat or '(nothing yet)'}\n\n{task}"
@@ -3381,7 +3393,7 @@ def suggest(user, thread, what, hint=""):
     out = ask_json(user, prompt, need=("ideas",), max_tokens=1600, task="summary", temperature=0.8)
     ideas = [str(x).strip()[:1200 if what == "write" else 400] for x in (out.get("ideas") or []) if str(x).strip()]
     if not ideas:
-        raise ai_client.AIError("Bulba came back with nothing. Try again.")
+        raise ai_client.AIError("Penafora came back with nothing. Try again.")
     return ideas[:2 if what == "write" else 3]
 
 
@@ -4182,7 +4194,7 @@ def serialize_thread_full(thread, user):
         **serialize_thread_summary(thread),
         "lore": screen_lore.describe(thread),
         "messages": delivered(data["messages"]),
-        "watch": (continuity_shown(data) or watch_notice(delivered(data["messages"]))) if _watch_on(user) else None,  # 🥔 Bulba noticed…
+        "watch": (continuity_shown(data) or watch_notice(delivered(data["messages"]))) if _watch_on(user) else None,  # 🪶 Penafora noticed…
         "continuity_due": _watch_on(user) and data["continuity_count"] >= CONTINUITY_EVERY,
         "scene": data["scene"], "places": data["places"], "scene_due": scene_due(data),
         "linked": data["linked"],

@@ -135,8 +135,8 @@ UTILITY_LABELS = {
     "condense": ("Condense a message", "🗜 on a message: the short version the AI reads instead."),
     "director_note": ("Director's note wording", "How a rough wish in the Steer tab is written into a note."),
     "note_ideas": ("Be creative", "The two notes (logical, creative) the Steer tab suggests."),
-    "ideas_player": ("🥔 Ideas, as you", "Three ideas for what you could write next."),
-    "ideas_director": ("🥔 Ideas, directing", "Three ideas for what could happen next, when you direct."),
+    "ideas_player": ("🪶 Ideas, as you", "Three ideas for what you could write next."),
+    "ideas_director": ("🪶 Ideas, directing", "Three ideas for what could happen next, when you direct."),
 }
 JOB_KEYS = tuple(JOB_DEFAULTS)
 

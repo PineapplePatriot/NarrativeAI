@@ -1,5 +1,5 @@
 /* 🌻 The garden, live: a pixel-art plot (192×128 pixels, drawn 4× bigger) with plants that grow and sway,
-   decorations, gardeners who wander about and work, Bulba in the corner (wearing the hat they won), butterflies by
+   decorations, gardeners who wander about and work, Penafora in the corner (wearing the hat they won), butterflies by
    day and fireflies by night. Day and night follow this device's clock.
    The server keeps the truth (mainapp/tomato_garden.py); between visits this page grows the plants itself from
    the rate it was told, and asks again every minute. Reduced motion: everything stands still, redrawn once a second. */
@@ -497,7 +497,7 @@
                           'I could build you a shed. Or a dam. Mostly a dam.', '*chews thoughtfully*'],
         gardener_owl: ['Hoo. Hoo-hoo. (Footnote.)', 'Statistically, strange things grow at night.', 'I have read every book on turnips. Twice.',
                        'Do lower your voice. The moon is thinking.', 'A mutation is merely a plant with ambition.'],
-        gardener_chef: ['Taste. Always taste.', 'A tomato this ripe deserves respect.', 'In my kitchen we said “oui, chef”. Here, “oui, Bulba”.',
+        gardener_chef: ['Taste. Always taste.', 'A tomato this ripe deserves respect.', 'In my kitchen we said “oui, chef”. Here, “oui, Penafora”.',
                         'Salt, love, and a hot pan.', 'Basil goes in last. Last!'],
         visitor_dattore: ['Hm. This wall would be improved by a small reactor.', 'Do not touch the lightning rod. It bites.',
                           'Measure twice, cut once, electrify thrice.', 'Pantaleone calls it “a cottage”. I call it “phase one”.',
@@ -508,7 +508,7 @@
         visitor_corvin: ['Caw. Pardon me. Caw.', 'Anything shiny in the beds? Asking for a friend.', 'Splendid soil. Splendid worms.'],
         visitor_lyuba: ['Too thin, these carrots. Like you.', 'In my day we had beetroot this big.', 'You\'ll come for soup.'],
         visitor_pantaleone: ['Every brick has a receipt. Every receipt has a brick.', 'Is that… a second lightning rod?',
-                             'Lovely. Expensive, but lovely.', 'I am not here. I am auditing.', 'Bulba, stop eating the invoices.'],
+                             'Lovely. Expensive, but lovely.', 'I am not here. I am auditing.', 'Penafora, stop eating the invoices.'],
         bulba: ["I'm not a gardener. I'm a vegetable with opinions.", 'Plant something. I’m bored.', 'Those are my cousins. Be nice.',
                 'The pumpkin is judging you. So am I.', 'Throw tomatoes at slow replies. It waters this place.'],
     };
@@ -1189,7 +1189,7 @@
             } });
         }
         things.sort((a, b) => a.y - b.y).forEach(t => t.f());
-        // Bulba in the corner, in their hat
+        // Penafora in the corner, in their hat
         const blink = moving && (sec % 4.2) < .15;
         const bimg = sprite(blink ? 'bulba_blink' : 'bulba', blink ? ART.bulba_blink : ART.bulba);
         put(bimg, bulba.x, bulba.y);
@@ -1516,7 +1516,7 @@
                 draggable="true" data-item="${k}" title="Drag it onto a patch, or tap it and then a patch">
                 <span class="e" title="${esc((st.decor_effect || {})[k] || '')}">${st.crops[k] ? `<img class="g-ci g-packet" src="/static/img/tomato/seeds/${esc(k)}.png" width="20" height="26" alt="">` : prizePic(k, 26)}</span><span>${esc(st.prizes[k] ? prizeOf(k).name : st.crops[k] ? st.crops[k].name + ' seeds' : k)}</span><b>×${n}</b></button>`).join('')}</div>`
             : '<p class="muted g-small">Empty. Seeds and decorations come from the Sauce-o-Matic.</p>';
-        $('gBasket').insertAdjacentHTML('beforeend', `<p class="muted g-small">${items.length ? (armed ? `Now tap a free patch for the ${esc(prizeOf(armed).name.toLowerCase())}. ` : 'Drag a seed or a decoration onto a patch, or tap it and then a patch. ') : ''}Each tomato you throw at a chat or Bulba waters every plant: ${Math.round(st.water / 60)} minutes of growth.</p>`);
+        $('gBasket').insertAdjacentHTML('beforeend', `<p class="muted g-small">${items.length ? (armed ? `Now tap a free patch for the ${esc(prizeOf(armed).name.toLowerCase())}. ` : 'Drag a seed or a decoration onto a patch, or tap it and then a patch. ') : ''}Each tomato you throw at a chat or Penafora waters every plant: ${Math.round(st.water / 60)} minutes of growth.</p>`);
         // 🛖 The shed: who's at work in this place as a row of faces, who's resting inside the shed, who works elsewhere;
         // tap one for what they do (each gardener helps only the place they work in)
         const shed = st.shed || [], crewHere = here();

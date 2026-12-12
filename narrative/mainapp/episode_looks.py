@@ -204,7 +204,7 @@ MOOD_NOTES_PROMPT = (
 
 
 def write_mood_notes(user, look, moods):
-    """Bulba's line per mood on how this person shows it (a text call). Missing ones only; kept on the look."""
+    """Penafora's line per mood on how this person shows it (a text call). Missing ones only; kept on the look."""
     wanted = [m for m in (clean_mood(x) for x in moods) if m and m != "neutral" and not (look.mood_notes or {}).get(m)]
     if not wanted:
         return
@@ -257,7 +257,7 @@ def _pose_prompt(look, pose, note=""):
 
 def add_poses(user, look, poses, note="", redraw=False):
     """Poses (arms crossed, hand on hip…) as edits of the neutral picture. The arms may move, so instead of the
-    outline check each is checked by Bulba (arms, hands, same person) and drawn once more when wrong; one still wrong
+    outline check each is checked by Penafora (arms, hands, same person) and drawn once more when wrong; one still wrong
     after that is flagged and stays off the stage. Returns (cost, errors)."""
     cost, errors = 0.0, []
     base = _base_image(look)
@@ -281,7 +281,7 @@ def add_poses(user, look, poses, note="", redraw=False):
         _drop(old.get("cut"))
         entry = {"raw": _store(look, pose, data), "cut": "", "pose": True}
         if checked.get("ok") is False:
-            entry["flag"] = "Bulba still sees a problem: " + " ".join(checked.get("issues", [])[:2])
+            entry["flag"] = "Penafora still sees a problem: " + " ".join(checked.get("issues", [])[:2])
         look.moods = {**look.moods, pose: entry}
         look.save(update_fields=["moods", "updated"])
     return cost, errors
@@ -296,7 +296,7 @@ def _restyle_prompt(look, outfit):
     )
 
 
-# ---------- what Bulba sees, and Bulba's check of a drawing ----------
+# ---------- what Penafora sees, and Penafora's check of a drawing ----------
 
 IDENTITY_FIELDS = ("hair", "eyes", "skin", "face", "build", "marks", "art_style")
 IDENTITY_PROMPT = (
@@ -353,7 +353,7 @@ REVIEW_PROMPT = (
 
 
 def review(user, look, refs, drawn):
-    """Bulba's check of a drawn neutral picture against the reference: arms, hands, same person, outfit, background.
+    """Penafora's check of a drawn neutral picture against the reference: arms, hands, same person, outfit, background.
 
     Returns {"ok": True/False/None, "issues": [plain sentences]}; None when the picture couldn't be checked.
     A text call with pictures attached; nothing is redrawn.
@@ -373,10 +373,10 @@ def review(user, look, refs, drawn):
         text = ai_client.complete(user, "bulba", [{"role": "user", "content": content}], model=model,
                                   max_tokens=2500, temperature=0.1)
     except (ValueError, ai_client.AIError):
-        return {"ok": None, "issues": ["Bulba couldn't look at this picture to check it."]}
+        return {"ok": None, "issues": ["Penafora couldn't look at this picture to check it."]}
     raw = messenger._read_json(text or "")
     if not raw:
-        return {"ok": None, "issues": ["Bulba couldn't read this picture to check it."]}
+        return {"ok": None, "issues": ["Penafora couldn't read this picture to check it."]}
     issues = []
     num = lambda v: int(v) if str(v).strip().isdigit() else None
     arms, hands = num(raw.get("arms")), num(raw.get("hands"))
@@ -402,7 +402,7 @@ def review(user, look, refs, drawn):
 
 
 def _checked(user, look, prompt, refs):
-    """A neutral picture: drawn, checked by Bulba against the references, drawn once more if it's wrong."""
+    """A neutral picture: drawn, checked by Penafora against the references, drawn once more if it's wrong."""
     from mainapp import picture_checks
     return picture_checks.draw_checked(user, prompt, refs, checker=lambda drawn: review(user, look, refs, drawn),
                                        draw=lambda p, r: _draw(user, look, p, r))
@@ -444,7 +444,7 @@ def create(user, character, setting, name, outfit, moods=None, model=None, mood_
     if not refs and not from_words:
         raise ai_client.AIError("There's no picture of them to work from yet: add a "
                                 + ("phone portrait" if setting == "modern" else "neutral sprite") + " first.")
-    # A story's side character has no picture yet: the first is drawn from Bulba's description of them, and every
+    # A story's side character has no picture yet: the first is drawn from Penafora's description of them, and every
     # mood after it is an edit of that picture, so they stay the same person from then on.
     seen = identity(user, refs) if refs else written_identity(character)
     look = EpisodeLook.objects.create(author=user, character=character, setting=setting, name=name, outfit=outfit,
@@ -459,7 +459,7 @@ def create(user, character, setting, name, outfit, moods=None, model=None, mood_
     look.review = checked
     look.save(update_fields=["moods", "review"])
     wanted = [m for m in (moods or CORE_MOODS) if clean_mood(m) != "neutral"]
-    add_notes(look, mood_notes)  # Bulba's casting notes first; he writes the rest
+    add_notes(look, mood_notes)  # Penafora's casting notes first; he writes the rest
     write_mood_notes(user, look, wanted)
     more, errors = add_moods(user, look, wanted)
     return look, cost + more, errors
@@ -537,7 +537,7 @@ def save_cut(look, mood, data, body_changed=None):
     _drop(entry.get("cut"))
     kept = {**entry, "cut": _store(look, mood, data, "cut")}
     if not entry.get("pose"):
-        kept.pop("flag", None)  # a pose's flag comes from Bulba's check, not from the cut
+        kept.pop("flag", None)  # a pose's flag comes from Penafora's check, not from the cut
     if mood != "neutral" and not entry.get("pose") and body_changed is not None and body_changed > BODY_CHANGE_LIMIT:
         # A mood is an edit of the face only; a different outline means an arm, hand or pose changed too.
         kept["flag"] = f"The body changed from the neutral picture ({round(body_changed * 100)}% of the outline): " \

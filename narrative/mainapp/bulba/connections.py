@@ -1,12 +1,12 @@
 """
-Bulba and the Connections page: people had trouble finding where to switch models, so Bulba can do it.
+Penafora and the Connections page: people had trouble finding where to switch models, so Penafora can do it.
 
 - read_connections: their connections (name, provider, model; never a key: whether there is one, and its last
   four characters, as the Connections page shows), which connection and model each job uses (the chat, the
   summary, story memory...), and the models the app knows with their price and what they're good at.
 - propose_connection_change, as a card they Apply (Undo puts it back):
   - "use": a job (the chat, or a background one) runs on this connection, with this model;
-  - "new": a new connection that reuses an existing one's key (the key is copied here, on the server; Bulba never
+  - "new": a new connection that reuses an existing one's key (the key is copied here, on the server; Penafora never
     sees it and never asks for one), with another model; it can be used for a job at once;
   - "model": change the model a connection itself uses (everything that runs on it follows).
 A key they don't have yet is entered on the Connections page only, never in a chat.
@@ -190,7 +190,7 @@ def tool_defs(fn, STR):
 
 
 def after_model_change(user):
-    """🔁 What Bulba should offer once the chat's model changed: the same check the chat page makes (is their preset
+    """🔁 What Penafora should offer once the chat's model changed: the same check the chat page makes (is their preset
     made for another model?), said as a next step. "" when the preset fits."""
     from mainapp import preset_upgrade
     try:

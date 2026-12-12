@@ -110,7 +110,7 @@ def convert(data, profile):
     new["extras"] = {**new["extras"], "starter": {"id": starter["id"], "model": starter["model"], "based_on": []}}
     if mature.is_on(data):
         new = mature.set_on(new, True)
-    # 🔁 Bulba's changes to the old preset, made again here (the ones that still fit)
+    # 🔁 Penafora's changes to the old preset, made again here (the ones that still fit)
     from mainapp.bulba import doctor
     new, kept, skipped = doctor.replay_edits(data, new)
     new["extras"]["carried"] = {"kept": [e.get("title") for e in kept], "skipped": [e.get("title") for e in skipped],
@@ -189,7 +189,7 @@ def rebuild(user):
     before_model = (extras.get("starter") or {}).get("model") or (extras.get("original_experience") or {}).get("model", "")
     new, starter = convert(data, profile)
     carried = new["extras"].pop("carried", {})
-    if carried.get("skipped_taste"):  # tastes that lived in a change that didn't fit: Bulba may offer them again
+    if carried.get("skipped_taste"):  # tastes that lived in a change that didn't fit: Penafora may offer them again
         from mainapp.bulba import watch
         watch.mark_taste_in_preset(user, carried["skipped_taste"], undo=True)
     _remember(user, "preset_rebuild_undo", {"id": obj.id, "data": data, "name": obj.name, "carried": carried})
@@ -203,11 +203,11 @@ def rebuild(user):
 
 
 def carried_text(carried):
-    """A sentence on Bulba's changes after a rebuild: kept, and any that no longer fit."""
+    """A sentence on Penafora's changes after a rebuild: kept, and any that no longer fit."""
     kept, skipped = (carried or {}).get("kept") or [], (carried or {}).get("skipped") or []
-    out = f" Bulba's {len(kept)} change{'s' if len(kept) != 1 else ''} came along." if kept else ""
+    out = f" Penafora's {len(kept)} change{'s' if len(kept) != 1 else ''} came along." if kept else ""
     if skipped:
-        out += (" These didn't fit the new preset (ask Bulba to redo them if you want them): "
+        out += (" These didn't fit the new preset (ask Penafora to redo them if you want them): "
                 + "; ".join(t or "a change" for t in skipped) + ".")
     return out
 

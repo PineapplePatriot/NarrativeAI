@@ -1,5 +1,5 @@
 /* The guided tours (the screen darkens and one thing at a time is lit, with a note beside it) and "What's this?"
-   (click anything and Bulba explains it). Texts and steps live in help_text.js; the top bar loads both on every
+   (click anything and Penafora explains it). Texts and steps live in help_text.js; the top bar loads both on every
    signed-in page and sets NA_HELP_CFG. A page with its own tour sets window.NA_PAGE_TOUR = {name, auto}. */
 (function () {
     const HELP = window.NA_HELP;
@@ -169,7 +169,7 @@
         if (act === 'next') show(tour.i + 1);
         else if (act === 'back') show(tour.i - 1);
         else if (act === 'end') end();
-        else if (e.target.closest('.na-route')) end();  // the link itself goes on to Bulba
+        else if (e.target.closest('.na-route')) end();  // the link itself goes on to Penafora
     }
 
     function onKey(e) {
@@ -411,7 +411,7 @@
         } catch (e) { /* storage blocked: tours already show every time */ }
     }
 
-    // One pop-up at a time: cards that open by themselves wait while a tour, a Bulba note or another card is up
+    // One pop-up at a time: cards that open by themselves wait while a tour, a Penafora note or another card is up
     window.NAPopupBusy = () => !!(tour || document.querySelector('.watch-card:not([hidden]), .na-feedback-card, .na-explain'));
     window.NATour = { start, pick, end, reset: resetTours, seen: name => store.get('na-tour-' + name) === 'seen', lang: () => lang,
                       active: () => !!tour,

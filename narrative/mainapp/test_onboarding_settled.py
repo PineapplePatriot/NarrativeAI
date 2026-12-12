@@ -1,4 +1,4 @@
-"""Onboarding fixes (2026-11-29): the setup form's answers stay settled in Bulba's prompt, the first setup makes
+"""Onboarding fixes (2026-11-29): the setup form's answers stay settled in Penafora's prompt, the first setup makes
 only a normal character card, and a promised Apply button that never came gets made."""
 from django.urls import reverse
 

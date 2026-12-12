@@ -1,7 +1,7 @@
 """
-Custom chat looks: a chat page dressed the way they describe it, or like a picture they show Bulba.
+Custom chat looks: a chat page dressed the way they describe it, or like a picture they show Penafora.
 
-Bulba never writes code. It fills a *recipe*: colours, a font from the list below, the shape and outline of the
+Penafora never writes code. It fills a *recipe*: colours, a font from the list below, the shape and outline of the
 bubbles, name tags, a frame for the character's pictures, a background, a texture, a light effect and an
 optional sound. Every value is checked here (colours as #rrggbb, everything else from fixed lists), and the app
 turns the recipe into the page's styles: nothing can break the page or run anything.
@@ -98,7 +98,7 @@ DEFAULTS = {
 }
 
 
-# 👓 Readable whatever Bulba picks: each kind of text against every surface it sits on, at least this contrast
+# 👓 Readable whatever Penafora picks: each kind of text against every surface it sits on, at least this contrast
 # (WCAG: 4.5 for body text, 3 for large text and accents); a colour that falls short is lightened or darkened
 READABLE = {"text": 4.5, "muted": 3.6, "accent": 3.0, "accent2": 3.0}
 SURFACES = ("surface", "bubble_ai", "bubble_user", "page")
@@ -374,7 +374,7 @@ def page_data(recipe):
 
 
 def summary(recipe):
-    """The look in words, for Bulba's proposal card."""
+    """The look in words, for Penafora's proposal card."""
     r = clean(recipe)
     c = r["colors"]
     return [f"“{r['name']}”: a {r['base']} look",
@@ -414,7 +414,7 @@ def merge(old, partial):
 
 
 def guide():
-    """For Bulba: the recipe's choices in a few lines."""
+    """For Penafora: the recipe's choices in a few lines."""
     fonts = "; ".join(f"{k} ({v[3]}; " + ("Cyrillic" if k in CYRILLIC else f"no Cyrillic: Cyrillic letters show in {FONTS[PARTNER[k]][0]}")
                       + ")" for k, v in FONTS.items())
     return (f"fonts: {fonts}. shapes: {', '.join(SHAPES)}. outlines: {', '.join(OUTLINES)}. shadows: {', '.join(SHADOWS)}. "
@@ -439,7 +439,7 @@ READY = {
 READY_LABELS = {"purpl": "💜 Purpl"}
 
 
-# --- The shelf: every look they made (with Bulba, or adjusted by hand), kept on their account
+# --- The shelf: every look they made (with Penafora, or adjusted by hand), kept on their account
 #     (ChatSettings.appearance["looks"]), to wear in any chat or give to another character ---
 SHELF_MAX = 30
 

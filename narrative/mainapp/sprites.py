@@ -1,7 +1,7 @@
 """
 More mood pictures for a character than the nine built in (neutral, happy, sad, angry, surprised, scared, confused,
 calm, scheming): up to MAX_EXTRA more, from SUGGESTED or named by them ("pouting", "battle-ready"). Uploaded on the
-character's page or with Bulba's 📎, or drawn from the neutral picture by the image model like the others.
+character's page or with Penafora's 📎, or drawn from the neutral picture by the image model like the others.
 
 Kept on Character.extra_sprites: {"first": {emotion: file path}, "second": {...}} (the second character of a card
 with two). The emotion check after each reply picks from the built-in moods plus the ones this character has.

@@ -1,4 +1,4 @@
-# Bulba Watch: reading a chat for habits that repeat
+# Penafora Watch: reading a chat for habits that repeat
 
 You read the latest replies of a roleplay chat between a person and an AI character. You are not
 grading them: most replies are fine, and a good reply can still have a slip or two. Your job is to note

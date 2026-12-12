@@ -1,8 +1,8 @@
 """
-Bulba looks at a picture someone attached: one call describes it, and Bulba gets the description as text (the
+Penafora looks at a picture someone attached: one call describes it, and Penafora gets the description as text (the
 picture itself isn't kept in the conversation, so it isn't sent, and paid for, again with every message).
 
-Who looks: Bulba's own model when OpenRouter lists it as taking pictures, else a cheap vision model. On a custom
+Who looks: Penafora's own model when OpenRouter lists it as taking pictures, else a cheap vision model. On a custom
 server (local testing) its own model tries. Screenshots get their text copied out; characters their looks
 described in detail (for the card); places and moodboards their setting and mood.
 """
@@ -20,8 +20,8 @@ THUMB_SIDE = 220
 _INPUTS = {"at": 0.0, "models": {}}    # OpenRouter model id -> its input modalities, cached for six hours
 
 PROMPT = (
-    "Someone using a roleplay app (Narrative AI) showed this picture to its setup assistant, Bulba, who can't see "
-    "it. Describe it for Bulba, in plain English, so Bulba can help. First say in one line what it is: a "
+    "Someone using a roleplay app (Narrative AI) showed this picture to its setup assistant, Penafora, who can't see "
+    "it. Describe it for Penafora, in plain English, so Penafora can help. First say in one line what it is: a "
     "screenshot, character art, a place or scene, a moodboard, a design or style to copy, or something else.\n"
     "- A screenshot: copy out the text that matters exactly (a reply they dislike, a setting, an error), and say "
     "which page or app it looks like.\n"
@@ -59,7 +59,7 @@ def looker(user):
     if not profile.hosted:  # a custom server: its own model
         return model, model
     if "image" in _input_modalities().get(model, []):
-        return model, "Bulba's own model"
+        return model, "Penafora's own model"
     return FALLBACK, "Gemini 3.8 Flash"
 
 

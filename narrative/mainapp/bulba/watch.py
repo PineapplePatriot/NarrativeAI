@@ -1,16 +1,16 @@
 """
-Bulba Watch: Bulba quietly keeps an eye on a chat and speaks up only when something keeps happening.
+Penafora Watch: Penafora quietly keeps an eye on a chat and speaks up only when something keeps happening.
 
 - After every reply, free checks in code: sentences that keep starting the same way, and a phrase repeated
   word for word across recent replies.
-- Every few replies, a cheap model (Bulba's own) reads the latest ones and notes slips it can quote:
+- Every few replies, a cheap model (Penafora's own) reads the latest ones and notes slips it can quote:
   the same sentence starts, metaphors stretched too far, forced callbacks, unearned depth... (the list
   is in data/bulba/watch.md). One slip is nothing; a slip in several of the last few replies is a
-  habit, and that's when the 🥔 gets a badge. It also notes where a slip seems to come from (the model,
+  habit, and that's when the 🪶 gets a badge. It also notes where a slip seems to come from (the model,
   the setup, or the person's own messages) and learns what they like from the replies they rewrite or edit.
 - How long they take to reply, against what's usual for them (worked out here, no AI): much slower
   than usual for a while can mean they're stuck; much faster with very short messages, that the story
-  stopped pulling them in. Either way Bulba offers help.
+  stopped pulling them in. Either way Penafora offers help.
 
 On by default (the "watch" task on the Connections model, which the Extras page switches); each chat can
 turn it off. What it found lives on the chat (Chat.watch); what it learned about the person, on their
@@ -84,7 +84,7 @@ CAUSES = ("model", "setup", "their_messages")
 # Known AI slop, whoever the reader is: rewritten out of new replies by default (fix_known, polish.approved)
 KNOWN_FIX = ("stock_reactions", "vague_emotion", "emotional_annotation", "corrective_contrast", "negated_action", "coy_evasion", "staccato",
              "theme_saturation", "quiet_menace", "absolutes", "epigram", "catchphrase_seed")
-# What each one looks like, in plain words (Bulba's notebook page)
+# What each one looks like, in plain words (Penafora's notebook page)
 ABOUT = {
     "stock_reactions": "Clenching and unclenching hands, opening and closing the mouth, jaw or breath cues repeated as emotional filler. A meaningful physical reaction is fine.",
     "vague_emotion": "Something changes in their eyes, gaze or voice, but the description never specifies what is perceived or contributes to the scene.",
@@ -161,11 +161,11 @@ def user_data(user):
     data.setdefault("taste", [])
     data.setdefault("pace", {"n": 0, "mean": 0.0, "m2": 0.0})
     data.setdefault("fix", [])  # habits they approved for polishing (bulba/polish.py)
-    data.setdefault("taste_in_preset", [])  # taste lines already put into their preset (with Bulba)
-    # How Bulba's polish lands: replies kept, liked or rejected, and the rewrites they rejected (the polisher
+    data.setdefault("taste_in_preset", [])  # taste lines already put into their preset (with Penafora)
+    # How Penafora's polish lands: replies kept, liked or rejected, and the rewrites they rejected (the polisher
     # is shown them as what not to do; see bulba/polish.py)
     data.setdefault("polish", {"kept": 0, "liked": 0, "rejected": 0, "examples": []})
-    # Things they told Bulba they dislike ("other: <name>" -> what it means), fixed and watched like any habit
+    # Things they told Penafora they dislike ("other: <name>" -> what it means), fixed and watched like any habit
     data.setdefault("dislikes", {})
     data.setdefault("model_off", [])  # known habits of their chat model they asked Watch not to look for
     # Habits Watch saw a model itself write (not the setup, not their messages) in LEARN_AFTER chats: learned as
@@ -428,7 +428,7 @@ def due(user, chat_obj, messages):
 # ---------------------------------------------------------------------------
 
 FREE_LABELS = {"same_openings", "repeated_phrase", "leaked_markup", "same_shape", "overlong", "long_thinking"}
-# About the reply as a whole: Bulba's polish can't rewrite these away; the fix belongs in the preset or settings
+# About the reply as a whole: Penafora's polish can't rewrite these away; the fix belongs in the preset or settings
 NO_POLISH = {"same_shape", "overlong", "long_thinking"}
 OVERLONG_WORDS = 450   # a reply this long, and much longer than their messages...
 OVERLONG_TIMES = 5     # ...this many times their usual length
@@ -484,7 +484,7 @@ def raw_snippet(text, phrase):
 
 
 def model_text(message):
-    """What the model wrote: a reply Bulba polished is judged by its original, so a habit Bulba keeps fixing
+    """What the model wrote: a reply Penafora polished is judged by its original, so a habit Penafora keeps fixing
     still shows up here (and can be fixed at the source) instead of looking gone."""
     from mainapp import chats
     rec = chats.polish_of(message)
@@ -780,12 +780,12 @@ def learn_from(user, mine, chat_obj, raised):
             if mine.get("fix_known", True):
                 short = model.split("/")[-1]
                 n["text"] += (f" I've now seen {short} write this in {len(chats)} different chats, so it's one of its "
-                              "own habits: Bulba fixes it in its new replies from now on (undo on Bulba's notebook page).")
+                              "own habits: Penafora fixes it in its new replies from now on (undo on Penafora's notebook page).")
                 n["learned"] = True
     return changed
 
 
-KEEP_OFFER = 2  # new lasting facts before Bulba offers to keep them in the card or lorebook
+KEEP_OFFER = 2  # new lasting facts before Penafora offers to keep them in the card or lorebook
 
 
 def story_notes(data, answer, picked, char_name):
@@ -833,7 +833,7 @@ def story_notes(data, answer, picked, char_name):
     return raised
 
 
-TASTE_OFFER = 3  # learned taste lines not in the preset yet before Bulba offers to put them there
+TASTE_OFFER = 3  # learned taste lines not in the preset yet before Penafora offers to put them there
 
 
 def taste_pending(mine):
@@ -894,13 +894,13 @@ def habits(data, muted, char_name="the character", fixing=()):
             continue
         theirs = sum(e["cause"] == "their_messages" for e in hits) * 2 >= len(hits)
         title = LABELS.get(label, label.replace("other: ", "").capitalize()).replace("{char}", char_name)
-        persisting = label in fixing  # Bulba polishes it away, but the model keeps writing it
+        persisting = label in fixing  # Penafora polishes it away, but the model keeps writing it
         text = f"{title}: in {len(replies)} of the last {len(window)} replies."
         if label == "leaked_markup":
             text = (f"{title}. Models sometimes write their own instructions or tool calls into the story. "
                     "I can find what in your setup invites it and fix it, or tidy such bits out of new replies.")
         if persisting:
-            text = (f"{title}: the model still writes it in {len(replies)} of the last {len(window)} replies; Bulba "
+            text = (f"{title}: the model still writes it in {len(replies)} of the last {len(window)} replies; Penafora "
                     "has been fixing it each time. Fixing it at the source, in your preset, would stop it before "
                     "it's written (and save the polish). Want to look at it?")
         elif theirs:
@@ -917,7 +917,7 @@ def habits(data, muted, char_name="the character", fixing=()):
 
 
 # ---------------------------------------------------------------------------
-# The page and Bulba
+# The page and Penafora
 # ---------------------------------------------------------------------------
 
 def page_state(user, chat_obj):
@@ -933,8 +933,8 @@ def page_state(user, chat_obj):
 
 
 def edit_taste_notice(user, chat_obj, notice_id, lines):
-    """The taste note as they corrected it before sending it to Bulba: `lines` is [{"old", "new"}]; an empty
-    "new" drops that line (from what Bulba learned too), a changed one rewords it everywhere."""
+    """The taste note as they corrected it before sending it to Penafora: `lines` is [{"old", "new"}]; an empty
+    "new" drops that line (from what Penafora learned too), a changed one rewords it everywhere."""
     data = chat_data(chat_obj)
     notice = next((n for n in data["notices"] if n["id"] == notice_id and n["kind"] == "taste"), None)
     if notice is None:
@@ -973,7 +973,7 @@ def set_notice(user, chat_obj, notice_id, status):
             save_user_data(user, mine)
     if status == "stop_fix":  # from a "fixes didn't land" question: stop polishing those habits
         if notice["kind"] != "polish":
-            raise ValueError("That note isn't about Bulba's fixes.")
+            raise ValueError("That note isn't about Penafora's fixes.")
         mine = user_data(user)
         stop = set(notice.get("habits") or mine["fix"])
         mine["fix"] = [h for h in mine["fix"] if h not in stop]
@@ -1008,7 +1008,7 @@ def polish_verdict(user, verdict):
 
 def polish_rejected(user, chat_obj, index, why, rec, habits):
     """They undid, edited or regenerated a polished reply, or pressed 👎: remember the rewrites they turned down
-    and ask right away what to do (rewrite it again, stop fixing those habits, or tell Bulba what's wrong)."""
+    and ask right away what to do (rewrite it again, stop fixing those habits, or tell Penafora what's wrong)."""
     mine = user_data(user)
     stats = mine["polish"]
     stats["rejected"] = stats.get("rejected", 0) + 1
@@ -1022,7 +1022,7 @@ def polish_rejected(user, chat_obj, index, why, rec, habits):
     for n in data["notices"]:  # one question at a time
         if n.get("kind") == "polish" and n["status"] == "new":
             n["status"] = "dismissed"
-    notice = {"id": uuid.uuid4().hex[:10], "kind": "polish", "label": "polish", "title": "Bulba's fixes didn't land?",
+    notice = {"id": uuid.uuid4().hex[:10], "kind": "polish", "label": "polish", "title": "Penafora's fixes didn't land?",
               "text": POLISH_WHY.get(why, "") + " Rewrite it again differently, stop fixing this, or tell me what's wrong?",
               "quotes": [f"{f.get('before', '')} → {f.get('after', '') or '(removed)'}" for f in fixes][:3],
               "index": index, "why": why, "habits": list(habits or []), "fixes": fixes[:8],
@@ -1049,7 +1049,7 @@ def memory(user):
 
 
 def notebook(user):
-    """Bulba's notebook page: everything Watch looks for (the common habits, their chat model's own, theirs),
+    """Penafora's notebook page: everything Watch looks for (the common habits, their chat model's own, theirs),
     what it learned about their taste, and what the whole account has spent."""
     from mainapp import model_profiles
     mine = user_data(user)
@@ -1092,7 +1092,7 @@ DISLIKE_PROMPT = (
 
 
 def word_dislike(user, raw):
-    """Bulba's wording for a dislike in their own words: {"name", "about"} (their words as they are if it fails)."""
+    """Penafora's wording for a dislike in their own words: {"name", "about"} (their words as they are if it fails)."""
     raw = str(raw or "").strip()[:500]
     if not raw:
         raise ValueError("Write what you dislike first, in your own words.")
@@ -1109,7 +1109,7 @@ def word_dislike(user, raw):
 
 
 def add_dislike(user, name, about):
-    """Adds it to the habits Bulba fixes (and Watch looks for). Returns its label."""
+    """Adds it to the habits Penafora fixes (and Watch looks for). Returns its label."""
     name, about = str(name or "").strip().lower()[:40], str(about or "").strip()[:300]
     if not name:
         raise ValueError("Give it a short name.")
@@ -1149,7 +1149,7 @@ def change_memory(user, op, old="", new=""):
             raise ValueError("That one is gone; reload the page.")
         mine["fix"].remove(old)
         mine["dislikes"].pop(old, None)
-    elif op == "mute":  # a built-in habit switched off on Bulba's notebook page: not looked for, not fixed
+    elif op == "mute":  # a built-in habit switched off on Penafora's notebook page: not looked for, not fixed
         if old not in LABELS:
             raise ValueError("That isn't one of the built-in habits.")
         if old not in mine["muted"]:
@@ -1163,7 +1163,7 @@ def change_memory(user, op, old="", new=""):
         mine["fix_known"] = bool(new)
     elif op == "fix_model":
         if new not in ("bulba", "chat"):
-            raise ValueError("Pick Bulba's model or your chat model.")
+            raise ValueError("Pick Penafora's model or your chat model.")
         mine["fix_model"] = new
     else:
         raise ValueError("Unknown change.")
@@ -1184,7 +1184,7 @@ def set_chat_off(chat_obj, off):
 
 
 # ---------------------------------------------------------------------------
-# Bulba in a chat can switch it ("turn Watch off", "not in this chat")
+# Penafora in a chat can switch it ("turn Watch off", "not in this chat")
 # ---------------------------------------------------------------------------
 
 def tool_set_watch(session, args):
@@ -1203,17 +1203,17 @@ def tool_set_watch(session, args):
             set_chat_off(session.chat, False)
         done = "on in all their chats" if on else "off in all their chats; nothing is read or collected"
     state = page_state(session.user, session.chat) if session.chat is not None else None
-    return {"done": f"Bulba Watch is {done}.", "where_else": "Extras page, or the pen menu → This chat"}, (
+    return {"done": f"Penafora Watch is {done}.", "where_else": "Extras page, or the pen menu → This chat"}, (
         [{"type": "watch", "watch": state}] if state else [])
 
 
 def tool_defs(fn, STR):
-    return [fn("set_watch", "Switch Bulba Watch (your quiet reading of replies for habits, and the polish) on or off "
+    return [fn("set_watch", "Switch Penafora Watch (your quiet reading of replies for habits, and the polish) on or off "
                "when they ask: everywhere, or only in this chat. It happens at once, no Apply.",
                {"on": {"type": "boolean"}, "scope": {"type": "string", "enum": ["everywhere", "this_chat"]}},
                ["on", "scope"]),
-            fn("add_dislike", "Add something they dislike in the replies to the habits Bulba fixes in every new reply "
-               "(and Bulba Watch looks for). Word it with them first: a short name and one concrete sentence of what "
+            fn("add_dislike", "Add something they dislike in the replies to the habits Penafora fixes in every new reply "
+               "(and Penafora Watch looks for). Word it with them first: a short name and one concrete sentence of what "
                "to look for, keeping their meaning. Use when they say they hate or keep seeing something.",
                {"name": {"type": "string", "description": "2 to 5 words, lower case"},
                 "about": {"type": "string", "description": "One sentence: what it looks like in a reply"}},
@@ -1226,7 +1226,7 @@ def tool_add_dislike(session, args):
     except ValueError as e:
         return {"error": str(e)}, []
     state = page_state(session.user, session.chat) if session.chat is not None else None
-    return {"added": title_of(label), "note": "New replies get it rewritten (🧹 shows on replies), and Bulba Watch "
+    return {"added": title_of(label), "note": "New replies get it rewritten (🧹 shows on replies), and Penafora Watch "
             "looks for it. They can remove it on the Extras page."}, ([{"type": "watch", "watch": state}] if state else [])
 
 
@@ -1234,7 +1234,7 @@ HANDLERS = {"set_watch": tool_set_watch, "add_dislike": tool_add_dislike}
 
 
 def for_bulba(notice):
-    """What Bulba (in the chat) is told when they open a note."""
+    """What Penafora (in the chat) is told when they open a note."""
     if notice["kind"] == "polish":
         fixes = "\n".join(f"- “{f.get('before')}” → “{f.get('after') or '(removed)'}”" for f in notice.get("fixes") or [])
         return (f"[They turned down your polish on reply {notice.get('index')}: {POLISH_WHY.get(notice.get('why'), '')}\n"
@@ -1246,20 +1246,20 @@ def for_bulba(notice):
     if notice["kind"] == "keeper":
         facts = "\n".join(f"- {f['fact']} (belongs in the {'lorebook' if f['where'] == 'lore' else 'card'})"
                           for f in notice.get("facts") or [])
-        return (f"[Bulba Watch noted new lasting facts from the story:\n{facts}\nThey want them kept. Check the card "
+        return (f"[Penafora Watch noted new lasting facts from the story:\n{facts}\nThey want them kept. Check the card "
                 "(and read_lorebook for world facts); skip anything already there. Then propose the smallest addition: "
                 "propose_card_edit for the character's own facts (add to the right field, keep the rest word for word), "
                 "propose_lore_edit (or propose_lorebook if there's none) for world facts. One short message first.]")
     if notice["kind"] == "continuity":
         found = "\n".join(f"- “{f['quote']}”; actually: {f['actually']}" for f in notice.get("found") or [])
-        return (f"[Bulba Watch noticed a recent reply getting the past wrong (retelling it inaccurately, leaving out "
+        return (f"[Penafora Watch noticed a recent reply getting the past wrong (retelling it inaccurately, leaving out "
                 f"what mattered, or inventing details):\n{found}\nThey opened the note. Check it "
                 "(read_memory, the card, read_lorebook): if the reply is wrong, offer polish_message to correct those "
                 "words; if the summary, pinned note or lore is wrong instead, propose the fix there. If it's not "
                 "really a contradiction (a lie, a change of mind), say so in a line.]")
     if notice["kind"] == "taste":
         lines = "\n".join(f"- {q}" for q in notice.get("quotes") or [])
-        return (f"[Bulba Watch learned these (they checked them on the Extras page):\n{lines}\n"
+        return (f"[Penafora Watch learned these (they checked them on the Extras page):\n{lines}\n"
                 "They want them put to use. Sort each line first, by what it's about:\n"
                 "- How replies are written (length, pace, tone, what to describe): the preset. Read the preset "
                 "outline (and its 'Your taste' block, with read_block), then propose_preset_edit: each line as a plain "
@@ -1273,20 +1273,20 @@ def for_bulba(notice):
                 "card kept as sections).\n"
                 "One short message saying where each goes, then the proposals.]")
     if notice["kind"] == "pace":
-        return (f"[Bulba Watch noticed: {notice['title']}. {notice['text']} They opened the note. Ask lightly how "
+        return (f"[Penafora Watch noticed: {notice['title']}. {notice['text']} They opened the note. Ask lightly how "
                 "it's going (no lecture, they may just be busy) and offer concrete help with offer_choices: ideas "
                 "for what could happen next, a short recap, or writing their next message for them to change.]")
     quotes = "\n".join(f"- “{q}”" for q in notice.get("quotes") or [])
     causes = ", ".join(notice.get("causes") or [])
     if notice.get("persisting"):
-        return (f"[Bulba Watch: {notice['title']} keeps coming back in what the model writes (in "
+        return (f"[Penafora Watch: {notice['title']} keeps coming back in what the model writes (in "
                 f"{notice.get('count')} of the last {notice.get('of')} replies), although you polish it away each "
                 f"time they see it. Examples, as the model wrote them:\n{quotes}\nThey opened the note. In two "
                 "sentences: polishing hides it, but the model hasn't stopped. Offer the fix at the source: a preset "
                 "change (propose_preset_edit, inspect relevant research with find_practice; or the model settings if "
                 "it's a repetition problem). If the polish itself let some through, also offer polish_message on "
                 "the latest replies. Keeping the polish as it is stays a fine answer.]")
-    return (f"[Bulba Watch noticed a habit: {notice['title']} (in {notice.get('count')} of the last "
+    return (f"[Penafora Watch noticed a habit: {notice['title']} (in {notice.get('count')} of the last "
             f"{notice.get('of')} replies). Examples:\n{quotes}\nLikely source: {causes}. They opened the note. "
             "In two or three sentences, show them the habit with one quote and say where it comes from (the "
             "model, the preset or card, or their own messages: if theirs, say it gently and as a shared thing, "

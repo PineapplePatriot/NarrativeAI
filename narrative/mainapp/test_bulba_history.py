@@ -1,4 +1,4 @@
-"""Bulba's history in a shape and size every provider takes, and one retry when a provider turns it away."""
+"""Penafora's history in a shape and size every provider takes, and one retry when a provider turns it away."""
 import json
 from unittest import mock
 

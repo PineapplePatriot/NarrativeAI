@@ -1,4 +1,4 @@
-"""Apply and Undo for Bulba's proposals. Nothing Bulba suggests changes anything until the user applies it."""
+"""Apply and Undo for Penafora's proposals. Nothing Penafora suggests changes anything until the user applies it."""
 from django.utils.text import slugify
 
 from mainapp import presets, starters
@@ -119,7 +119,7 @@ def apply(session, pid):
                 copied, new_wb = variants.copy_from(source, character, data.get("bring") or [])
                 if new_wb:
                     p["undo"]["worldbook"] = new_wb
-        if session.mode == "setup":  # the new character is the one Bulba works on now (not one it looked at before)
+        if session.mode == "setup":  # the new character is the one Penafora works on now (not one it looked at before)
             session.focus = character
         note = f"{character.name} is ready to chat." + (f" Copied from the original: {', '.join(copied)}." if copied else "")
     elif p["kind"] == "outfit":  # 👗 the same character, other pictures
@@ -157,13 +157,13 @@ def apply(session, pid):
             note = tune.apply(session, p)
         except ValueError as e:
             raise ProposalError(str(e))
-    elif p["kind"] in ("preset_edit", "card_edit"):  # from Bulba inside a chat
+    elif p["kind"] in ("preset_edit", "card_edit"):  # from Penafora inside a chat
         from mainapp.bulba import doctor
         try:
             note = doctor.apply(session, p)
         except ValueError as e:
             raise ProposalError(str(e))
-    elif p["kind"] in ("texting_profile", "texting_chat", "texting_look"):  # from Bulba inside the messenger
+    elif p["kind"] in ("texting_profile", "texting_chat", "texting_look"):  # from Penafora inside the messenger
         from mainapp.bulba import texting
         try:
             note = texting.apply(session, p)
@@ -175,7 +175,7 @@ def apply(session, pid):
             note = rules.apply(session, p)
         except ValueError as e:
             raise ProposalError(str(e))
-    elif p["kind"] == "memory_edit":  # the chat's summary or pinned note, from Bulba in a chat
+    elif p["kind"] == "memory_edit":  # the chat's summary or pinned note, from Penafora in a chat
         from mainapp.bulba import memory
         try:
             note = memory.apply(session, p)
@@ -187,7 +187,7 @@ def apply(session, pid):
             note = shelf.apply_switch(session, p)
         except ValueError as e:
             raise ProposalError(str(e))
-    elif p["kind"] in ("message_fix", "auto_fix"):  # Bulba's polish, asked for in a chat
+    elif p["kind"] in ("message_fix", "auto_fix"):  # Penafora's polish, asked for in a chat
         from mainapp.bulba import polish
         try:
             note = polish.apply(session, p)
@@ -248,7 +248,7 @@ def undo(session, pid):
     elif p["kind"] == "character":
         character = Character.objects.filter(author=user, id=before.get("created")).first()
         if character:
-            if session.focus_id == character.id:  # Bulba was working on it: on to nothing in particular
+            if session.focus_id == character.id:  # Penafora was working on it: on to nothing in particular
                 session.focus = None
             for chat in character.chats.all():
                 chats.delete(chat)

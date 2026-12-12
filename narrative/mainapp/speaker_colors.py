@@ -11,7 +11,7 @@ Speech colours. Each character picks one of two ways (kept on the character's th
   model and Write for me use it for {{user}}'s lines.
 - Optional tone marks (theme["speech_tones"]): <plum:whisper>"..."</plum> also changes how the line looks.
 
-New characters set up with Bulba start in story mode; older ones (no "speech" key) stay on the app colour.
+New characters set up with Penafora start in story mode; older ones (no "speech" key) stay on the app colour.
 """
 import re
 

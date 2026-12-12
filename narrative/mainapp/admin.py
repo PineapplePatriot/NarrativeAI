@@ -45,7 +45,7 @@ class CharacterTemplateAdmin(admin.ModelAdmin):
 
 @admin.register(TomatoScore)
 class TomatoScoreAdmin(admin.ModelAdmin):
-    """🍅 Chat + Bulba tomatoes: owners can correct or reset a score here (e.g. one that was faked)."""
+    """🍅 Chat + Penafora tomatoes: owners can correct or reset a score here (e.g. one that was faked)."""
     list_display = ("user", "wild", "on_board", "synced_at")
     list_filter = ("on_board",)
     search_fields = ("user__username",)

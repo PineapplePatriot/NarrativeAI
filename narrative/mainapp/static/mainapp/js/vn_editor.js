@@ -8,7 +8,7 @@
     try {
       const previousBeat = vn().currentBeat()?.id;
       const previousPhone = TG.state.active_thread?.id;
-      vn().notify(action === 'edit_passage' && vn().currentBeat()?.kind !== 'direction' ? 'Bulba is saving the edit and updating continuity…' : 'Working on this episode…');
+      vn().notify(action === 'edit_passage' && vn().currentBeat()?.kind !== 'direction' ? 'Penafora is saving the edit and updating continuity…' : 'Working on this episode…');
       const result = await vn().apiPost({action, ...extra});
       TG.state.vn_scenes = result.vn_scenes;
       vn().lastFinaleEntry = null;
@@ -51,7 +51,7 @@
       value => change('episode_preferences', {write_out: value === 'write_out'})));
     const directions = text(scene.direction, 'Length, pacing, voice or other writing directions');
     directions.dataset.screenField = 'direction';
-    const label = node('label', 'Bulba polish '); const polish = node('input'); polish.type = 'checkbox'; polish.checked = !!scene.polish_enabled; label.append(polish);
+    const label = node('label', 'Penafora polish '); const polish = node('input'); polish.type = 'checkbox'; polish.checked = !!scene.polish_enabled; label.append(polish);
     polish.dataset.screenField = 'polish';
     content.append(directions, label, button('Save directions', () => change('episode_preferences', {direction: directions.value, polish_enabled: polish.checked}), true));
     content.append(button('Save unfinished episode', () => change('park_scene'), true));
@@ -83,7 +83,7 @@
     const original = group[0]?.block_text || group.map(b => b.text).join(' ');
     const edited = text(original);
     edited.dataset.screenField = 'text';
-    body.append(edited, button(current.kind === 'direction' ? 'Save direction' : 'Save edit and refresh continuity with Bulba (uses tokens)', () => change('edit_passage', {beat_id: current.id, text: edited.value}), true));
+    body.append(edited, button(current.kind === 'direction' ? 'Save direction' : 'Save edit and refresh continuity with Penafora (uses tokens)', () => change('edit_passage', {beat_id: current.id, text: edited.value}), true));
     if (current.generated || current.speaker_slug !== 'user' && current.kind !== 'direction') {
       const direction = text('', 'What should change in this take? (optional)');
       direction.dataset.screenField = 'direction';

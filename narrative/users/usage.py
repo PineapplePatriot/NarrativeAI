@@ -79,7 +79,7 @@ def label(key):
 
 
 def slips_by_model(user_ids):
-    """📊 Bulba Watch's slips (the model's own, not the setup's) per 100 replies it read, by the chat model that wrote
+    """📊 Penafora Watch's slips (the model's own, not the setup's) per 100 replies it read, by the chat model that wrote
     them: {model: (slips per 100, replies read)}, the most-read first. Watch must be on for there to be any."""
     from mainapp.models import Chat
     totals = {}
@@ -92,7 +92,7 @@ def slips_by_model(user_ids):
 
 
 def checker_costs(user_ids, since=None):
-    """🧹 What Bulba Watch and polish cost per 100 chat replies (and how often polish is called), from the recorded
+    """🧹 What Penafora Watch and polish cost per 100 chat replies (and how often polish is called), from the recorded
     AI requests: to compare a cheaper checker model with a stronger one."""
     from django.db.models import Count
     from users.models import UsageRecord
@@ -137,7 +137,7 @@ def report(days=None, exclude=("demo",), include_staff=False, week_starts="sunda
     bulba = defaultdict(lambda: {"setup": 0, "finished": 0, "chat": 0, "proposed": 0, "accepted": 0, "asked": 0})
     for user_id, mode, stage, events, proposals, messages in BulbaSession.objects.filter(user_id__in=ids).values_list(
             "user_id", "mode", "stage", "events", "proposals", "messages"):
-        # 🥔 what Bulba offered, what they kept (applied and not undone), and how much they talked to it
+        # 🪶 what Penafora offered, what they kept (applied and not undone), and how much they talked to it
         props = [p for p in proposals or [] if isinstance(p, dict)]
         bulba[user_id]["proposed"] += len(props)
         bulba[user_id]["accepted"] += sum(1 for p in props if p.get("status") == "applied")
@@ -285,21 +285,21 @@ LABELS = {
     "active_last_day": "Active in the last day", "returning_users": "Came back another day",
     "users_who_chatted": "Sent at least one message", "sessions": "Sessions",
     "avg_session_minutes": "Average session (minutes)", "median_session_minutes": "Median session (minutes)",
-    "page_views": "Page views", "messages_sent": "Messages sent", "notes_sent": "Director's notes sent", "finished_bulba_setup": "Finished Bulba's setup",
-    "used_bulba_in_a_chat": "Used Bulba in a chat", "spend_usd": "Spent on AI (USD)",
-    "watch_cost_per_100_replies": "Bulba Watch: cost per 100 replies (USD)",
+    "page_views": "Page views", "messages_sent": "Messages sent", "notes_sent": "Director's notes sent", "finished_bulba_setup": "Finished Penafora's setup",
+    "used_bulba_in_a_chat": "Used Penafora in a chat", "spend_usd": "Spent on AI (USD)",
+    "watch_cost_per_100_replies": "Penafora Watch: cost per 100 replies (USD)",
     "polish_cost_per_100_replies": "Polish: cost per 100 replies (USD)",
     "polish_calls_per_100_replies": "Polish: calls per 100 replies",
-    "bulba_changes_accepted": "Bulba's changes accepted", "bulba_changes_proposed": "Bulba's changes proposed",
-    "messages_to_bulba": "Messages to Bulba",
+    "bulba_changes_accepted": "Penafora's changes accepted", "bulba_changes_proposed": "Penafora's changes proposed",
+    "messages_to_bulba": "Messages to Penafora",
     "filled_feedback_form": "Filled in the feedback form",
 }
 COLUMN_LABELS = {
     "username": "User", "joined": "Joined", "last_seen": "Last seen", "active_days": "Days active",
     "sessions": "Sessions", "minutes": "Minutes", "pages": "Pages", "actions": "Actions", "messages": "Messages", "notes": "Director's notes",
-    "chats": "Chats", "characters": "Characters", "bulba_setup": "Bulba setups", "bulba_finished": "Setups finished",
-    "bulba_chat": "Bulba in chats", "bulba_proposed": "Bulba proposed", "bulba_accepted": "Bulba accepted",
-    "bulba_asked": "Messages to Bulba", "spend": "Spend (USD)", "feedback": "Feedback form",
+    "chats": "Chats", "characters": "Characters", "bulba_setup": "Penafora setups", "bulba_finished": "Setups finished",
+    "bulba_chat": "Penafora in chats", "bulba_proposed": "Penafora proposed", "bulba_accepted": "Penafora accepted",
+    "bulba_asked": "Messages to Penafora", "spend": "Spend (USD)", "feedback": "Feedback form",
 }
 
 COLUMNS = ["username", "joined", "last_seen", "active_days", "sessions", "minutes", "pages", "actions", "messages",

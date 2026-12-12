@@ -789,7 +789,7 @@ try { startTab = localStorage.getItem('presetTab') || 'blocks'; } catch (e) { /*
 renderList(); renderHead(); renderBlocks(); renderUtility(); renderRules(); showTab(startTab);
 
 
-// 🥔 Bulba's changes to this preset: each one can come out (the preset is rebuilt from its original with the rest),
+// 🪶 Penafora's changes to this preset: each one can come out (the preset is rebuilt from its original with the rest),
 // or all at once; their settings stay as they are (mainapp/bulba/doctor.py rebuild)
 (function () {
     const box = $('bulbaChanges');
@@ -814,7 +814,7 @@ renderList(); renderHead(); renderBlocks(); renderUtility(); renderRules(); show
                    'Remove this change? The preset is rebuilt without it; your other changes and settings stay.');
     });
     $('bulbaReset').addEventListener('click', () => run({ action: 'bulba_reset' },
-        'Remove all of Bulba\'s changes and go back to the preset as it was? Your settings stay.'));
+        'Remove all of Penafora\'s changes and go back to the preset as it was? Your settings stay.'));
     const style = document.createElement('style');
     style.textContent = `.bulba-changes { padding-left: 20px; display: flex; flex-direction: column; gap: 10px; }
         .bulba-change-text { white-space: pre-wrap; font-size: 12px; opacity: .8; margin: 4px 0; max-height: 120px; overflow: auto; }`;

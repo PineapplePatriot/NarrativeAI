@@ -5,17 +5,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Quick setup - Narrative AI</title>
-    <link rel="stylesheet" href="{% static 'users/css/welcome.css' %}?v=5">
-    <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=9">
+    <link rel="stylesheet" href="{% static 'users/css/welcome.css' %}?v=6">
+    <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=10">
     <link rel="stylesheet" href="{% static 'css/base.css' %}?v=5">
-    <link rel="stylesheet" href="{% static 'mainapp/css/quick.css' %}?v=10">
+    <link rel="stylesheet" href="{% static 'mainapp/css/quick.css' %}?v=11">
 </head>
 <body class="na-body">
 {% include "partials/topbar.html" with active="bulba" %}
 <main class="welcome extras quick na-page na-narrow">
     <h1 class="na-title">⚡ Quick setup</h1>
     <p class="lead na-sub">A few choices and you're chatting. Each part says what it's for; if you'd rather not
-        decide, press <b>🥔 Let Bulba do it</b> and Bulba handles that part with you, right here.</p>
+        decide, press <b>🪶 Let Penafora do it</b> and Penafora handles that part with you, right here.</p>
 
     <section class="option gist">
         <h2>How roleplay works here, in 20 seconds</h2>
@@ -25,11 +25,11 @@
             <li><b>The writing style</b> (a <i>preset</i>) is the set of rules the AI writes by: length, pace, voice.</li>
             <li>Everything else (memory, trackers, lore) is optional and helps long stories stay consistent.</li>
         </ul>
-        <p class="help">Prefer to be walked through it? <a href="{% url 'bulba' %}?route=full">The full setup with Bulba</a> takes about twenty minutes and tunes everything to your taste.</p>
+        <p class="help">Prefer to be walked through it? <a href="{% url 'bulba' %}?route=full">The full setup with Penafora</a> takes about twenty minutes and tunes everything to your taste.</p>
     </section>
 
     <section class="option" id="qStyle">
-        <div class="q-head"><h2>1. Writing style</h2><button type="button" class="ghost q-bulba" data-ask="Help me choose a writing style for my stories with {{ model_name }}: ask me a couple of questions, then set it up.">🥔 Let Bulba do it</button></div>
+        <div class="q-head"><h2>1. Writing style</h2><button type="button" class="ghost q-bulba" data-ask="Help me choose a writing style for my stories with {{ model_name }}: ask me a couple of questions, then set it up.">🪶 Let Penafora do it</button></div>
         <p class="help">Writing experiences for <b>{{ model_name }}</b>. Change it any time on the Presets page. Now active: <i id="qStyleNow">{{ active_name }}</i>.</p>
         {% if ready %}
         <div class="q-choices">
@@ -43,7 +43,7 @@
                 <span><b>📥 Use my own preset</b><small>A SillyTavern preset (.json), or one exported from here</small></span></label>
         </div>
         {% else %}
-        <p class="help">There's no tested setup for this model yet, so your current preset stays. Bulba can build one with you.</p>
+        <p class="help">There's no tested setup for this model yet, so your current preset stays. Penafora can build one with you.</p>
         <div class="q-choices"><label class="q-choice q-upload"><input type="file" id="qPresetFile" accept=".json,application/json" hidden>
                 <span><b>📥 Use my own preset</b><small>A SillyTavern preset (.json), or one exported from here</small></span></label></div>
         {% endif %}
@@ -55,7 +55,7 @@
             {% for q in questions %}{% include "mainapp/partials/quick_question.html" %}{% endfor %}
         </div>
         <details class="q-story-more">
-            <summary>More about your story <small>(optional: the same questions Bulba's full setup asks)</small></summary>
+            <summary>More about your story <small>(optional: the same questions Penafora's full setup asks)</small></summary>
             <div class="q-basics">
                 {% for q in more_questions %}{% include "mainapp/partials/quick_question.html" %}{% endfor %}
             </div>
@@ -99,7 +99,7 @@
     </section>
 
     <section class="option" id="qCharacter">
-        <div class="q-head"><h2>3. Your character</h2><button type="button" class="ghost q-bulba" data-ask="Help me make a character to talk to: ask me what kind of story I want, then propose the character.">🥔 Let Bulba do it</button></div>
+        <div class="q-head"><h2>3. Your character</h2><button type="button" class="ghost q-bulba" data-ask="Help me make a character to talk to: ask me what kind of story I want, then propose the character.">🪶 Let Penafora do it</button></div>
         <p class="help">Who you'll talk to. Make one, import a card you already have (Chub, SillyTavern…), or pick one below.</p>
         <div class="q-actions">
             <a class="btn secondary" href="{% url 'add_character' %}?next=quick">+ Make a character</a>
@@ -120,7 +120,7 @@
     </section>
 
     <section class="option" id="qPersona">
-        <div class="q-head"><h2>4. You in the story</h2><button type="button" class="ghost q-bulba" data-ask="Help me make my persona: who I am in the story. Go through the seven core elements with me one at a time (name and pronouns, appearance, background and lore, my connection to the characters or the world, core traits, likes and dislikes, temperament), then propose it as sections.">🥔 Let Bulba do it</button></div>
+        <div class="q-head"><h2>4. You in the story</h2><button type="button" class="ghost q-bulba" data-ask="Help me make my persona: who I am in the story. Go through the seven core elements with me one at a time (name and pronouns, appearance, background and lore, my connection to the characters or the world, core traits, likes and dislikes, temperament), then propose it as sections.">🪶 Let Penafora do it</button></div>
         <p class="help">Who the AI talks to. A name is enough; a few words about your look and attitude make replies fit you better. You can leave it empty.</p>
         <label for="personaName">Name</label>
         <input type="text" id="personaName" maxlength="100" value="{{ user.persona_name|default:'' }}" placeholder="e.g. Wren">
@@ -134,38 +134,38 @@
             <div><b>Extras</b>: summaries, story trackers (they keep long, plot-heavy stories consistent), pictures that change with the mood, voices, dice.
                 <p class="q-now" id="qExtrasNow" {% if not status.extras %}hidden{% endif %}>✓ {{ status.extras }}</p></div>
             <span><a class="btn secondary" href="{% url 'users:extras' %}" target="_blank" rel="noopener">Open Extras</a>
-                <button type="button" class="ghost q-bulba" data-ask="Help me pick the extras (summaries, trackers, pictures, dice): explain each in a line and set them up.">🥔 Let Bulba do it</button></span>
+                <button type="button" class="ghost q-bulba" data-ask="Help me pick the extras (summaries, trackers, pictures, dice): explain each in a line and set them up.">🪶 Let Penafora do it</button></span>
         </div>
         <div class="q-extra">
             <div><b>The look</b>: the background, music, your character's dialogue colour, and the weather the chat opens with.
                 <p class="q-now" id="qLookNow" {% if not status.look %}hidden{% endif %}>✓ {{ status.look }}</p></div>
-            <span><button type="button" class="ghost q-bulba" data-ask="Pick a look for my character's chats: a background, music, a dialogue colour and the weather the chat opens with, from what the app has.">🥔 Let Bulba pick it</button></span>
+            <span><button type="button" class="ghost q-bulba" data-ask="Pick a look for my character's chats: a background, music, a dialogue colour and the weather the chat opens with, from what the app has.">🪶 Let Penafora pick it</button></span>
         </div>
         <div class="q-extra">
             <div><b>Worldbook</b>: lore about your world (places, factions, rules) that the AI is reminded of when it comes up.
                 <p class="q-now" id="qWorldbookNow" {% if not status.worldbook %}hidden{% endif %}>✓ <span>{{ status.worldbook }}</span>
                     <a id="qWorldbookLink" href="{{ status.worldbook_url }}" target="_blank" rel="noopener">open</a></p></div>
             <span><a class="btn secondary" href="{% url 'worldbook_create' %}" target="_blank" rel="noopener">Make a worldbook</a>
-                <button type="button" class="ghost q-bulba" data-ask="Help me make a worldbook (lore) for my story: ask me about the world, then propose it.">🥔 Let Bulba do it</button></span>
+                <button type="button" class="ghost q-bulba" data-ask="Help me make a worldbook (lore) for my story: ask me about the world, then propose it.">🪶 Let Penafora do it</button></span>
         </div>
     </details>
 
     <div class="actions">
         <p class="error" id="qError" hidden></p>
-        <p class="q-done-note" id="qDoneNote" hidden>🥔 Bulba's done: you're ready. Your talk with Bulba stays under
-            🥔 Bulba in the menu.</p>
+        <p class="q-done-note" id="qDoneNote" hidden>🪶 Penafora's done: you're ready. Your talk with Penafora stays under
+            🪶 Penafora in the menu.</p>
         <button type="button" id="qStart">Save and start chatting</button>
     </div>
 </main>
 
 <div class="q-drawer" id="qDrawer" hidden>
-    <iframe id="qFrame" title="Bulba"></iframe>
+    <iframe id="qFrame" title="Penafora"></iframe>
 </div>
 
 {{ quick_data|json_script:"quick-data" }}
 <script>const QUICK = { url: "{% url 'quick_setup' %}", bulba: "{% url 'bulba' %}?embed=1", presets: "{% url 'presets' %}" };</script>
-<script src="{% static 'js/costs.js' %}?v=1"></script>
-<script src="{% static 'mainapp/js/quick.js' %}?v=11"></script>
+<script src="{% static 'js/costs.js' %}?v=2"></script>
+<script src="{% static 'mainapp/js/quick.js' %}?v=12"></script>
 <script>window.NA_PAGE_TOUR = {name: 'quick', auto: true};</script>
 </body>
 </html>

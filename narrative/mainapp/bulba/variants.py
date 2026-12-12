@@ -1,7 +1,7 @@
 """🪞 A new card from one they already have (an AU, an older or younger version, another scenario), or an outfit of the
 same character instead.
 
-- read_card: Bulba reads another of their characters without switching to it (work_on_character switches).
+- read_card: Penafora reads another of their characters without switching to it (work_on_character switches).
 - propose_character with based_on + bring: a NEW character written from the old card; on Apply the chosen parts
   are copied over (copy_from). The original is never changed.
 - propose_outfit: the same character, other pictures for an AU or another story (mainapp/outfits.py), picked per chat.

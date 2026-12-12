@@ -1,10 +1,10 @@
-/* 🍅 The tomato: a long wait (a slow reply, a long Bulba turn, a book job) shows a tomato to throw at the screen.
+/* 🍅 The tomato: a long wait (a slow reply, a long Penafora turn, a book job) shows a tomato to throw at the screen.
    Each throw lands on a random spot and splats for a moment. Throw enough and the secret Tomato Pit opens: a page
    for throwing as many as you like, with achievements and skins (colours, vegetables, objects) and a share card.
    Progress is kept on the account (tomatoes/state/): this browser keeps a copy and sends what it threw since the
    last sync every few seconds, so two devices add up instead of overwriting each other.
    Pages say when they're waiting: NATomato.watch(() => isWaiting, 'chat' | 'bulba').
-   Throws from the waiting tomato on a chat or Bulba count twice over: in the total, and "in the wild" (`wild`), which
+   Throws from the waiting tomato on a chat or Penafora count twice over: in the total, and "in the wild" (`wild`), which
    the leaderboard ranks (mainapp/tomatoes.py). The Pit's own field and the splat wall add to the total only. */
 (function () {
     if (window.NATomato) return;
@@ -382,7 +382,7 @@
         data.count++;
         pending.add++;
         if (wild) { data.wild = (data.wild || 0) + 1; pending.add_wild = (pending.add_wild || 0) + 1; }
-        if (wild && lucky) {  // 🌟 a golden splat at a chat or Bulba: a free spin at the Sauce-o-Matic
+        if (wild && lucky) {  // 🌟 a golden splat at a chat or Penafora: a free spin at the Sauce-o-Matic
             pending.add_golden = (pending.add_golden || 0) + 1;
             toast('🌟 A golden tomato!', 'A free spin is waiting at the Sauce-o-Matic in the Tomato Pit.');
             setTimeout(sync, 400);
@@ -434,11 +434,11 @@
     }
 
     // --- The tomato that shows up during a long wait ---
-    const LINES = ['Slow, huh? Throw a tomato.', 'Go on. Nobody is watching.', "Bulba won't take it personally.",
+    const LINES = ['Slow, huh? Throw a tomato.', 'Go on. Nobody is watching.', "Penafora won't take it personally.",
                    'Waiting builds character. Tomatoes help.', 'Express your feedback. Visually.'];
     const watchers = [];
     let waiting = false, waited = 0, idle = 0, btn = null, pitLink = null;
-    let wildWait = false;  // this wait is a chat's or Bulba's: its throws count for the leaderboard
+    let wildWait = false;  // this wait is a chat's or Penafora's: its throws count for the leaderboard
     let resumed = false;   // they came back to a wait that had been going on (resume()): no 10 seconds again
     function showButton() {
         if (btn) { btn.classList.remove('fading'); return; }
@@ -506,7 +506,7 @@
     if (PIT && location.pathname === PIT) fetchState();
     else if (data.count || pending.add) setTimeout(fetchState, 1500);
 
-    // --- 🎰 What they won and wear: Bulba's hat (on every 🥔) and a cursor trail (mainapp/tomato_machine.py) ---
+    // --- 🎰 What they won and wear: Penafora's hat (on every 🪶) and a cursor trail (mainapp/tomato_machine.py) ---
     const TRAILS = { trail_sparkle: ['✨', 'na-tr-sparkle'], trail_ketchup: ['', 'na-tr-ketchup'], trail_leaves: ['🍃', 'na-tr-leaf'],
                      trail_wisp: ['', 'na-tr-wisp'], trail_snow: ['❄', 'na-tr-snow'], trail_notes: ['♪', 'na-tr-notes'],
                      trail_fireflies: ['', 'na-tr-fly'], trail_seeds: ['', 'na-tr-seed'], trail_petals: ['', 'na-tr-petal'] };
@@ -521,7 +521,7 @@
                            html: '<img src="/static/img/tomato/snow_globe.png" alt="">',
                            lines: ['❄️ *swirl swirl*', '❄️ Babbo Natale says buon Natale.', '❄️ It’s snowing on the slow replies.',
                                    '❄️ Shaken, not stirred.', '❄️ The little tomato inside is fine. Probably.'] },
-        // 🐈 ...or someone peeks up from the corner (a cat, Bulba, Sir Corvin): tap them and they hop
+        // 🐈 ...or someone peeks up from the corner (a cat, Penafora, Sir Corvin): tap them and they hop
         companion_cat: { cls: 'na-companion-peek', title: 'Your corner cat', anim: 'hop', html: '<i class="na-pk">🐈</i>',
                          lines: ['🐈 *does not care*', '🐈 Mrrp.', '🐈 *knocks a tomato off the table*', '🐈 *slow blink*', '🐈 It was asleep. Now it is judging you.'] },
         companion_bulba: { cls: 'na-companion-peek', title: 'Bulba, peeking', anim: 'hop', html: '<i class="na-pk">🥔</i>',
@@ -549,7 +549,7 @@
     }
     let companionEl = null;
     function companion(id) {
-        const c = window.parent === window ? COMPANIONS[id] : null;  // not inside an embedded frame (in-chat Bulba)
+        const c = window.parent === window ? COMPANIONS[id] : null;  // not inside an embedded frame (in-chat Penafora)
         if (!c) { if (companionEl) { companionEl.remove(); companionEl = null; } return; }
         if (companionEl && companionEl.dataset.id === id) return;
         if (companionEl) companionEl.remove();

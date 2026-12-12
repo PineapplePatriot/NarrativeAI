@@ -116,7 +116,7 @@ def continuity_update(previous, candidate):
 
 
 def polish_blocks(user, blocks, context, enabled=False):
-    """Use Bulba's approved repairs before splitting; preserve originals and metadata."""
+    """Use Penafora's approved repairs before splitting; preserve originals and metadata."""
     from mainapp.bulba import polish
     habits = polish.approved(user) if enabled else []
     if not habits:
@@ -141,7 +141,7 @@ def polish_blocks(user, blocks, context, enabled=False):
         ], max_tokens=4000, temperature=0, response_format={"type": "json_object"})
         new, fixes = polish.apply_fixes(payload, polish._parse(answer))
     except ai_client.AIError as exc:
-        return blocks, f"Bulba could not polish this turn: {exc}"
+        return blocks, f"Penafora could not polish this turn: {exc}"
     parts = re.split(r"(?m)^§§ (\d+) §§\n", new)
     found = {parts[i]: parts[i + 1].strip() for i in range(1, len(parts) - 1, 2)}
     if not fixes or parts[1::2] != list(fields) or not all(found.values()):

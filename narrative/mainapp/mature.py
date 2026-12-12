@@ -1,5 +1,5 @@
 """
-Mature content (18+), switched in the chat's pen menu: no AI involved (Bulba's own model refuses such requests).
+Mature content (18+), switched in the chat's pen menu: no AI involved (Penafora's own model refuses such requests).
 On: the preset's "Mature content" block is switched on (added if the preset has none) and one line goes in the
 reply reminder right before each reply, where models follow it best: models such as MiMo sometimes refuse adult
 scenes even with the rule at the top. Off: the block is switched off and the line comes out.
@@ -109,7 +109,7 @@ def _adult_modules_off(preset):
 
 
 def keep(user, data):
-    """A preset being made (a starter, Bulba's setup): with mature content on, if they asked for it; without it,
+    """A preset being made (a starter, Penafora's setup): with mature content on, if they asked for it; without it,
     no 18+ module either."""
     return set_on(presets.normalize(data), True) if wanted(user) else _adult_modules_off(presets.normalize(data))
 

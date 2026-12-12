@@ -118,7 +118,7 @@ def tomato_state(request):
         obj.save(update_fields=["appearance"])
         wild = body.get("add_wild")
         if isinstance(wild, int) and not isinstance(wild, bool) and wild > 0:
-            score = tomatoes.add_wild(request.user, min(wild, add))  # chat + Bulba throws are part of the same throws
+            score = tomatoes.add_wild(request.user, min(wild, add))  # chat + Penafora throws are part of the same throws
             golden = body.get("add_golden")
             if isinstance(golden, int) and not isinstance(golden, bool) and golden > 0:
                 if tomato_machine.add_golden(score, min(golden, wild)):  # 🌟 a free spin each
@@ -181,7 +181,7 @@ def tomato_machine_view(request):
 
 @login_required
 def tomato_board(request):
-    """🏆 The leaderboard of chat + Bulba tomatoes. POST {"on_board": true/false} joins or leaves it."""
+    """🏆 The leaderboard of chat + Penafora tomatoes. POST {"on_board": true/false} joins or leaves it."""
     if request.method == "POST":
         try:
             body = json.loads(request.body.decode("utf-8") or "{}")
@@ -268,7 +268,7 @@ def tomato_art_like(request, art_id):
         return JsonResponse({"error": "POST only."}, status=405)
     art = get_object_or_404(TomatoArt, id=art_id, shared=True)
     if art.user_id == request.user.id:
-        return JsonResponse({"error": "No liking your own art. Bulba checked."}, status=400)
+        return JsonResponse({"error": "No liking your own art. Penafora checked."}, status=400)
     if art.likes.filter(id=request.user.id).exists():
         art.likes.remove(request.user)
     else:
@@ -542,7 +542,7 @@ def _write_mine(request, data, character, chat_obj, chat_state, messages, text_r
     written = written.strip()
     if not written:
         why = ("The model used up the reply length thinking. Raise the reply length limit (Samplers) or "
-               "ask Bulba." if thought or message.get("reasoning") else "The model sent back nothing. Try again.")
+               "ask Penafora." if thought or message.get("reasoning") else "The model sent back nothing. Try again.")
         return {"success": False, "error": why, "text": draft, "spending": ai_client.spending(request.user)}
     if more:  # the new part, after what's in the box (a model that repeats the start: only what's new)
         new = written.strip()
@@ -555,7 +555,7 @@ def _write_mine(request, data, character, chat_obj, chat_state, messages, text_r
     if draft and not more and written.strip() == draft.strip():
         return {"success": False, "error": "The model gave your draft back unchanged. Try again, "
                 "or add a word about what you want.", "text": draft, "spending": ai_client.spending(request.user)}
-    # Bulba's polish: the habits they asked to have fixed, in their written-out message too
+    # Penafora's polish: the habits they asked to have fixed, in their written-out message too
     fixed = []
     habits = polish.habits_for_draft(request.user, chat_obj, written, polish.others_before(messages, len(messages), "user"))
     if habits:
@@ -614,11 +614,41 @@ def _history(messages, note_slot=False):
 
 
 def _user_pictured(user, chat_persona):
-    """Their persona pictures show in this chat: they have some, and the chat uses their usual persona."""
-    if not getattr(user, "persona_photo_neutral", None):
-        return False
+    """A picture of them shows in this chat: the chat's own persona has pictures, or the chat uses their usual
+    persona and that has some."""
+    from mainapp import persona_pictures
     own = (chat_persona or {}).get("name")
-    return not own or own == (user.persona_name or "")
+    if own and own != (user.persona_name or ""):
+        return bool(persona_pictures.picture(chat_persona))
+    return bool(getattr(user, "persona_photo_neutral", None))
+
+
+def _user_photo(user, chat_persona, emotion):
+    """Their picture for this mood in this chat (the chat persona's own, else the usual persona's), or None."""
+    from mainapp import persona_pictures
+    own = (chat_persona or {}).get("name")
+    if own and own != (user.persona_name or ""):
+        return persona_pictures.picture(chat_persona, emotion) or None
+    return _photo(user, "persona_photo", emotion) if getattr(user, "persona_photo_neutral", None) else None
+
+
+def _persona_pics_payload(user, chat_persona):
+    """What the page needs after the chat persona or its pictures change: the form's pictures, the side picture
+    and the small one by their messages."""
+    from mainapp import persona_pictures
+    pictured = _user_pictured(user, chat_persona)
+    return {"pics": persona_pictures.public(chat_persona),
+            "photo_user": _user_photo(user, chat_persona, "neutral") if pictured else None,
+            "avatar": _user_avatar(user, chat_persona) or ""}
+
+
+def _user_avatar(user, chat_persona):
+    """The small picture by their messages: the chat persona's, else their account picture."""
+    from mainapp import persona_pictures
+    own = (chat_persona or {}).get("name")
+    if own and own != (user.persona_name or ""):
+        return persona_pictures.avatar(chat_persona) or None
+    return user.photo.url if getattr(user, "photo", None) else None
 
 
 def _photo(character, prefix, emotion):
@@ -803,7 +833,7 @@ def _chat(request, slug):
         return trackers.normalize_state(chat_state["trackers"], trackers.normalize_config(character.tracker_config, game_mode, "milestones" in extra_kinds,
             "keepsakes" in extra_kinds))
 
-    systems = story.systems_of(character)  # Lattice-style story systems Bulba set up for this character
+    systems = story.systems_of(character)  # Lattice-style story systems Penafora set up for this character
 
     def story_state():
         chat_state["story"] = story.state_of(chat_state["story"], systems)
@@ -1030,7 +1060,7 @@ def _chat(request, slug):
                     if messages[index][0] == "assistant" and messages[index][2] != new_text:
                         watch.note_signal(request.user, chat_obj, "edited", messages[index][2], new_text)
                         rec = chats.polish_of(messages[index])
-                        if rec:  # they changed Bulba's polished version: ask what didn't work
+                        if rec:  # they changed Penafora's polished version: ask what didn't work
                             watch.polish_rejected(request.user, chat_obj, index, "edited", rec, rec.get("habits"))
                     messages[index] = chats.set_text(messages[index], new_text)
                     html_objects.remember(chat_state["designs"], new_text, replace=True)  # their edit sets the look
@@ -1236,7 +1266,7 @@ def _chat(request, slug):
             messages[index] = chats.with_audio(message, {"url": url, "text": message[2], "cast": cast})
             save_messages(messages)
             return JsonResponse({"success": True, "url": url, "cast": cast, "spending": ai_client.spending(request.user)})
-        elif action == "ideas":  # Bulba's ideas: what to write next, or (directing) what could happen next
+        elif action == "ideas":  # Penafora's ideas: what to write next, or (directing) what could happen next
             mode = "director" if control.mode_of(presets.normalize(presets.get_active(request.user).data)) == "director" else "player"
             try:
                 ideas = bulba_ideas(request.user, character, messages, mode, persona=chat_state["persona"],
@@ -1244,7 +1274,7 @@ def _chat(request, slug):
             except ai_client.AIError as e:
                 return JsonResponse({"success": False, "error": str(e)})
             return JsonResponse({"success": True, "ideas": ideas, "mode": mode, "spending": ai_client.spending(request.user)})
-        elif action == "polish":  # Bulba's polish on the newest reply (the page asks right after it arrives)
+        elif action == "polish":  # Penafora's polish on the newest reply (the page asks right after it arrives)
             # now: they pressed "Fix this automatically" or 🧹 on a message (any reply, `index`): say why not
             now = bool(data.get("now"))
             again = bool(data.get("again"))  # "Rewrite it again": from the original, avoiding what they turned down
@@ -1278,8 +1308,8 @@ def _chat(request, slug):
             if not fixes or index >= len(messages) or messages[index][0] != "assistant" \
                     or messages[index][2] != original:
                 return JsonResponse({"success": True, "changed": False, "spending": ai_client.spending(request.user),
-                                     "reason": ("Bulba found nothing more to change in that reply." if earlier else
-                                                "Bulba found nothing to change in that reply.") if not fixes
+                                     "reason": ("Penafora found nothing more to change in that reply." if earlier else
+                                                "Penafora found nothing to change in that reply.") if not fixes
                                      else "The reply changed meanwhile; nothing was replaced."})
             habits = polish.habits_of(request.user, fixes)
             rec = (polish.record(earlier["original"], (earlier.get("fixes") or []) + fixes,
@@ -1306,7 +1336,7 @@ def _chat(request, slug):
             watch.polish_rejected(request.user, chat_obj, index, "undid", rec, rec.get("habits"))  # ask what to do
             return JsonResponse({"success": True, "reply": rec["original"],
                                  "watch": watch.page_state(request.user, chat_obj)})
-        elif action == "polish_feedback":  # 👍 / 👎 under "Bulba fixed N things"
+        elif action == "polish_feedback":  # 👍 / 👎 under "Penafora fixed N things"
             try:
                 index = int(data.get("index"))
                 rec = chats.polish_of(messages[index]) if 0 <= index < len(messages) else None
@@ -1323,13 +1353,13 @@ def _chat(request, slug):
             else:
                 watch.polish_rejected(request.user, chat_obj, index, "disliked", rec, rec.get("habits"))
             return JsonResponse({"success": True, "watch": watch.page_state(request.user, chat_obj)})
-        elif action == "watch":  # Bulba Watch reads the latest replies (the page asks after a reply)
+        elif action == "watch":  # Penafora Watch reads the latest replies (the page asks after a reply)
             if watch.due(request.user, chat_obj, messages):
                 writes = control.mode_of(presets.normalize(presets.get_active(request.user).data)) == "write"
                 try:
                     watch.read(request.user, character, chat_obj, messages, writes_for_user=writes)
                 except ai_client.AIError as e:
-                    log.info("Bulba Watch skipped a read: %s", e)
+                    log.info("Penafora Watch skipped a read: %s", e)
             return JsonResponse({"success": True, "watch": watch.page_state(request.user, chat_obj)})
         elif action == "director_mode":  # a "Director mode?" note: switch at once, or undo it
             try:
@@ -1338,13 +1368,13 @@ def _chat(request, slug):
                 return JsonResponse({"success": False, "error": str(e)}, status=400)
             return JsonResponse({"success": True, **_appearance(request.user),
                                  "watch": watch.page_state(request.user, chat_obj)})
-        elif action == "watch_taste":  # the taste note's lines, corrected by them before Bulba words them
+        elif action == "watch_taste":  # the taste note's lines, corrected by them before Penafora words them
             try:
                 watch.edit_taste_notice(request.user, chat_obj, str(data.get("id") or ""), data.get("lines"))
             except ValueError as e:
                 return JsonResponse({"success": False, "error": str(e)}, status=400)
             return JsonResponse({"success": True})
-        elif action == "watch_note":  # a note: dismissed, "I don't mind this", or opened with Bulba
+        elif action == "watch_note":  # a note: dismissed, "I don't mind this", or opened with Penafora
             if data.get("status") not in ("dismissed", "muted", "opened", "fix", "stop_fix"):
                 return JsonResponse({"success": False, "error": "Unknown choice."}, status=400)
             try:
@@ -1498,13 +1528,13 @@ def _chat(request, slug):
         elif action == "ai_saw":  # the pen menu's "What the AI saw": summary, pinned note, trackers, lore
             from .bulba import memory
             return JsonResponse({"success": True, **memory.what_the_ai_saw(chat_obj)})
-        elif action == "note_ideas":  # "Be creative": Bulba writes two director's notes, a logical one and a bold one
+        elif action == "note_ideas":  # "Be creative": Penafora writes two director's notes, a logical one and a bold one
             try:
                 ideas = note_ideas(request.user, character, messages, _story_text(request.user, chat_state, len(messages)), chat_state["persona"])
             except ai_client.AIError as e:
                 return JsonResponse({"success": False, "error": str(e)})
             return JsonResponse({"success": True, **ideas, "spending": ai_client.spending(request.user)})
-        elif action == "word_note":  # Bulba turns a rough wish into a clear director's note
+        elif action == "word_note":  # Penafora turns a rough wish into a clear director's note
             try:
                 note = word_note(request.user, character, messages, str(data.get("text") or ""),
                                  rewrite=bool(data.get("rewrite")), persona=chat_state["persona"])
@@ -2057,27 +2087,89 @@ def _chat(request, slug):
                                  "polish_due": False})  # the new part is cleaned already; the rest stays
         elif action == "chat_persona":  # who the user is in this chat only; empty name = their usual persona
             name = str(data.get("name") or "").strip()[:100]
-            chat_state["persona"] = ({"name": name, "description": str(data.get("description") or "").strip()[:8000]}
+            kept = {k: v for k, v in chat_state["persona"].items() if k in ("pictures", "avatar", "photo")}  # 🎭 its pictures stay
+            chat_state["persona"] = ({**kept, "name": name, "description": str(data.get("description") or "").strip()[:8000]}
                                      if name else {})
             save_messages(messages)
             return JsonResponse({"success": True, "persona": chat_state["persona"],
-                                 "name": prompt_names(request.user, character, chat_state["persona"])["user"]})
+                                 "name": prompt_names(request.user, character, chat_state["persona"])["user"],
+                                 **_persona_pics_payload(request.user, chat_state["persona"])})
+        elif action == "persona_picture_set":  # 🎭 a picture for this chat's persona: uploaded, made, or taken away
+            from mainapp import persona_pictures as PP
+            if not PP.own(chat_state["persona"]):
+                return JsonResponse({"success": False, "error": "Save a name for who you are in this chat first."}, status=400)
+            slot = data.get("slot")
+            if slot not in (*PP.MOODS, "avatar"):
+                return JsonResponse({"success": False, "error": "Which picture?"}, status=400)
+            cost = None
+            try:
+                if data.get("remove"):
+                    path = ""
+                elif data.get("upload"):  # a data URL from the page
+                    import base64
+                    raw = str(data.get("upload"))
+                    try:
+                        blob = base64.b64decode(raw.split(",", 1)[1] if raw.startswith("data:") else raw, validate=False)
+                    except (ValueError, IndexError):
+                        raise ValueError("That file isn't a picture.")
+                    PP.check_picture(blob)
+                    path = PP.store(request.user, blob)
+                else:  # ✨ made by the image model: neutral from the words, the rest from the neutral picture
+                    path, cost = PP.make(request.user, chat_state["persona"], slot, data.get("hint") or "", data.get("note") or "")
+            except ValueError as e:
+                return JsonResponse({"success": False, "error": str(e)}, status=400)
+            except ai_client.AIError as e:
+                return JsonResponse({"success": False, "error": str(e)}, status=502)
+            chat_state["persona"] = PP.put(chat_state["persona"], slot, path)
+            if slot == "neutral" and not path:
+                chat_state["persona"].pop("photo", None)
+            save_messages(messages)
+            return JsonResponse({"success": True, "persona": chat_state["persona"], "cost": cost,
+                                 **_persona_pics_payload(request.user, chat_state["persona"])})
+        elif action == "known_personas":  # 🎭 someone they've played (here, on the Screen, in stories), to be again
+            from mainapp import messenger as M
+            mine = (chat_state["persona"].get("name") or "").lower()
+            return JsonResponse({"success": True, "personas": [
+                {k: p[k] for k in ("name", "description", "photo", "where")}
+                for p in M.known_personas(request.user) if p["name"].lower() != mine]})
+        elif action == "persona_use_known":  # 🎭 …with their pictures (copies), found again on the server by name and words
+            from mainapp import messenger as M, persona_pictures as PP
+            name, about = str(data.get("name") or "").strip(), str(data.get("description") or "").strip()
+            known = next((p for p in M.known_personas(request.user)
+                          if p["name"] == name[:80] and p["description"] == about[:2000]), None)
+            if not known:
+                return JsonResponse({"success": False, "error": "That persona isn't one of yours any more."}, status=400)
+            chat_state["persona"] = PP.from_known(request.user, {"name": known["name"], "description": known["description"]}, known)
+            save_messages(messages)
+            return JsonResponse({"success": True, "persona": chat_state["persona"],
+                                 "name": prompt_names(request.user, character, chat_state["persona"])["user"],
+                                 **_persona_pics_payload(request.user, chat_state["persona"])})
+        elif action == "persona_to_story":  # 🎭 new chats with this card start as this persona (pictures and all)
+            from mainapp import persona_pictures as PP
+            if not PP.own(chat_state["persona"]):
+                return JsonResponse({"success": False, "error": "Save a name for who you are in this chat first."}, status=400)
+            character.theme = {**(character.theme or {}), "story_persona": dict(chat_state["persona"])}
+            character.save(update_fields=["theme"])
+            return JsonResponse({"success": True})
         elif action == "persona_to_account":  # this chat's persona becomes their usual one (the profile's)
             name = str(data.get("name") or "").strip()[:100]
             if not name:
                 return JsonResponse({"success": False, "error": "Give the persona a name first."}, status=400)
+            from mainapp import persona_pictures as PP
+            moved = PP.to_account(request.user, chat_state["persona"])  # 🖼️ its pictures come along (copies)
             request.user.persona_name = name
             request.user.persona_description = str(data.get("description") or "").strip()[:8000]
             request.user.save(update_fields=["persona_name", "persona_description"])
             chat_state["persona"] = {}  # the chat now follows the usual persona, which is this one
             save_messages(messages)
-            return JsonResponse({"success": True, "persona": {}, "name": name})
+            return JsonResponse({"success": True, "persona": {}, "name": name, "pictures_moved": bool(moved),
+                                 **_persona_pics_payload(request.user, {})})
         elif action == "appearance" and "layout" in data:  # chat bubbles or chapters
             try:
                 set_layout(request.user, data.get("layout"))
             except ValueError as e:
                 return JsonResponse({"success": False, "error": str(e)}, status=400)
-            if data.get("layout") == "book":  # the look without director mode: Bulba offers the rest
+            if data.get("layout") == "book":  # the look without director mode: Penafora offers the rest
                 watch.offer_director_for_book(request.user, chat_obj)
             return JsonResponse({"success": True, **_appearance(request.user),
                                  "watch": watch.page_state(request.user, chat_obj)})
@@ -2191,7 +2283,7 @@ def _chat(request, slug):
                     watch.on_user_message(request.user, chat_obj, user_message)  # their reply pace
                 if note:
                     messages.append(chats.as_note(("user", datetime.now().strftime("%H:%M"), note, "neutral", 1)))
-                if action == "chat":  # steering more than playing? Bulba offers director mode
+                if action == "chat":  # steering more than playing? Penafora offers director mode
                     watch.note_steering(request.user, chat_obj, "note" if guidance.strip() else "play")
 
                 lore_report = None
@@ -2393,7 +2485,7 @@ def _chat(request, slug):
                     photo_url = _photo(character, "photo", emotion_char_1)
                     photo_second = (_photo(character, "photo_second", emotion_char_2)
                                     if (character.is_mult or char_count >= 2) else None)
-                    photo_user = _photo(request.user, "persona_photo", emotion_user) if pictured_user else None
+                    photo_user = _user_photo(request.user, chat_state["persona"], emotion_user) if pictured_user else None
                     html_objects.remember(chat_state["designs"], reply)  # the first look of each kind of object
 
                     save_messages(messages)
@@ -2435,7 +2527,7 @@ def _chat(request, slug):
                         "trackers_due": trackers_due,
                         "relations_due": relations.settings_of(request.user)["scope"] != "off",
                         "music_due": music_due(),  # the music follows the scene: the page asks for a pick
-                        "watch_due": watch.due(request.user, chat_obj, messages),  # Bulba Watch reads, in the background
+                        "watch_due": watch.due(request.user, chat_obj, messages),  # Penafora Watch reads, in the background
                         "polish_due": polish.due(request.user, chat_obj, messages),  # the page asks for the polish next
                         "watch": watch.page_state(request.user, chat_obj),
                         "context_dropped": context_dropped,
@@ -2573,16 +2665,13 @@ def _chat(request, slug):
         photo_second = None
     # Their own picture (persona), in the mood of the last exchange
     emo_user = last_emotion_str.split("|")[2] if last_emotion_str.count("|") >= 2 else "neutral"
-    photo_user = (_photo(request.user, "persona_photo", emo_user if emo_user in SPRITE_EMOTIONS else "neutral")
+    photo_user = (_user_photo(request.user, chat_state["persona"], emo_user if emo_user in SPRITE_EMOTIONS else "neutral")
                   if _user_pictured(request.user, chat_state["persona"]) else None)
-
-    user_avatar = None
-    if hasattr(request.user, 'photo') and request.user.photo:
-        user_avatar = request.user.photo.url
+    user_avatar = _user_avatar(request.user, chat_state["persona"])  # 🎭 the chat persona's own, if it has one
 
     sync_game_trackers(messages)
     reading = translation.reading_language(request.user)  # profile → Story language: replies shown translated
-    from mainapp import outfits as outfits_mod
+    from mainapp import outfits as outfits_mod, persona_pictures as persona_pictures_mod
     context = {
         # The template shows the version on screen, and its thoughts (if the model sent any)
         "messages": [(m[0], m[1], _shown(m, reading), m[3], m[4]) + (chats.reasoning_of(m),
@@ -2633,6 +2722,9 @@ def _chat(request, slug):
                       if r["enabled"] and r["mode"] == "display"],
             "names": prompt_names(request.user, character, chat_state["persona"])},
         "chat_persona": chat_state["persona"],
+        "chat_persona_pics": persona_pictures_mod.public(chat_state["persona"]),
+        "story_persona_is_this": bool(chat_state["persona"].get("name")) and
+                                 ((character.theme or {}).get("story_persona") or {}).get("name") == chat_state["persona"].get("name"),
         "usual_persona": {"name": getattr(request.user, "persona_name", "") or "",
                           "description": getattr(request.user, "persona_description", "") or ""},
         "character": character,
@@ -2757,13 +2849,13 @@ NOTE_IDEAS_PROMPT = ("You help someone direct their roleplay with an AI. Read th
 
 
 def bulba_quick(user, messages, max_tokens=1500, **params):
-    """A small call on Bulba's model. That model thinks before it answers, and the thinking counts toward
+    """A small call on Penafora's model. That model thinks before it answers, and the thinking counts toward
     max_tokens: a tight limit can leave the answer empty. So the limit has room, and an empty answer gets one
     retry with more room and without response_format (some providers return nothing in JSON mode)."""
     text = ai_client.complete(user, "bulba", messages, max_tokens=max_tokens, **params)
     if (text or "").strip():
         return text
-    log.warning("Bulba's model sent an empty answer (max_tokens=%s); retrying once", max_tokens)
+    log.warning("Penafora's model sent an empty answer (max_tokens=%s); retrying once", max_tokens)
     params.pop("response_format", None)
     return ai_client.complete(user, "bulba", messages, max_tokens=max_tokens * 2, **params) or ""
 
@@ -2781,7 +2873,7 @@ def _note_fields(text):
 
 
 def note_ideas(user, character, messages, summary="", persona=None):
-    """Two director's notes written from scratch (one small call on the Bulba model)."""
+    """Two director's notes written from scratch (one small call on the Penafora model)."""
     names = prompt_names(user, character, persona)
     recent = [m for m in messages if m[0] in ("user", "assistant")][-6:]
     if not recent:
@@ -2796,7 +2888,7 @@ def note_ideas(user, character, messages, summary="", persona=None):
     ideas = _note_fields(text)
     if not any(ideas.values()):
         log.warning("Be creative: no notes in the answer: %r", (text or "")[:300])
-        raise ai_client.AIError("Bulba couldn't come up with anything this time. Try again.")
+        raise ai_client.AIError("Penafora couldn't come up with anything this time. Try again.")
     return ideas
 
 
@@ -2842,7 +2934,7 @@ def ideas_voice(user, messages, names):
 
 
 def bulba_ideas(user, character, messages, mode, persona=None, summary=""):
-    """Three ideas for what to write next ("player") or what could happen next ("director"), on Bulba's model."""
+    """Three ideas for what to write next ("player") or what could happen next ("director"), on Penafora's model."""
     names = prompt_names(user, character, persona)
     recent = [m for m in messages if m[0] in ("user", "assistant")][-8:]
     transcript = "\n\n".join(f"{names['user'] if m[0] == 'user' else character.name}: {html_objects.shrink(m[2])[:1500]}" for m in recent)
@@ -2862,12 +2954,12 @@ def bulba_ideas(user, character, messages, mode, persona=None, summary=""):
         ideas = []
     ideas = [str(i).strip()[:400] for i in ideas if str(i).strip()][:3]
     if not ideas:
-        raise ai_client.AIError("Bulba came up empty. Try again.")
+        raise ai_client.AIError("Penafora came up empty. Try again.")
     return ideas
 
 
 def word_note(user, character, messages, wish, rewrite=False, persona=None):
-    """Bulba's quick help with a director's note (one small call on the Bulba model)."""
+    """Penafora's quick help with a director's note (one small call on the Penafora model)."""
     wish = wish.strip()[:1000]
     if not wish:
         raise ai_client.AIError("Write what you'd like first, in your own words.")
@@ -2883,7 +2975,7 @@ def word_note(user, character, messages, wish, rewrite=False, persona=None):
         temperature=0.4)
     text = (text or "").strip().strip('"')
     if not text:
-        raise ai_client.AIError("Bulba couldn't word it this time. Try again.")
+        raise ai_client.AIError("Penafora couldn't word it this time. Try again.")
     return text
 
 
@@ -2998,7 +3090,7 @@ def _persona_hint(user, chat_persona):
 
 def _forms_hint(user, character):
     """The worldbook URL, once per account: the character's worldbook is in a language that changes words
-    (Ukrainian, Polish...), so "🥔 Add word forms" can catch the forms that change inside a word."""
+    (Ukrainian, Polish...), so "🪶 Add word forms" can catch the forms that change inside a word."""
     obj = ChatSettings.objects.filter(author=user).first()
     if obj and (obj.appearance or {}).get("forms_hint_seen"):
         return ""
@@ -3103,7 +3195,7 @@ def build_chat_request(user, chat_obj, preset=None, character=None, drop_last_re
                        tail=(), model=None):
     """
     The request a chat would send for its next AI reply (or, with drop_last_reply, to re-answer the last user
-    message), optionally with another preset or an edited character. Used by Bulba to rewrite a reply with a
+    message), optionally with another preset or an edited character. Used by Penafora to rewrite a reply with a
     proposed change. `tail`: extra turns after the chat (an impersonation request). Returns presets.assemble()'s result.
     """
     character = character or chat_obj.character
@@ -3228,7 +3320,7 @@ def preset_list(request):
         elif action == "duplicate":
             obj = Preset.objects.create(user=request.user, data=obj.data,
                                         name=presets.unique_name(request.user, f"{obj.name} copy"))
-        elif action in ("bulba_remove", "bulba_reset"):  # 🥔 Bulba's changes: one out, or back to the original
+        elif action in ("bulba_remove", "bulba_reset"):  # 🪶 Penafora's changes: one out, or back to the original
             from mainapp.bulba import doctor
             try:
                 drop = "all" if action == "bulba_reset" else {int(data.get("index"))}
@@ -3484,7 +3576,7 @@ def word_forms(user, book):
     try:
         forms = json.loads(match.group(0)).get("forms", {}) if match else {}
     except (ValueError, AttributeError):
-        raise ai_client.AIError("Bulba's answer wasn't readable. Try again.")
+        raise ai_client.AIError("Penafora's answer wasn't readable. Try again.")
     out = {}
     for e in entries:
         keys = asked.get(str(e["uid"]), [])
@@ -3501,7 +3593,7 @@ def word_forms(user, book):
     return out
 
 
-# 🥔 Word forms and Expand run in the background when the page asks. While one runs, the cache knows; a finished
+# 🪶 Word forms and Expand run in the background when the page asks. While one runs, the cache knows; a finished
 # one is saved with their settings (it survives restarts) and waits until they add it or dismiss it.
 BOOK_JOB_SECONDS = 3600  # how long a running job may take before it counts as lost
 
@@ -3582,7 +3674,7 @@ def _book_request(request, slug):
 
 @login_required
 def worldbook_forms(request, slug):
-    """🥔 Add word forms: Bulba's suggestions for the editor to show; nothing is saved here."""
+    """🪶 Add word forms: Penafora's suggestions for the editor to show; nothing is saved here."""
     data, error = _book_request(request, slug)
     if error:
         return error
@@ -3603,7 +3695,7 @@ def worldbook_forms(request, slug):
 
 @login_required
 def worldbook_expand(request, slug):
-    """🥔 Expand: more keywords, more lore, missing entries (the whole book, or one entry); nothing is saved here."""
+    """🪶 Expand: more keywords, more lore, missing entries (the whole book, or one entry); nothing is saved here."""
     from mainapp.bulba import expand
     data, error = _book_request(request, slug)
     if error:
@@ -3806,7 +3898,7 @@ def character_rule(request, slug):
 @login_required
 def character_sections(request, slug):
     """The card as sections (mainapp/card_sections.py): read, save, sort an old card into sections ("Upgrade
-    this card"), let Bulba fill the empty ones, write the appearance from the picture, or go back to one box."""
+    this card"), let Penafora fill the empty ones, write the appearance from the picture, or go back to one box."""
     from mainapp import card_sections
     character = get_object_or_404(Character, slug=slug, author=request.user)
     if request.method == "GET":
@@ -3867,7 +3959,7 @@ def character_sections(request, slug):
     except ai_client.AIError as e:
         return JsonResponse({"error": str(e)}, status=502)
     except ValueError as e:
-        return JsonResponse({"error": str(e) or "Bulba's answer didn't make sense. Try again."}, status=502)
+        return JsonResponse({"error": str(e) or "Penafora's answer didn't make sense. Try again."}, status=502)
     return JsonResponse({"error": "Unknown action."}, status=400)
 
 
@@ -4105,7 +4197,7 @@ def sprite_cut(request):
 
 @login_required
 def persona_sprite(request):
-    """The same for their persona: pictures of them in stories (profile page, or Bulba after the persona)."""
+    """The same for their persona: pictures of them in stories (profile page, or Penafora after the persona)."""
     if request.method != "POST":
         return JsonResponse({"error": "POST only"}, status=405)
     user = request.user
@@ -4323,7 +4415,7 @@ def get_media_resources(request):
 
 
 # ---------------------------------------------------------------------------
-# Bulba, the setup assistant
+# Penafora, the setup assistant
 # ---------------------------------------------------------------------------
 
 def _lore_terms(character):
@@ -4383,7 +4475,7 @@ def _theme_preview(p):
 
 
 def _bulba_chat_link(session):
-    """The character Bulba made (the newest applied one), to start chatting from the page."""
+    """The character Penafora made (the newest applied one), to start chatting from the page."""
     for p in reversed(session.proposals):
         if p["kind"] == "character" and p["status"] == "applied" and (p.get("result") or {}).get("slug"):
             character = Character.objects.filter(author=session.user, slug=p["result"]["slug"]).first()
@@ -4401,7 +4493,7 @@ def _shown_summary(session, proposal):
 
 
 def _bulba_session(user, restart=False):
-    """The user's current Bulba conversation for their chat model, started if needed. None if Bulba can't help."""
+    """The user's current Penafora conversation for their chat model, started if needed. None if Penafora can't help."""
     from .bulba import agent
     from .models import BulbaSession
     try:
@@ -4427,7 +4519,7 @@ def _bulba_session(user, restart=False):
 
 
 def _bulba_chat_session(user, chat_obj, restart=False):
-    """Bulba's conversation about one chat (opened from the chat page). None if Bulba can't help."""
+    """Penafora's conversation about one chat (opened from the chat page). None if Penafora can't help."""
     from .bulba import doctor
     from .models import BulbaSession
     try:
@@ -4448,7 +4540,7 @@ def _bulba_chat_session(user, chat_obj, restart=False):
 
 
 def _bulba_texting_session(user, thread, restart=False):
-    """Bulba's conversation about one messenger chat (opened from its header in the Screen Hub)."""
+    """Penafora's conversation about one messenger chat (opened from its header in the Screen Hub)."""
     from .bulba import texting
     from .models import BulbaSession
     session = BulbaSession.objects.filter(user=user, active=True, mode="texting", thread=thread).first()
@@ -4493,7 +4585,7 @@ def bulba_page(request):
     if not ai_client.has_connection(request.user):
         return redirect("users:welcome")
     route = request.GET.get("route")
-    if route == "fast":  # the quick way is its own page now (Bulba can still be asked from every part of it)
+    if route == "fast":  # the quick way is its own page now (Penafora can still be asked from every part of it)
         return redirect("quick_setup")
     session = _bulba_session(request.user)
     if session and route == "full" and len(session.events) == 1:  # picked on the welcome tour's last step
@@ -4501,10 +4593,10 @@ def bulba_page(request):
         try:
             agent.take_route(session, route)
             session.save()
-        except ValueError:  # no ready setup for this model: Bulba's opening asks as usual
+        except ValueError:  # no ready setup for this model: Penafora's opening asks as usual
             pass
     from .models import BulbaSession
-    # Bulba's conversations inside chats live on those chats' pages; list them so they're easy to find
+    # Penafora's conversations inside chats live on those chats' pages; list them so they're easy to find
     in_chats = [{"title": f"{b.chat.character.name} · {b.chat.title}", "events": len(b.events),
                  "url": reverse("chat", kwargs={"slug": b.chat.character.slug}) + f"?chat={b.chat.id}&bulba=1"}
                 for b in BulbaSession.objects.filter(user=request.user, active=True, mode="chat")
@@ -4521,7 +4613,7 @@ def bulba_page(request):
 @login_required
 def quick_setup(request):
     """The quick way in: a short form (writing style, chat memory, who you are, your character, and the extras
-    and worldbooks under Additional). Every part explains itself and can be handed to Bulba instead."""
+    and worldbooks under Additional). Every part explains itself and can be handed to Penafora instead."""
     from users.views import _extras_page_state, set_chat_context
     if not ai_client.has_connection(request.user):
         return redirect("users:welcome")
@@ -4580,7 +4672,7 @@ def quick_setup(request):
     state = _extras_page_state(request.user)
     characters = list(Character.objects.filter(author=request.user, side_story__isnull=True).order_by("-time_update")[:12])
     picked = request.GET.get("character") or (characters[0].slug if characters else "")
-    if request.GET.get("status"):  # the page refreshes its sections after Bulba applies something beside it
+    if request.GET.get("status"):  # the page refreshes its sections after Penafora applies something beside it
         return JsonResponse(_quick_status(request.user, picked, characters))
     return render(request, "mainapp/quick.html", {
         "status": _quick_status(request.user, picked, characters),
@@ -4599,13 +4691,13 @@ def quick_setup(request):
     })
 
 
-# Quick setup's Basics: point of view, tense, speech and actions (Bulba's own wording, agent.BASICS), kept as one
+# Quick setup's Basics: point of view, tense, speech and actions (Penafora's own wording, agent.BASICS), kept as one
 # "Basics" block in the active preset; the story language is the profile's (translation workflow)
 QUICK_BASICS = ("pov", "tense", "format", "interior", "pacing", "initiative", "invention", "genres",
                 "voice", "author", "keep_out", "length", "control")
 # length goes in the preset's Reply length block, control is the Your character contract; the rest are Basics lines
 BASICS_LINES = ("pov", "tense", "format", "interior", "pacing", "initiative", "invention", "genres",
-                "voice", "author", "keep_out")  # written by mainapp/basics.py, the same lines Bulba's form writes
+                "voice", "author", "keep_out")  # written by mainapp/basics.py, the same lines Penafora's form writes
 
 
 def _module_groups(preset):
@@ -4622,7 +4714,7 @@ QUICK_MORE = ("pacing", "initiative", "invention", "genres", "author", "keep_out
 
 
 def _quick_questions(current, keys):
-    """Quick setup's questions, worded exactly as Bulba's basics form asks them (mainapp/basics.py)."""
+    """Quick setup's questions, worded exactly as Penafora's basics form asks them (mainapp/basics.py)."""
     out = []
     for key in keys:
         f = basics_mod.question(key)
@@ -4701,7 +4793,7 @@ def _save_quick_basics(user, picks):
 
 
 def _quick_status(user, picked, characters):
-    """What's set now, per section of Quick setup (shown with ✓, refreshed after Bulba applies something)."""
+    """What's set now, per section of Quick setup (shown with ✓, refreshed after Penafora applies something)."""
     from users.views import _extras_state
     active = presets.get_active(user)
     ex = _extras_state(user)
@@ -4740,9 +4832,9 @@ def _quick_status(user, picked, characters):
 
 
 @login_required
-@xframe_options_sameorigin  # shown inside Bulba's card (an iframe); without this the browser refuses it
+@xframe_options_sameorigin  # shown inside Penafora's card (an iframe); without this the browser refuses it
 def bulba_look_preview(request, pid):
-    """A small mock chat in a proposed custom look, shown inside Bulba's card before they press Apply."""
+    """A small mock chat in a proposed custom look, shown inside Penafora's card before they press Apply."""
     from mainapp.models import BulbaSession
     proposal = None
     for session in BulbaSession.objects.filter(user=request.user).order_by("-id")[:20]:
@@ -4764,7 +4856,7 @@ def bulba_look_preview(request, pid):
 
 @login_required
 def bulba_explain(request):
-    """What's this? Bulba explains one thing they clicked (or asked about) on a page."""
+    """What's this? Penafora explains one thing they clicked (or asked about) on a page."""
     from .bulba import explain
     if request.method != "POST":
         return JsonResponse({"error": "POST only"}, status=405)
@@ -4775,7 +4867,7 @@ def bulba_explain(request):
     if not isinstance(data, dict):
         return JsonResponse({"error": "Invalid request."}, status=400)
     if not ai_client.has_connection(request.user):
-        return JsonResponse({"error": "Bulba needs your OpenRouter or NanoGPT key first (the welcome page)."}, status=400)
+        return JsonResponse({"error": "Penafora needs your OpenRouter or NanoGPT key first (the welcome page)."}, status=400)
     try:
         return JsonResponse({"text": explain.explain(request.user, data)})
     except ai_client.AIError as e:
@@ -4785,7 +4877,7 @@ def bulba_explain(request):
 @login_required
 @xframe_options_sameorigin
 def bulba_chat_page(request, chat_id):
-    """Bulba about one chat, shown in a side panel on the chat page."""
+    """Penafora about one chat, shown in a side panel on the chat page."""
     from .models import Chat
     chat_obj = get_object_or_404(Chat, id=chat_id, character__author=request.user)
     session = _bulba_chat_session(request.user, chat_obj)
@@ -4800,7 +4892,7 @@ def bulba_chat_page(request, chat_id):
 @login_required
 @xframe_options_sameorigin
 def bulba_texting_page(request, thread_id):
-    """Bulba about one messenger chat, shown in a side panel in the Screen Hub."""
+    """Penafora about one messenger chat, shown in a side panel in the Screen Hub."""
     thread = get_object_or_404(MessengerThread, id=thread_id, user=request.user)
     session = _bulba_texting_session(request.user, thread)
     return render(request, "mainapp/bulba.html", {
@@ -4813,14 +4905,14 @@ def bulba_texting_page(request, thread_id):
 
 @login_required
 def bulba_api(request):
-    """One Bulba action at a time per conversation: a phone that lost the connection mid-turn and sent again
+    """One Penafora action at a time per conversation: a phone that lost the connection mid-turn and sent again
     would otherwise run two turns on the same conversation, and the one saved last would erase the other's cards."""
     from django.core.cache import cache
     if request.method != "POST":
         return _bulba_api(request)
     key = f"bulba-busy:{request.user.id}:{request.GET.get('chat') or ('t' + request.GET['thread'] if request.GET.get('thread') else 'setup')}"
     if not cache.add(key, 1, BULBA_TURN_SECONDS):
-        return JsonResponse({"error": "Bulba is still working on your last message. Give it a moment, then try "
+        return JsonResponse({"error": "Penafora is still working on your last message. Give it a moment, then try "
                                       "again (the page shows the answer when it's ready).", "busy": True}, status=409)
     try:
         response = _bulba_api(request)
@@ -4832,7 +4924,7 @@ def bulba_api(request):
         except ValueError:
             error = ""
         if error.startswith("No such proposal"):
-            return JsonResponse({"error": "That card was out of date (Bulba's conversation moved on in the "
+            return JsonResponse({"error": "That card was out of date (Penafora's conversation moved on in the "
                                           "meantime). The page will refresh to show the latest.", "stale": True},
                                 status=409)
     return response
@@ -4844,7 +4936,7 @@ BULBA_TURN_SECONDS = 330  # longer than any turn can take (gunicorn stops a requ
 def _bulba_api(request):
     from .bulba import actions, agent, editing, progress
     from .models import BulbaSession
-    if request.method == "GET":  # what Bulba is doing right now (the page asks while a turn runs)
+    if request.method == "GET":  # what Penafora is doing right now (the page asks while a turn runs)
         filters = {"mode": "chat", "chat_id": request.GET["chat"]} if request.GET.get("chat") else {"mode": "setup"}
         session = BulbaSession.objects.filter(user=request.user, active=True, **filters).first()
         from django.core.cache import cache
@@ -4870,7 +4962,7 @@ def _bulba_api(request):
     action = data.get("action")
     session = _bulba_for_request(request, restart=(action == "restart"))
     if session is None:
-        return JsonResponse({"error": "Bulba only knows the models on the welcome page. Pick one of those first."}, status=400)
+        return JsonResponse({"error": "Penafora only knows the models on the welcome page. Pick one of those first."}, status=400)
 
     events = []
     if action == "restart":
@@ -4878,7 +4970,7 @@ def _bulba_api(request):
     elif action == "say":
         session.beside_quick = bool(data.get("beside_quick")) and session.mode == "setup"
         events = agent.run_turn(session, data.get("text"))
-    elif action in ("retry_failed", "remove_failed"):  # a message Bulba couldn't answer: again, or gone
+    elif action in ("retry_failed", "remove_failed"):  # a message Penafora couldn't answer: again, or gone
         try:
             if action == "retry_failed":
                 agent.retry_failed(session)
@@ -4904,10 +4996,10 @@ def _bulba_api(request):
             session, None, action_note=f"Skipped: {label}",
             model_note=f"Skipped: {label}. They pressed Skip. Start the next stage ({session.stage}: {nxt}) with "
                        "its first question; don't go back to the skipped one unless they ask")
-        # The new stage's mark goes right after the "Skipped" line, before Bulba's message
+        # The new stage's mark goes right after the "Skipped" line, before Penafora's message
         session.events.insert(len(session.events) - len(events) + 1, moved)
         events.insert(1, moved)
-    elif action == "note":  # a Bulba Watch note they opened in a chat: Bulba explains it and proposes a fix
+    elif action == "note":  # a Penafora Watch note they opened in a chat: Penafora explains it and proposes a fix
         from .bulba import watch
         if session.mode != "chat" or not session.chat_id:
             return JsonResponse({"error": "Notes belong to a chat."}, status=400)
@@ -4916,7 +5008,7 @@ def _bulba_api(request):
         except ValueError as e:
             return JsonResponse({"error": str(e)}, status=400)
         session.activity = ""
-        events = agent.run_turn(session, None, action_note=f"Bulba Watch: {note['title']}",
+        events = agent.run_turn(session, None, action_note=f"Penafora Watch: {note['title']}",
                                 model_note=watch.for_bulba(note))
         session.save()
         return JsonResponse({"events": events, "state": _bulba_state(session),
@@ -4963,11 +5055,11 @@ def _bulba_api(request):
                                     model_note=f"They sent the {'story ' if part == 'story' else ''}extras form; "
                                                f"applied: {'; '.join(summary)}. {note} Don't ask about these again; "
                                                "carry on with the next step")
-            # The card (and the new stage) go right after the "Sent" line, before Bulba's message
+            # The card (and the new stage) go right after the "Sent" line, before Penafora's message
             at = len(session.events) - len(events) + 1
             session.events[at:at] = shown
             events[1:1] = shown
-    elif action == "basics":  # the basics form: recorded as preferences, then Bulba carries on
+    elif action == "basics":  # the basics form: recorded as preferences, then Penafora carries on
         answers = data.get("answers") if isinstance(data.get("answers"), dict) else {}
         form_event = next((e for e in reversed(session.events) if e.get("type") == "form"), None)
         if form_event is not None:  # the sent form keeps showing what they picked
@@ -4985,12 +5077,12 @@ def _bulba_api(request):
         events = [{"type": "note", "text": note}]
         session.events.append(events[0])
         moved = agent.advance_stage(session, proposal) if action == "apply" else None
-        if moved:  # the panel moves on, and Bulba reads the next stage's guides
+        if moved:  # the panel moves on, and Penafora reads the next stage's guides
             events.append(moved)
             session.events.append(moved)
         note_for_bulba = f"{verb}: {proposal['title']}"
         link = _bulba_chat_link(session) if action == "apply" and proposal["kind"] == "character" else None
-        if link:  # so Bulba can point to the right places (pictures go on the character's page)
+        if link:  # so Penafora can point to the right places (pictures go on the character's page)
             note_for_bulba += f" — chat: {link['url']}, pictures (Sprites section): {link['edit_url']}"
         if action == "apply" and proposal["kind"] == "connections":  # 🔁 a new chat model: does their preset still fit?
             from .bulba import connections as conn_mod
@@ -5001,12 +5093,12 @@ def _bulba_api(request):
             from .bulba import lore as lore_mod
             note_for_bulba += "\n\n" + lore_mod.AFTER_NEW_CARD
         events += agent.run_turn(session, None, action_note=f"{verb}: {proposal['title']}", model_note=note_for_bulba)
-    elif action == "forget":  # the user removes a preference Bulba recorded
+    elif action == "forget":  # the user removes a preference Penafora recorded
         pref = next((p for p in session.preferences if p["id"] == data.get("id")), None)
         if pref:
             pref["status"] = "rejected"
             session.messages.append({"role": "user", "content": f"[I removed this preference: {pref['interpretation']}]"})
-    elif action == "use_retry":  # a reply Bulba rewrote in a chat becomes a new version of the chat's last reply
+    elif action == "use_retry":  # a reply Penafora rewrote in a chat becomes a new version of the chat's last reply
         if session.chat_id is None:
             return JsonResponse({"error": "That only works inside a chat."}, status=400)
         ev = next((e for e in session.events if e.get("retry_id") and e["retry_id"] == data.get("id")), None)
@@ -5017,7 +5109,7 @@ def _bulba_api(request):
         if ev.get("used"):
             return JsonResponse({"error": "It's in the chat already."}, status=400)
         if len(messages) != ev.get("at") or not messages or messages[-1][0] != "assistant":
-            return JsonResponse({"error": "The chat has moved on since; ask Bulba to rewrite the new last reply."},
+            return JsonResponse({"error": "The chat has moved on since; ask Penafora to rewrite the new last reply."},
                                 status=400)
         last = tuple(messages[-1])
         new = chats.with_reasoning(("assistant", datetime.now().strftime("%H:%M"), ev["samples"][0]["text"],
@@ -5040,7 +5132,7 @@ def _bulba_api(request):
                                      f"applying it ({', '.join(changed)}). Treat my wording as what I want.]"})
             events = [{"type": "action", "text": f"Edited: {proposal['title']}"}]
             session.events.append(events[0])
-    elif action == "edit_preference":  # the user rewords what Bulba noted; it counts as confirmed
+    elif action == "edit_preference":  # the user rewords what Penafora noted; it counts as confirmed
         pref = next((p for p in session.preferences if p["id"] == data.get("id")), None)
         text = str(data.get("text") or "").strip()[:300]
         if pref is None or not text:
@@ -5060,13 +5152,13 @@ def _bulba_api(request):
 
 
 def _bulba_picture_upload(request):
-    """A picture for Bulba: just to look at ("look": a screenshot, character art, a place, a moodboard), or to
-    use as the character's picture, a mood or a background (Bulba looks at the main picture and backgrounds too)."""
+    """A picture for Penafora: just to look at ("look": a screenshot, character art, a place, a moodboard), or to
+    use as the character's picture, a mood or a background (Penafora looks at the main picture and backgrounds too)."""
     from django.core.files.base import ContentFile
     from .bulba import agent, lore, vision
     session = _bulba_for_request(request, restart=False)
     if session is None:
-        return JsonResponse({"error": "Bulba isn't available."}, status=400)
+        return JsonResponse({"error": "Penafora isn't available."}, status=400)
     upload, target = request.FILES["picture"], request.POST.get("as", "look")
     their_words = str(request.POST.get("text") or "").strip()[:2000]
     emotion = str(request.POST.get("emotion") or "").strip()[:40]
@@ -5131,7 +5223,7 @@ def _bulba_picture_upload(request):
     character = lore.target_character(session)
     if target != "look" and character is None:
         return JsonResponse({"error": "Make or pick a character first, then add their pictures. (To just show "
-                                      "Bulba a picture, pick \"Just show Bulba\".)"}, status=400)
+                                      "Penafora a picture, pick \"Just show Penafora\".)"}, status=400)
     events = [{"type": "picture", "src": thumb, "text": their_words}]
     seen = ""
     if target in ("look", "neutral", "background"):
@@ -5146,7 +5238,7 @@ def _bulba_picture_upload(request):
                 return JsonResponse({"error": f"Couldn't look at the picture: {e}"}, status=400)
             seen = ""
     words = f"\nWhat they said with it: {their_words}" if their_words else ""
-    # Several pictures sent together: all but the last are only noted, so Bulba answers once, about all of them
+    # Several pictures sent together: all but the last are only noted, so Penafora answers once, about all of them
     quiet = request.POST.get("quiet") == "1"
     if target == "look":
         session.events += events
@@ -5154,7 +5246,7 @@ def _bulba_picture_upload(request):
         if quiet:
             session.messages.append({"role": "user", "content": f"[{note}\n(More pictures follow.)]"})
         else:
-            events += agent.run_turn(session, None, action_note="You showed Bulba a picture" + (f": {their_words}" if their_words else ""),
+            events += agent.run_turn(session, None, action_note="You showed Penafora a picture" + (f": {their_words}" if their_words else ""),
                                      model_note=note + "\nHelp with what they want; if it isn't clear, say briefly "
                                                        "what you see and ask.")
         session.activity = ""
@@ -5216,7 +5308,7 @@ MAX_PRESET_BYTES = 5 * 1024 * 1024
 
 
 def _bulba_preset_upload(request):
-    """Their own preset, brought into the setup: saved and made active, then Bulba tailors it (propose_preset_edit)."""
+    """Their own preset, brought into the setup: saved and made active, then Penafora tailors it (propose_preset_edit)."""
     from .bulba import agent, doctor
     from .models import Preset
     session = _bulba_for_request(request, restart=False)
@@ -5249,12 +5341,12 @@ def _bulba_preset_upload(request):
 
 
 def _bulba_preset_file(request):
-    """A preset sent in Bulba's 📎 (setup or a chat): .json (ours or SillyTavern), .docx, .txt or .md. Saved but not
-    switched on; Bulba looks at it with them, to switch to it or mix parts of it into the active one."""
+    """A preset sent in Penafora's 📎 (setup or a chat): .json (ours or SillyTavern), .docx, .txt or .md. Saved but not
+    switched on; Penafora looks at it with them, to switch to it or mix parts of it into the active one."""
     from .bulba import agent, doctor, shelf
     session = _bulba_for_request(request, restart=False)
     if session is None:
-        return JsonResponse({"error": "Open Bulba first."}, status=400)
+        return JsonResponse({"error": "Open Penafora first."}, status=400)
     upload = request.FILES["preset_file"]
     if upload.size > MAX_PRESET_BYTES:
         return JsonResponse({"error": "That file is over 5 MB, too big for a preset."}, status=400)
@@ -5280,13 +5372,13 @@ def _bulba_preset_file(request):
 
 @login_required
 def bulba_transcript(request):
-    """The current Bulba conversation as a JSON file, to share when something behaves oddly. No keys."""
+    """The current Penafora conversation as a JSON file, to share when something behaves oddly. No keys."""
     from .bulba import agent
     from .models import BulbaSession
     filters = {"mode": "chat", "chat_id": request.GET["chat"]} if request.GET.get("chat") else {"mode": "setup"}
     session = BulbaSession.objects.filter(user=request.user, active=True, **filters).first()
     if session is None:
-        return HttpResponseNotFound("No Bulba conversation yet.")
+        return HttpResponseNotFound("No Penafora conversation yet.")
     if session.mode == "chat":
         from .bulba import doctor
         system = doctor.system_prompt(session)
@@ -5859,7 +5951,7 @@ def messenger_api(request):
             "threads": all_threads,
         })
 
-    if action == "group_scenario":  # 🥔 a group chat's shared scenario, written by Bulba
+    if action == "group_scenario":  # 🪶 a group chat's shared scenario, written by Penafora
         thread = MessengerThread.objects.filter(user=request.user, id=body.get("thread_id")).prefetch_related("characters").first()
         if not thread:
             return JsonResponse({"error": "Chat not found."}, status=404)
@@ -6135,7 +6227,7 @@ def messenger_api(request):
                 messenger.save_thread_data(thread, td)
         return JsonResponse({"profile": saved, "char_slug": c_obj.slug})
 
-    if action == "setup_look":  # 🥔 Bulba's setup, step two: draw them again for this texting setup
+    if action == "setup_look":  # 🪶 Penafora's setup, step two: draw them again for this texting setup
         c_obj = char_by_slug.get(body.get("char_slug") or "")
         if not c_obj:
             return JsonResponse({"error": "Character not found."}, status=404)
@@ -6186,7 +6278,7 @@ def messenger_api(request):
         except ai_client.AIError as e:
             return JsonResponse({"error": str(e)}, status=400)
 
-    if action == "continuity_check":  # 🧩 in the background, every few replies (Bulba Watch on)
+    if action == "continuity_check":  # 🧩 in the background, every few replies (Penafora Watch on)
         thread = MessengerThread.objects.filter(user=request.user, id=body.get("thread_id")).prefetch_related("characters").first()
         if not thread:
             return JsonResponse({"error": "Chat not found."}, status=404)
@@ -6197,7 +6289,8 @@ def messenger_api(request):
         return JsonResponse({"note": note})
 
     if action == "known_personas":  # 🎭 everyone they've played, to be someone again in a new chat
-        return JsonResponse({"personas": messenger.known_personas(request.user)})
+        return JsonResponse({"personas": [{k: p[k] for k in ("name", "description", "photo", "where")}
+                                          for p in messenger.known_personas(request.user)]})
 
     if action == "persona_photo_use":  # 🎭 a persona played before brings its picture along (one of theirs only)
         thread = MessengerThread.objects.filter(user=request.user, id=body.get("thread_id")).first()
@@ -6232,18 +6325,19 @@ def messenger_api(request):
                              "threads": [messenger.serialize_thread_summary(t) for t in
                                          MessengerThread.objects.filter(user=request.user).prefetch_related("characters")]})
 
-    if action == "suggest":  # 🥔 ideas when they're stuck: a reply, a photo to send, a photo to ask for
+    if action == "suggest":  # 🪶 ideas when they're stuck: a reply, a photo to send, a photo to ask for
         thread = MessengerThread.objects.filter(user=request.user, id=body.get("thread_id")).prefetch_related("characters").first()
         if not thread:
             return JsonResponse({"error": "Chat not found."}, status=404)
         what = body.get("what") if body.get("what") in ("reply", "write", "my_picture", "their_picture", "reminders", "status", "bio", "persona", "scenario") else "reply"
         try:
-            ideas = messenger.suggest(request.user, thread, what, body.get("hint") or "")
+            reply_to = body.get("reply_to") if isinstance(body.get("reply_to"), dict) else None
+            ideas = messenger.suggest(request.user, thread, what, body.get("hint") or "", reply_to=reply_to)
         except ai_client.AIError as e:
             return JsonResponse({"error": str(e)}, status=400)
         return JsonResponse({"ideas": ideas})
 
-    if action == "setup_ideas":  # 🥔 directions for the first setup step
+    if action == "setup_ideas":  # 🪶 directions for the first setup step
         c_obj = char_by_slug.get(body.get("char_slug") or "")
         if not c_obj:
             return JsonResponse({"error": "Character not found."}, status=404)
@@ -6266,7 +6360,7 @@ def messenger_api(request):
             return JsonResponse({"error": str(e)}, status=400)
         return JsonResponse({"sticker": item})
 
-    if action in ("make_lore", "save_lore"):  # 📚 the texting worldbook: Bulba writes it, or edited by hand
+    if action in ("make_lore", "save_lore"):  # 📚 the texting worldbook: Penafora writes it, or edited by hand
         c_obj = char_by_slug.get(body.get("char_slug") or "")
         if not c_obj:
             return JsonResponse({"error": "Character not found."}, status=404)
@@ -6279,7 +6373,7 @@ def messenger_api(request):
             return JsonResponse({"error": str(e)}, status=400)
         return JsonResponse({"profile": messenger.char_profile(c_obj), "char_slug": c_obj.slug})
 
-    if action == "style_from_pictures":  # 🥔🎨 the art style read from their pictures
+    if action == "style_from_pictures":  # 🪶🎨 the art style read from their pictures
         c_obj = char_by_slug.get(body.get("char_slug") or "")
         if not c_obj:
             return JsonResponse({"error": "Character not found."}, status=404)
@@ -6699,7 +6793,7 @@ def vn_scenes_api(request):
             if action == "story_list":
                 from .models import Story
                 return JsonResponse({"stories": [stories.pack(s) for s in Story.objects.filter(author=request.user)[:60]]})
-            if action == "story_propose":  # Bulba's setup from the user's wishes (one call); nothing is kept yet
+            if action == "story_propose":  # Penafora's setup from the user's wishes (one call); nothing is kept yet
                 cast = [char_by_slug[s] for s in (body.get("cast") or []) if isinstance(s, str) and s in char_by_slug][:6]
                 setup = stories.propose(request.user, str(body.get("wishes") or "")[:1500], cast,
                                         setting=body.get("setting") if body.get("setting") in stories.SETTINGS else "canon",
@@ -6746,10 +6840,10 @@ def vn_scenes_api(request):
                                          "description": str(body.get("appearance") or the_story.persona.get("description") or "")[:1500]}
                     the_story.save(update_fields=["persona", "updated"])
                 return JsonResponse({"story": stories.pack(the_story, full=True)})
-            if action == "story_new_person":  # Bulba noticed someone: add them as a side character, or let them go
+            if action == "story_new_person":  # Penafora noticed someone: add them as a side character, or let them go
                 stories.take_new_person(the_story, body.get("name"), add=bool(body.get("add")))
                 return JsonResponse({"story": stories.pack(the_story, full=True)})
-            if action == "story_catch_up":  # a finished scene the story missed (Bulba's update failed)
+            if action == "story_catch_up":  # a finished scene the story missed (Penafora's update failed)
                 stories.catch_up(request.user, the_story, str(body.get("episode_id") or ""))
                 return JsonResponse({"story": stories.pack(the_story, full=True)})
             if action == "story_delete":
@@ -6947,7 +7041,7 @@ def vn_scenes_api(request):
             return JsonResponse({"error": str(exc)}, status=400)
         return JsonResponse({"url": url, "vn_scenes": _full_vn_payload()})
 
-    if action in ("episode_watch", "watch_dismiss"):  # Bulba's continuity check of the latest turn
+    if action in ("episode_watch", "watch_dismiss"):  # Penafora's continuity check of the latest turn
         from . import vn_watch
         try:
             if action == "episode_watch":
@@ -6969,7 +7063,7 @@ def vn_scenes_api(request):
                 sheet = vn_casting.propose(request.user, None, cast, wish=str(body.get("wish") or "")[:600],
                                            director=body.get("authoring_mode") == "director", story=the_story)
                 return JsonResponse({"casting": sheet, "backgrounds": vn_scenes.available_backgrounds(cast, request.user)})
-            if action == "casting_propose":  # Bulba's casting sheet for this chat (one call to Bulba's model)
+            if action == "casting_propose":  # Penafora's casting sheet for this chat (one call to Penafora's model)
                 t_obj = MessengerThread.objects.filter(user=request.user, id=body.get("thread_id") or 0).prefetch_related("characters").first()
                 if not t_obj:
                     return JsonResponse({"error": "Open the chat this episode continues first."}, status=400)

@@ -16,7 +16,7 @@
     }
     setConfig(DATA.config, DATA.specs);
     let state = DATA.state;
-    let story = DATA.story || null;  // story systems Bulba set up: meters, story clock, events (read-only here)
+    let story = DATA.story || null;  // story systems Penafora set up: meters, story clock, events (read-only here)
     let lockMode = false;
     const editing = new Set();  // trackers whose edit form is open under their look (tracker_looks.js)
     let updating = false;
@@ -198,7 +198,7 @@
             ${meters}
             ${events ? `<p class="story-sub">Coming up</p><ul class="story-list timeline">${events}</ul>` : ''}
             ${log ? `<p class="story-sub">Lately</p><ul class="story-list story-log">${log}</ul>` : ''}
-            <p class="t-empty">${story.pending ? 'The last scene is read: it counts once you reply to it. ' : ''}Only scenes you keep move these; swipes and rewrites don't. Ask 🥔 Bulba to change them.</p>
+            <p class="t-empty">${story.pending ? 'The last scene is read: it counts once you reply to it. ' : ''}Only scenes you keep move these; swipes and rewrites don't. Ask 🪶 Penafora to change them.</p>
           </section>`;
     }
 
@@ -232,7 +232,7 @@
         return `<label class="tf ${field.type}"><span class="tf-label">${esc(field.label)}</span>${input}${lockBtn}</label>`;
     }
 
-    // A custom field Bulba designed: its own look and colour, what moves it, and its levels ("You're here")
+    // A custom field Penafora designed: its own look and colour, what moves it, and its levels ("You're here")
     const designed = f => !!(f.look || f.levels || f.raises || f.lowers || f.color || f.icon || f.triggers);
     const levelOf = (f, n) => (f.levels || []).find(l => Number(n) >= l.from && Number(n) <= l.to);
     const safeColor = c => /^#[0-9a-fA-F]{6}$/.test(c || '') ? c : '';
@@ -310,7 +310,7 @@
         const v = value(spec.id);
         let body;
         if (spec.id === 'custom' && spec.fields.some(designed)) {
-            // Bulba's designed fields are the look; the plain inputs fold under "✎ Edit" like the other trackers
+            // Penafora's designed fields are the look; the plain inputs fold under "✎ Edit" like the other trackers
             const looks = spec.fields.filter(designed).map(f => designedField(f, v[f.key])).join('');
             const plain = spec.fields.filter(f => !designed(f)).map(f => inputFor(f, v[f.key], lockPath(spec.id, f.key), `${spec.id}.${f.key}`)).join('');
             const inputs = spec.fields.filter(designed).map(f => inputFor(f, v[f.key], lockPath(spec.id, f.key), `${spec.id}.${f.key}`)).join('');
@@ -389,7 +389,7 @@
         const spec = specs[id];
         return head(spec.icon, spec.label, `<button type="button" class="icon-btn" data-rerun="${id}" title="Re-run only this tracker">↻</button>`)
             + `<div class="tp-body">${trackerCard(spec)}</div>`
-            + (id === 'custom' ? `<div class="tr-custom-more"><button type="button" class="tr-btn ghost" data-item="custom-setup">🥔 Design another with Bulba</button></div>` : '')
+            + (id === 'custom' ? `<div class="tr-custom-more"><button type="button" class="tr-btn ghost" data-item="custom-setup">🪶 Design another with Penafora</button></div>` : '')
             + stopRow(spec);
     }
 
@@ -404,17 +404,17 @@
             <span class="tr-foot">${scheduleText()}</span></div>`;
     }
 
-    // The custom tracker has no fields until someone gives it some: say what to track, then Bulba (or you) makes them
+    // The custom tracker has no fields until someone gives it some: say what to track, then Penafora (or you) makes them
     const customEmpty = () => !(specs.custom && specs.custom.fields.length);
     function customSetup() {
         return `<div class="tp-body tr-custom-setup">
             <p>Your own things to keep track of: a currency, a counter, a secret, a countdown, a bond… What should it follow?</p>
             <textarea id="trCustomWish" rows="3" placeholder="e.g. Dottore's patience with 13 (0–100), the debt to Feofan in mora, whether the vent secret is out"></textarea>
             <div class="tr-custom-actions">
-              <button type="button" class="tr-btn" data-act="custom-bulba">🥔 Let Bulba set it up</button>
+              <button type="button" class="tr-btn" data-act="custom-bulba">🪶 Let Penafora set it up</button>
               <a class="tr-btn ghost" href="${DATA.setup_url}#custom">Add the fields myself</a>
             </div>
-            <p class="tr-note">Bulba proposes the fields (numbers, bars, yes/no, text) and you press Apply. It appears here once it has fields.</p>
+            <p class="tr-note">Penafora proposes the fields (numbers, bars, yes/no, text) and you press Apply. It appears here once it has fields.</p>
           </div>`;
     }
 

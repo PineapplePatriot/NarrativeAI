@@ -2,12 +2,12 @@
 A look at a card before it's shown (propose_character): the two things short cards kept getting wrong.
 
 - No appearance: the guide says a card always has a short plain Appearance part (the story and the pictures rely
-  on it), but compact cards dropped it first. A card without one goes back to Bulba.
+  on it), but compact cards dropped it first. A card without one goes back to Penafora.
 - Types instead of a person: stock epithets ("a predator's smile", "the cold genius", "a viper in silk") are
-  labels the model already has; they flatten anyone into the same performance. Found ones go back to Bulba to
+  labels the model already has; they flatten anyone into the same performance. Found ones go back to Penafora to
   rewrite as plain behaviour.
 
-It returns the problem in words Bulba acts on, once: a card sent back already (the conversation says so) goes
+It returns the problem in words Penafora acts on, once: a card sent back already (the conversation says so) goes
 through on the next try with whatever is left, so it never loops.
 """
 import re
@@ -62,7 +62,7 @@ def sent_back_before(session, name):
 
 
 def review(session, name, description, sections=None):
-    """None when it can be shown; else the error for Bulba to fix first."""
+    """None when it can be shown; else the error for Penafora to fix first."""
     found = problems(description, sections)
     if not found or sent_back_before(session, name):
         return None

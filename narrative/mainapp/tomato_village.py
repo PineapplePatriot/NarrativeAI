@@ -99,7 +99,7 @@ NEIGHBOURS = {
         "meh": "“Mm. I'll make something out of it. I always do.”",
         "no": "“Sunflower seeds you buy at the station, not in a kitchen.”",
         "letters": [("A note tucked in a jar", "Pickles. Open in winter, not before. And listen: four tomatoes alone, cooked slow, "
-                     "make a sauce your Bulba will cry over. — L.", {"hint": "ketchup", "tomatoes": 100}),
+                     "make a sauce your Penafora will cry over. — L.", {"hint": "ketchup", "tomatoes": 100}),
                     ("A folded tea towel", "My mother's. For your kitchen. And a secret: a pumpkin, a carrot, a sunflower, all in one "
                      "pot, and it tastes like October. — Lyuba", {"hint": "pumpkin_pie", "seed_tomato": 4}),
                     ("A recipe, written in two languages", "Everything the garden gives, one of each, into the big pot. That's "

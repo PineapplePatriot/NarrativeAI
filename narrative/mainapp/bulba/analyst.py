@@ -1,11 +1,11 @@
 """
-🔎 Bulba writes about characters as an analyst, not as an author. Cards, personas, texting profiles, lore and
+🔎 Penafora writes about characters as an analyst, not as an author. Cards, personas, texting profiles, lore and
 suggestions are notes for another model about how a person behaves, not prose to admire. Witty, epigrammatic card
 writing teaches the chat model to write the same way, and cheaper models (MiMo above all) turn it into a caricature:
 every motive becomes a price, every feeling goes "quiet".
 
-The patterns here are shared: Bulba's own drafts are cleaned of them (polish.clean_written), Bulba is told to avoid
-them, and the chat prompts and Bulba Watch use the same list (mainapp/bulba/watch.py, polish.MEANING).
+The patterns here are shared: Penafora's own drafts are cleaned of them (polish.clean_written), Penafora is told to avoid
+them, and the chat prompts and Penafora Watch use the same list (mainapp/bulba/watch.py, polish.MEANING).
 """
 
 # The habits (ids used by polish.MEANING and watch.ABOUT), each: what it looks like, and what to do instead

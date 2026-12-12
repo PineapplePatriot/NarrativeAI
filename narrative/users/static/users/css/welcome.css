@@ -78,7 +78,7 @@ button.link { background: none; padding: 0; color: var(--accent-soft); text-deco
 .next { margin-top: 28px; }
 .next h2 { font-size: 1.1rem; margin: 0 0 4px; }
 
-/* Extras page: what Bulba Watch learned */
+/* Extras page: what Penafora Watch learned */
 .option h3.sub { font-size: .95rem; margin: 16px 0 2px; }
 .memory { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: .9rem; }
 .memory li { display: flex; gap: 8px; justify-content: space-between; align-items: center; background: var(--card-2, rgba(255,255,255,.04));
@@ -90,7 +90,7 @@ button.link { background: none; padding: 0; color: var(--accent-soft); text-deco
 .fix-model { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; font-size: .9rem; }
 .memory .in-preset { color: var(--ok, #4ade80); font-size: .78rem; margin-left: 4px; }
 
-/* Extras → Bulba Watch: add something they dislike */
+/* Extras → Penafora Watch: add something they dislike */
 .dislike-add { margin: 14px 0 6px; padding: 14px; border: 1px dashed var(--border); border-radius: 12px; }
 .dislike-add label { display: block; font-size: .9rem; margin-bottom: 8px; }
 .dislike-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
@@ -105,7 +105,7 @@ button.link { background: none; padding: 0; color: var(--accent-soft); text-deco
 .extras .cost { display: block; margin-top: 6px; color: #a5b4fc; font-size: .85rem; }
 .extras .cost:empty { display: none; }
 
-/* Bulba's notebook */
+/* Penafora's notebook */
 .notebook .spent-total { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 4px 0 6px; }
 .notebook .spent-total b { font-size: 1.7rem; }
 .memory.toggles li { justify-content: flex-start; }

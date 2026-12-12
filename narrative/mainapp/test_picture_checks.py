@@ -49,7 +49,7 @@ class DrawCheckedTests(TestCase):
 
     def test_a_check_that_couldnt_look_never_costs_a_redraw(self):
         with patch.object(messenger, "make_picture", return_value=(b"one", 0)) as image, \
-             patch.object(picture_checks, "check", return_value={"ok": None, "issues": ["Bulba couldn't look."]}):
+             patch.object(picture_checks, "check", return_value={"ok": None, "issues": ["Penafora couldn't look."]}):
             picture_checks.draw_checked(self.user, "p", [])
         image.assert_called_once()
 

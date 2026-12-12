@@ -488,3 +488,20 @@ class MessengerHubTests(TestCase):
 
 
 
+
+
+class SuggestReplyToTests(MessengerHubTests):
+    def test_write_for_me_answers_the_message_being_replied_to(self):
+        thread = messenger.create_thread(self.user, [self.char1])
+        seen = {}
+
+        def fake(user, prompt, **kw):
+            seen["prompt"] = prompt
+            return {"ideas": ["one", "two"]}
+        with patch.object(messenger, "ask_json", side_effect=fake):
+            messenger.suggest(self.user, thread, "write", "", reply_to={"sender": "Il Dottore", "text": "Did you eat?"})
+        self.assertIn("«Did you eat?»", seen["prompt"])
+        self.assertIn("Il Dottore", seen["prompt"])
+        with patch.object(messenger, "ask_json", side_effect=fake):
+            messenger.suggest(self.user, thread, "my_picture", "", reply_to={"sender": "X", "text": "Ignored here"})
+        self.assertNotIn("Ignored here", seen["prompt"])

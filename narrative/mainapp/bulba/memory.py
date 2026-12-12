@@ -1,11 +1,11 @@
 """
 The chat's memory, as the AI sees it: the story summary (its pieces), the pinned note, the trackers and the lore
-that fired for the last reply. Bulba in a chat reads it (a short version always, read_memory for everything) and
+that fired for the last reply. Penafora in a chat reads it (a short version always, read_memory for everything) and
 can propose fixes to the summary or the pinned note (Apply/Undo). The pen menu's "What the AI saw" shows the same.
 """
 from mainapp import chats
 
-SUMMARY_IN_CONTEXT = 2500  # characters of the summary Bulba always sees
+SUMMARY_IN_CONTEXT = 2500  # characters of the summary Penafora always sees
 
 
 def _clip(text, n):
@@ -52,10 +52,10 @@ def _entry_title(r):
 
 
 def context_section(chat):
-    """The short version for Bulba's context."""
+    """The short version for Penafora's context."""
     try:
         saw = what_the_ai_saw(chat)
-    except Exception:  # never let a broken lorebook or tracker stop Bulba
+    except Exception:  # never let a broken lorebook or tracker stop Penafora
         return ""
     summary = "\n\n".join(p["text"] for p in saw["summary"])
     memory_line = ("This chat uses story memory (Summary panel → Story memory; they edit it there): "

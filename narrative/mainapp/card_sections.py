@@ -1,6 +1,6 @@
 """
 Structured cards: a card kept as sections (who they are, how they look, how they act...), composed into the one
-description text every prompt path, SillyTavern export and Bulba already read.
+description text every prompt path, SillyTavern export and Penafora already read.
 
 - Three kinds of card. *Character*: one person. *Ensemble*: several people, each with their own sections, plus
   what they share. *Simulation*: a world rather than a person, which makes new people as the story goes (story
@@ -8,7 +8,7 @@ description text every prompt path, SillyTavern export and Bulba already read.
 - Every section can be switched off (it then costs nothing); the page shows what each one costs in tokens.
 - Temperament is ours: how fast they warm to someone, what wounds them, where their attitude to {{user}} starts,
   and which route a relationship with them leans to. Story memory's relationship progression starts from it.
-- An old card (or a SillyTavern import) is sorted into sections by its own headings when it has them, by Bulba
+- An old card (or a SillyTavern import) is sorted into sections by its own headings when it has them, by Penafora
   when it doesn't; anything that fits nowhere stays word for word in "More", so nothing is lost.
 
 Stored on Character.sections:
@@ -22,7 +22,7 @@ import re
 
 VERSION = 1
 KINDS = ("character", "ensemble", "simulation")
-# 🎯 What the story is mainly about (any number of them): tells Bulba where a card's words go, on top of its kind
+# 🎯 What the story is mainly about (any number of them): tells Penafora where a card's words go, on top of its kind
 FOCUSES = {
     "general": ("General", "a rounded person: every section in balance"),
     "plot": ("Plot", "goals, conflicts, secrets and knowledge, the forces around them and hooks that start things "
@@ -108,7 +108,7 @@ def empty(kind="character", names=("",)):
 
 
 def clean(data):
-    """Whatever arrived (the page, Bulba) as a well-formed sections record, or None."""
+    """Whatever arrived (the page, Penafora) as a well-formed sections record, or None."""
     if not isinstance(data, dict):
         return None
     kind = data.get("kind") if data.get("kind") in KINDS else "character"
@@ -314,7 +314,7 @@ def split_by_headings(text):
 
 def from_text(text, name="", kind="character"):
     """A sections record from an old card's description by its headings (no AI). Good enough when at least two
-    sections are recognised; the caller asks Bulba otherwise."""
+    sections are recognised; the caller asks Penafora otherwise."""
     data = empty(kind, (name,))
     sections, leftover = split_by_headings(text)
     setting = sections.pop("setting", "")
@@ -389,7 +389,7 @@ def from_ai_answer(answer, original, name="", is_mult=False):
 
 
 def structure(user, character):
-    """Sort this character's description into sections: by its headings when it has them, else Bulba's model.
+    """Sort this character's description into sections: by its headings when it has them, else Penafora's model.
     Returns the sections record (not saved)."""
     from mainapp import ai_client
     text = character.description or ""
@@ -416,7 +416,7 @@ no purple prose. About {words} words per section. Answer with JSON only: {{"peop
 
 
 def fill_empty(user, data, words=80):
-    """Bulba drafts the empty switched-on sections; filled ones stay as they are. Returns the new record."""
+    """Penafora drafts the empty switched-on sections; filled ones stay as they are. Returns the new record."""
     from mainapp import ai_client
     data = clean(data)
     names = labels(data["kind"])
@@ -466,7 +466,7 @@ The picture: {seen}"""
 
 
 def appearance_from_picture(user, name, data_url):
-    """(appearance text, who looked) from a picture of the character (Bulba's eyes, mainapp/bulba/vision.py)."""
+    """(appearance text, who looked) from a picture of the character (Penafora's eyes, mainapp/bulba/vision.py)."""
     from mainapp import ai_client
     from mainapp.bulba import vision
     seen, who = vision.describe(user, data_url, f"This is {name}: write how they look, for their card.")
@@ -500,7 +500,7 @@ def temperament_of(character, name=None):
 
 
 def edit(data, edits):
-    """Bulba's changes to some sections (propose_card_edit section_edits): a new record. Raises ValueError for a
+    """Penafora's changes to some sections (propose_card_edit section_edits): a new record. Raises ValueError for a
     section that doesn't exist."""
     import copy
     data = copy.deepcopy(clean(data) or empty())
@@ -553,7 +553,7 @@ def edit(data, edits):
 
 
 def outline(character):
-    """For Bulba: the card's sections at a glance (who, which sections are on, how long), or None for a one-box card."""
+    """For Penafora: the card's sections at a glance (who, which sections are on, how long), or None for a one-box card."""
     data = clean(getattr(character, "sections", None) or {}) if getattr(character, "sections", None) else None
     if not data:
         return None

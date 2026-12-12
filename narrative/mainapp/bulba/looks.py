@@ -1,6 +1,6 @@
 """
-Bulba makes custom chat looks (mainapp/chat_looks.py): from what they describe, or from an inspiration picture
-they send (Bulba's eyes describe its colours, fonts, shapes and decorations: mainapp/bulba/vision.py).
+Penafora makes custom chat looks (mainapp/chat_looks.py): from what they describe, or from an inspiration picture
+they send (Penafora's eyes describe its colours, fonts, shapes and decorations: mainapp/bulba/vision.py).
 
 - read_look_options: every choice the recipe has (fonts and what they feel like, bubble shapes, frames,
   backgrounds, textures, effects, sounds), and the character's current look.

@@ -5,15 +5,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Welcome - Narrative AI</title>
-    <link rel="stylesheet" href="{% static 'users/css/welcome.css' %}?v=3">
-    <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=9">
+    <link rel="stylesheet" href="{% static 'users/css/welcome.css' %}?v=4">
+    <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=10">
     <link rel="stylesheet" href="{% static 'css/base.css' %}?v=5">
 </head>
 <body class="na-body">
 {% include "partials/topbar.html" %}
 <main class="welcome na-page na-narrow">
     <h1 class="na-title">Let's get you chatting</h1>
-    <p class="lead na-sub">Two questions, then you're in. Everything else can wait (or a potato can handle it).</p>
+    <p class="lead na-sub">Two questions, then you're in. Everything else can wait (or a quill can handle it).</p>
 
     <section class="step" id="stepKey">
         <div class="step-num">1</div>
@@ -29,7 +29,7 @@
                 add a few dollars of credit, and paste the key here. It stays on this server and is never shown again.</p>
             <p class="help" data-for="nanogpt" hidden><a href="https://nano-gpt.com" target="_blank" rel="noopener">NanoGPT</a> works the same way:
                 one account, the same models, pay as you go. Create a key in NanoGPT's API settings, add a few dollars,
-                and paste it here. Everything works with it: chat, Bulba, web look-ups and character pictures (Nano Banana).</p>
+                and paste it here. Everything works with it: chat, Penafora, web look-ups and character pictures (Nano Banana).</p>
             <input type="password" id="apiKey" autocomplete="off" placeholder="sk-or-v1-...">
             <p class="help" id="keyNote" hidden>A key is already saved. Leave this empty to keep it.</p>
         </div>
@@ -51,21 +51,21 @@
     </div>
 
     <section class="done" id="done" hidden>
-        <div class="bulba">🥔</div>
+        <div class="bulba">🪶</div>
         <div>
-            <h2>Hi. I'm Bulba.</h2>
-            <p>Yes, a potato. I set up the rest for you: how replies are written, the extras, a character to talk to.
+            <h2>Hi. I'm Penafora.</h2>
+            <p>Yes, a quill. I set up the rest for you: how replies are written, the extras, a character to talk to.
                 Or you can do it yourself, I'm not your boss.</p>
             <p class="help">You picked <b id="pickedModel"></b>.</p>
             <div class="done-actions">
-                <a class="btn" href="{% url 'bulba' %}">Set me up, Bulba</a>
+                <a class="btn" href="{% url 'bulba' %}">Set me up, Penafora</a>
                 <a class="btn secondary" href="{% url 'users:extras' %}">I'll do it myself</a>
                 <a class="btn secondary" href="{% url 'characters_list' %}">Just start chatting</a>
             </div>
             <div class="ready" id="ready" hidden>
                 <h3>Or just take a ready preset</h3>
                 <p class="help">Research-informed experiences for your model. One click, nothing to answer; change it any time on the
-                    Presets page or with Bulba later. It won't know your taste yet.</p>
+                    Presets page or with Penafora later. It won't know your taste yet.</p>
 
         <label for="experienceControl">Authorship</label>
         <select id="experienceControl">
@@ -85,7 +85,7 @@
 </main>
 {{ welcome_data|json_script:"welcome-data" }}
 <script>const WELCOME_URL = "{% url 'users:welcome' %}";</script>
-<script src="{% static 'users/js/welcome.js' %}?v=2"></script>
+<script src="{% static 'users/js/welcome.js' %}?v=3"></script>
 <script src="{% static 'js/show_password.js' %}?v=1" defer></script>
 </body>
 </html>

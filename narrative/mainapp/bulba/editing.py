@@ -1,7 +1,7 @@
 """
-Editing a proposal before applying it: the text parts of Bulba's proposals (a persona, a character, card
+Editing a proposal before applying it: the text parts of Penafora's proposals (a persona, a character, card
 changes, the taste section of a preset, lore entries, greetings) can be changed by the user in the card itself.
-Settings-like proposals (extras, model settings, trackers, theme, voices) are changed by asking Bulba instead.
+Settings-like proposals (extras, model settings, trackers, theme, voices) are changed by asking Penafora instead.
 """
 CHARACTER_FIELDS = [("name", "Name", False), ("description", "Description", True), ("personality", "In short", True),
                     ("scenario", "Scenario", True), ("greeting", "First message", True),
@@ -67,7 +67,7 @@ def edit(session, pid, values):
         raise ValueError("No such proposal.")
     editable = {f["path"]: f for f in fields(p)}
     if not editable:
-        raise ValueError("This one can't be edited here; tell Bulba what to change instead.")
+        raise ValueError("This one can't be edited here; tell Penafora what to change instead.")
     changed, replaced = [], []
     for path, value in (values or {}).items():
         f = editable.get(path)
@@ -97,7 +97,7 @@ def edit(session, pid, values):
 
 
 def _summary(p, replaced=()):
-    """The card's text again, from the edited payload (keeping Bulba's own lines that weren't editable)."""
+    """The card's text again, from the edited payload (keeping Penafora's own lines that weren't editable)."""
     data, kind, old = p["payload"], p["kind"], list(p.get("summary") or [])
     why = old[old.index("Why:"):] if "Why:" in old else []
     if kind == "persona":
@@ -136,7 +136,7 @@ def _summary(p, replaced=()):
             i = old.index("After:") + 1
             return old[:i] + [data["text"] or "(none)"] + old[i + 1:]
         return old
-    if kind == "message_fix":  # Bulba's per-fix lines no longer match: show the version they'll get
+    if kind == "message_fix":  # Penafora's per-fix lines no longer match: show the version they'll get
         return ["Your edited version:", data["text"]]
     if kind == "greetings":
         return [f"{len(data['greetings'])} alternate greeting(s)."] + \

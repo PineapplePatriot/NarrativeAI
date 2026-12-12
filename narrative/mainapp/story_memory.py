@@ -4,7 +4,7 @@ summary modes of a chat (the other is the manual summary, mainapp/views.py _summ
 with it.
 
 - **Milestones**, one per scene. Every few messages (4 by default: the "memory" task's interval, Connections or
-  Bulba) one call on the background model reads the new messages and either extends the open scene's milestone
+  Penafora) one call on the background model reads the new messages and either extends the open scene's milestone
   or closes it and opens the next. A milestone is written for a reader who never saw the chat: everyone and
   everything is introduced with who or what they are ("Ivan, Dottore's new guard on the third sublevel"), small
   details the story may come back to stay, and it says who did, said, learned or misunderstood what.
@@ -666,6 +666,6 @@ def redo_milestone(user, memory, messages, names, milestone_id):
 
 
 def knowledge_for_watch(memory):
-    """For Bulba Watch: the secrets and who mustn't know them, so a reply where someone acts on what they can't
+    """For Penafora Watch: the secrets and who mustn't know them, so a reply where someone acts on what they can't
     know is caught ("" when there are none)."""
     return knowledge.for_watch(clean(memory)["facts"])

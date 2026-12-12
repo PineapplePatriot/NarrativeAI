@@ -5,9 +5,9 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>The Tomato Pit</title>
-  <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=9">
+  <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=10">
   <link rel="stylesheet" href="{% static 'css/base.css' %}?v=5">
-  <link rel="stylesheet" href="{% static 'mainapp/css/tomato_pit.css' %}?v=9">
+  <link rel="stylesheet" href="{% static 'mainapp/css/tomato_pit.css' %}?v=10">
   <link rel="stylesheet" href="{% static 'mainapp/css/tomato_machine.css' %}?v=6">
 </head>
 <body class="na-body">
@@ -21,7 +21,7 @@
 
   <nav class="pit-sum" aria-label="Your numbers">
     <a href="#throwBox" class="sum-tile" data-accent="throw"><span class="sum-n" id="sumTotal">0</span><span class="sum-l">thrown in all</span></a>
-    <a href="#boardBox" class="sum-tile" data-accent="board"><span class="sum-n" id="sumWild">0</span><span class="sum-l" id="sumRank">at chats and Bulba</span></a>
+    <a href="#boardBox" class="sum-tile" data-accent="board"><span class="sum-n" id="sumWild">0</span><span class="sum-l" id="sumRank">at chats and Penafora</span></a>
     <a href="#machBox" class="sum-tile" data-accent="machine"><span class="sum-n" id="sumSpins">0</span><span class="sum-l">spins waiting</span></a>
     <a href="#machBox" class="sum-tile" data-accent="compost"><span class="sum-n" id="sumCompost">0</span><span class="sum-l">compost</span></a>
   </nav>
@@ -36,10 +36,10 @@
   <section class="pit-box" id="boardBox" data-accent="board" data-url="{% url 'tomato_board' %}">
     <div class="pit-box-head"><h2>🏆 Leaderboard <small class="muted" id="boardMonth"></small></h2><span class="muted" id="boardPlayers"></span></div>
     <p class="muted board-prizes" id="boardPrizes"></p>
-    <p class="muted">Tomatoes thrown at a chat or at Bulba while waiting for a reply. Throws here in the Pit and on the
+    <p class="muted">Tomatoes thrown at a chat or at Penafora while waiting for a reply. Throws here in the Pit and on the
       splat wall don't count: you have to earn these.</p>
     <div class="board-me">
-      <div><span class="board-big" id="boardMine">0</span> <span class="muted">this month at chats and Bulba</span>
+      <div><span class="board-big" id="boardMine">0</span> <span class="muted">this month at chats and Penafora</span>
         <small class="muted" id="boardRank"></small></div>
       <label class="wall-check"><input type="checkbox" id="boardJoin"> <span>Show me on the leaderboard (as <b>{{ request.user.username }}</b>)</span></label>
     </div>
@@ -51,7 +51,7 @@
   <section class="pit-box mach-box" data-accent="machine" id="machBox" data-url="{% url 'tomato_machine' %}" data-garden="{% url 'tomato_garden' %}">
     <div class="pit-box-head"><h2>🎰 The Sauce-o-Matic</h2>
       <button type="button" class="na-btn mach-odds-btn" id="machOddsBtn" aria-expanded="false">Odds &amp; rules</button></div>
-    <p class="muted">Runs on tomatoes thrown at chats and Bulba while you wait: every <b id="machCost">300</b> is a spin,
+    <p class="muted">Runs on tomatoes thrown at chats and Penafora while you wait: every <b id="machCost">300</b> is a spin,
       and a golden splat is a free one. No money, ever. Just your time and your dignity.</p>
     <div class="mach-odds" id="machOdds" hidden></div>
 
@@ -90,8 +90,8 @@
           <small class="muted" id="machCompostNote"></small>
           <button type="button" class="na-btn" id="machCompostBtn">♻ Trade 10 compost for a spin</button>
         </div>
-        <label class="mach-line mach-promise">🤝 Bulba's Promise
-          <select id="machPromise" aria-label="The legendary Bulba promises"><option value="">Nothing in particular</option></select></label>
+        <label class="mach-line mach-promise">🤝 Penafora's Promise
+          <select id="machPromise" aria-label="The legendary Penafora promises"><option value="">Nothing in particular</option></select></label>
         <small class="muted" id="machPromiseNote"></small>
       </div>
     </div>
@@ -197,7 +197,7 @@
 <script src="{% static 'mainapp/js/splat_art.js' %}?v=3" data-scenes="{% static 'defaults/backgrounds/' %}"></script>
 {{ radio|json_script:"radioData" }}
 <script src="{% static 'mainapp/js/pit_sound.js' %}?v=2" data-music="{% static 'defaults/music/pit/' %}"></script>
-<script src="{% static 'mainapp/js/tomato_pit.js' %}?v=15"></script>
-<script src="{% static 'mainapp/js/tomato_machine.js' %}?v=11"></script>
+<script src="{% static 'mainapp/js/tomato_pit.js' %}?v=17"></script>
+<script src="{% static 'mainapp/js/tomato_machine.js' %}?v=12"></script>
 </body>
 </html>
