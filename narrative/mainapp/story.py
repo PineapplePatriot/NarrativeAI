@@ -1,5 +1,5 @@
 """
-Story systems (Lattice-style): rules the app keeps, the model only interprets. Bulba builds them through
+Story systems (Lattice-style): rules the app keeps, the model only interprets. Penafora builds them through
 conversation (bulba/tune.py: propose_story_systems); they live with the character's tracker settings
 (Character.tracker_config["systems"]) and their values with each chat (the chat file's "story").
 

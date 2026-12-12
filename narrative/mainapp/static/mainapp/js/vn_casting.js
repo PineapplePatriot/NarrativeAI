@@ -1,6 +1,6 @@
 /* Casting: the sheet an episode starts from.
  *
- * Bulba proposes who is there, the place written out, each person's outfit, the facts that must stay true, how it
+ * Penafora proposes who is there, the place written out, each person's outfit, the facts that must stay true, how it
  * opens and one optional detail. Each part is a proposal: Apply, Edit or Not this, and Undo once applied. Only
  * applied parts go to the episode, where they stay fixed. Nothing is drawn until the user presses a button that
  * says how many pictures it costs.
@@ -93,14 +93,14 @@
               <h2>Casting</h2>
               <p class="cast-muted">Who's there, the place, what they wear and what stays true. What you apply here stays fixed for the whole episode.</p>
               ${pulse ? `<div class="cast-plan"><strong>Pulse plan: ${esc(pulse.title)}</strong><span>${esc(pulse.when_label)} · ${esc(pulse.location)}</span><span>${esc(pulse.purpose)}</span></div>` : ""}
-              <label class="cast-field"><span>Anything you want from this episode? <span class="cast-muted">(optional, Bulba reads it)</span></span>
+              <label class="cast-field"><span>Anything you want from this episode? <span class="cast-muted">(optional, Penafora reads it)</span></span>
                 <textarea class="ep-input cast-short" id="vnLocationHintInput" data-screen-field="location" rows="2" placeholder="Where you meet, what should happen, a mood…"></textarea>
               </label>
               <div class="cast-ask">
-                <button type="button" class="ep-btn ep-btn-primary" onclick="CASTING.ask(this)" ${s.asking ? "disabled" : ""}>🥔 ${s.proposal ? "Ask Bulba again" : "Ask Bulba to cast it"}</button>
+                <button type="button" class="ep-btn ep-btn-primary" onclick="CASTING.ask(this)" ${s.asking ? "disabled" : ""}>🪶 ${s.proposal ? "Ask Penafora again" : "Ask Penafora to cast it"}</button>
                 ${s.proposal ? `<button type="button" class="ep-btn" onclick="CASTING.applyAll()">Apply everything</button>` : ""}
               </div>
-              ${s.asking ? `<div class="cast-bulba" role="status"><span class="cast-potato" aria-hidden="true">🥔</span><span>${vn().story ? "Bulba is reading the story" : "Bulba is reading your chat"}<span class="cast-dots"><i>.</i><i>.</i><i>.</i></span></span></div>` : ""}
+              ${s.asking ? `<div class="cast-bulba" role="status"><span class="cast-potato" aria-hidden="true">🪶</span><span>${vn().story ? "Penafora is reading the story" : "Penafora is reading your chat"}<span class="cast-dots"><i>.</i><i>.</i><i>.</i></span></span></div>` : ""}
               ${s.error ? `<div class="cast-bulba cast-error" role="alert">${esc(s.error)}</div>` : ""}
             </header>
 
@@ -134,10 +134,10 @@
                 <select class="tg-select" id="vnBalance" data-screen-field="balance"><option value="balanced">Balanced</option><option value="dialogue">More dialogue</option><option value="narration">More narration and description</option></select></label>
               <label class="cast-field" for="vnLength" ${rp ? "hidden" : ""}>How much each turn writes
                 <select class="tg-select" id="vnLength" data-screen-field="length"><option value="medium">Medium</option><option value="short">Short: back to me sooner</option><option value="long">Long: let the scene unfold</option></select></label>
-              <label class="cast-check" ${rp ? "hidden" : ""}><input type="checkbox" id="vnWriteOut" data-screen-field="write_out" checked> Turn my notes into my character's actual words and actions <span class="cast-muted">(Bulba writes them in your voice; type exact words in quotes to keep them as they are)</span></label>
+              <label class="cast-check" ${rp ? "hidden" : ""}><input type="checkbox" id="vnWriteOut" data-screen-field="write_out" checked> Turn my notes into my character's actual words and actions <span class="cast-muted">(Penafora writes them in your voice; type exact words in quotes to keep them as they are)</span></label>
               <label class="cast-field" for="vnWritingDirection">Writing preferences <span class="cast-muted">(optional)</span>
                 <textarea class="ep-input" id="vnWritingDirection" data-screen-field="direction" rows="2" placeholder="Length, narration, dialogue, pacing…"></textarea></label>
-              <label class="cast-check"><input type="checkbox" id="vnPolishEnabled" data-screen-field="polish"> Let Bulba polish the habits I approved before each turn shows</label>
+              <label class="cast-check"><input type="checkbox" id="vnPolishEnabled" data-screen-field="polish"> Let Penafora polish the habits I approved before each turn shows</label>
               ${s.place.state === "applied" ? "" : `<label class="cast-check"><input type="checkbox" id="vnGenerateBackground" data-screen-field="generate_background"> No place set: draw a backdrop for wherever the story starts (1 picture)</label>`}
             </details>
 
@@ -168,7 +168,7 @@
 
     badge(part) {
       const state = this.sheet()[part].state;
-      return {proposed: `<span class="cast-badge is-bulba">Bulba suggests</span>`, applied: `<span class="cast-badge is-set">Fixed</span>`,
+      return {proposed: `<span class="cast-badge is-bulba">Penafora suggests</span>`, applied: `<span class="cast-badge is-set">Fixed</span>`,
         editing: `<span class="cast-badge">Editing</span>`}[state] || "";
     },
 
@@ -232,8 +232,8 @@
       return html;
     },
 
-    /* Bulba's outfit card for one person, shown in their row of the looks panel. */
-    /* Bulba's outfit card for one person, shown in their row of the looks panel: the outfit, and the moods this
+    /* Penafora's outfit card for one person, shown in their row of the looks panel. */
+    /* Penafora's outfit card for one person, shown in their row of the looks panel: the outfit, and the moods this
        episode needs (ticked where the look has them). After the look is applied, the missing moods stay on offer. */
     outfitCard(key) {
       const o = this.sheet().outfits[key];
@@ -261,7 +261,7 @@
       }
       const count = 1 + (moods.length || (window.EPISODE_LOOKS?.coreMoods || []).length - 1 || 5);
       return `<div class="cast-outfit">
-          <span class="cast-badge is-bulba">Bulba suggests</span>
+          <span class="cast-badge is-bulba">Penafora suggests</span>
           <strong>${esc(look ? look.name : o.name)}</strong>
           <p>${esc(look ? (look.outfit || "") : o.items)}</p>
           ${o.why ? `<p class="cast-muted">${esc(o.why)}</p>` : ""}
@@ -295,7 +295,7 @@
       } catch (_) { /* the line just stays as it was */ }
     },
 
-    /* ---------- Bulba ---------- */
+    /* ---------- Penafora ---------- */
 
     async ask(btn) {
       const s = this.sheet();
@@ -325,7 +325,7 @@
       const s = this.sheet();
       s.proposal = c;
       s.cast = c.cast && c.cast.length ? c.cast : s.cast;
-      // A part the user already fixed stays as they left it; Bulba's new idea waits beside it as a proposal.
+      // A part the user already fixed stays as they left it; Penafora's new idea waits beside it as a proposal.
       if (s.place.state !== "applied" && c.place && c.place.name) s.place = {state: "proposed", value: {...c.place}};
       if (s.facts.state !== "applied" && c.facts?.length) s.facts = {state: "proposed", value: [...c.facts]};
       if (s.opening.state !== "applied" && c.opening) s.opening = {state: "proposed", value: c.opening};

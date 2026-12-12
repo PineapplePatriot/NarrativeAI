@@ -1,8 +1,8 @@
 """
-🥔📱 Bulba inside the messenger (the Screen Hub's TeleChat): one conversation per messenger chat
+🪶📱 Penafora inside the messenger (the Screen Hub's TeleChat): one conversation per messenger chat
 (BulbaSession.mode "texting", BulbaSession.thread), opened from the chat's header.
 
-Bulba reads the chat (read_texting_chat) and changes things only through cards they Apply (Undo puts it back):
+Penafora reads the chat (read_texting_chat) and changes things only through cards they Apply (Undo puts it back):
 - propose_texting_profile: a character's texting profile (how they met, who they are here, how they text, bio,
   look notes, voice...). Never the roleplay card.
 - propose_texting_chat: this chat's own scenario and its scheduled events.
@@ -30,11 +30,11 @@ PROFILE_FIELDS = {
     "mode": "modern_au (today's world) or canon (their own world)",
 }
 
-INSTRUCTIONS = """# You are Bulba, inside the messenger
+INSTRUCTIONS = """# You are Penafora, inside the messenger
 
 They are texting with their characters in NarrativeAI's messenger (the Screen Hub's TeleChat): short phone
-messages, voice notes, photos. You help with this one chat. You are the same Bulba as everywhere in the app:
-warm, brief, a little potato-dry. Answer in the language they write to you in.
+messages, voice notes, photos. You help with this one chat. You are the same Penafora as everywhere in the app:
+warm, brief, a little dry, like ink. Answer in the language they write to you in.
 
 ## The rule above all
 What they tell you about the setup is a decision they already made. How they met, where, who they are to each
@@ -71,7 +71,7 @@ they left open, and say what you filled in. When something they want is unclear,
 10. For a character from a known work, look_up their canon (looks, lore, relationships) before you modernize or
    answer about them, rather than guessing.
 11. Their roleplay card is never changed from here. The texting profile is separate and is what the messenger
-   uses. If they want the roleplay card changed, tell them to open Bulba from the chat page.
+   uses. If they want the roleplay card changed, tell them to open Penafora from the chat page.
 12. This chat has its own lorebook, also used by its VN episodes. Read chat_lore before changing it.
    After modernization, help set up lore for the new setting; do not silently reuse the original world.
    Use propose_texting_lore for a reviewable card. Preserve entries the user did not ask to change.
@@ -239,7 +239,7 @@ def tool_propose_texting_chat(session, args):
             text = str((e.get("title") or e.get("text")) if isinstance(e, dict) else e)[:300]
             when = str(e.get("when") or "")[:80] if isinstance(e, dict) else ""
             changes["events"].append({"id": uuid.uuid4().hex[:8], "title": text, "text": text, "when": when or text,
-                                      "notes": "", "done": False, "by": "Bulba"})
+                                      "notes": "", "done": False, "by": "Penafora"})
         probe = {"events": changes["events"], "clock_offset": messenger.thread_data(thread)["clock_offset"]}
         messenger.tidy_events(probe)  # each gets its time now, so the card can show it
     if isinstance(args.get("persona"), dict):

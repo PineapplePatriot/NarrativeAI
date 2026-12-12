@@ -193,8 +193,8 @@ AUTH_USER_MODEL = 'users.User'
 
 DEFAULT_USER_IMAGE = MEDIA_URL + "users/ava.png"
 
-# What one subscription covers per calendar month, in US dollars (chat, Bulba and background jobs together).
-# At the limit, chatting, Bulba and background jobs stop until the 1st (until our own endpoint and wallet
+# What one subscription covers per calendar month, in US dollars (chat, Penafora and background jobs together).
+# At the limit, chatting, Penafora and background jobs stop until the 1st (until our own endpoint and wallet
 # exist, this guards the user's OpenRouter key). Set SUBSCRIPTION_LIMIT_ENFORCED = False to only show the meter.
 SUBSCRIPTION_MONTHLY_LIMIT = 100.0
 SUBSCRIPTION_LIMIT_ENFORCED = True
@@ -225,6 +225,6 @@ LIVE_INLINE = sys.argv[1:2] == ["test"]
 # 📥 Telegram sticker packs in the messenger (Screen Hub): a bot token from @BotFather, set as a Railway variable
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 
-# Bulba's checks of drawn pictures (limbs, faces, who's in it) call a vision model; the test suite runs without them
+# Penafora's checks of drawn pictures (limbs, faces, who's in it) call a vision model; the test suite runs without them
 # unless a test switches them on with its own mocks.
 PICTURE_CHECKS = "test" not in sys.argv

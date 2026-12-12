@@ -1,9 +1,9 @@
 /* 🧩 The card as sections (mainapp/card_sections.py), on the character's edit page.
-   - An old card (one text box) gets "Upgrade this card": Bulba sorts it into sections, nothing lost; it changes
+   - An old card (one text box) gets "Upgrade this card": Penafora sorts it into sections, nothing lost; it changes
      only when they press Save. Or they start a fresh structured card of a kind: one person, several, a world.
    - Each section has an on/off switch and what it costs in tokens; the description box shows the text the AI
      reads, made from the switched-on sections (read-only while the card has sections).
-   - Fill empty (Bulba drafts the blanks), Appearance from the picture, add people or their own sections. */
+   - Fill empty (Penafora drafts the blanks), Appearance from the picture, add people or their own sections. */
 (function () {
     const box = document.getElementById('cardSections');
     if (!box) return;
@@ -99,7 +99,7 @@
         data.focus = data.focus || [];
         box.innerHTML = `<div class="cs-top"><b>🧩 Sections</b> <span class="cs-kind">${esc(KIND[data.kind])}</span>
               <span class="cs-total">~${costs ? costs.total : 0} tokens in all</span></div>
-            <div class="cs-focus" title="What the story is mainly about: Bulba gives the card's words to it (pick any)">🎯 Focus:
+            <div class="cs-focus" title="What the story is mainly about: Penafora gives the card's words to it (pick any)">🎯 Focus:
               ${FOCUS.map(([k, label]) => `<button type="button" class="cs-chip${data.focus.includes(k) ? ' on' : ''}" data-focus="${k}">${label}</button>`).join('')}</div>
             ${shared ? `<fieldset class="cs-person cs-shared"><legend>${data.kind === 'simulation' ? 'The world' : 'What they share'}</legend>${shared}</fieldset>` : ''}
             ${people}
@@ -108,7 +108,7 @@
             <button type="button" class="cs-chip" data-act="extra">+ Your own section</button>
             <div class="cs-actions cs-main">
               <button type="button" class="btn-secondary cs-save" data-act="save">💾 Save sections</button>
-              <button type="button" class="cs-chip" data-act="fill" title="Bulba drafts the switched-on sections that are empty (costs a little)">✨ Fill empty ones</button>
+              <button type="button" class="cs-chip" data-act="fill" title="Penafora drafts the switched-on sections that are empty (costs a little)">✨ Fill empty ones</button>
               <button type="button" class="cs-chip" data-act="plain" title="Keep the text as it is now, as one box">Back to one box</button>
             </div>
             <p class="cs-status section-help" aria-live="polite">${dirty ? 'Not saved yet: press Save sections.' : ''}</p>`;
@@ -180,7 +180,7 @@
         if (!b || busy) return;
         if (b.dataset.new) return run({ action: 'new', kind: b.dataset.new }, 'Setting it up…', d => { dirty = true; got(d, 'Fill in the sections and press Save sections. The old text is still in the description until you save.'); });
         if (b.dataset.picture != null) {
-            return run({ action: 'picture', person: Number(b.dataset.picture), sections: data }, 'Bulba is looking at the picture…', d => {
+            return run({ action: 'picture', person: Number(b.dataset.picture), sections: data }, 'Penafora is looking at the picture…', d => {
                 dirty = true; got(d, `Appearance written from the picture${d.looked ? ` (looked: ${d.looked})` : ''}. Check it, then Save sections.`);
             });
         }
@@ -192,7 +192,7 @@
             return changed(true);
         }
         const act = b.dataset.act;
-        if (act === 'structure') return run({ action: 'structure' }, 'Sorting the card into sections… (Bulba reads it; a long card takes a minute)', d => {
+        if (act === 'structure') return run({ action: 'structure' }, 'Sorting the card into sections… (Penafora reads it; a long card takes a minute)', d => {
             dirty = true;
             got(d, 'Sorted. Nothing has changed yet: check the sections and press Save sections. Anything that fit nowhere is under “More”.');
         });
@@ -202,7 +202,7 @@
             return changed(true);
         }
         if (act === 'extra') { data.extra.push({ title: 'More', text: '', on: true }); return changed(true); }
-        if (act === 'fill') return run({ action: 'fill', sections: data }, 'Bulba is drafting the empty sections…', d => { dirty = true; got(d, 'Drafted. Read them over, change what you like, then Save sections.'); });
+        if (act === 'fill') return run({ action: 'fill', sections: data }, 'Penafora is drafting the empty sections…', d => { dirty = true; got(d, 'Drafted. Read them over, change what you like, then Save sections.'); });
         if (act === 'save') return run({ action: 'save', sections: data }, 'Saving…', d => { dirty = false; got(d, '✓ Saved. The description below is made from these sections.'); });
         if (act === 'plain') {
             if (!confirm('Go back to one text box? The text stays as it is now; the sections are dropped.')) return;

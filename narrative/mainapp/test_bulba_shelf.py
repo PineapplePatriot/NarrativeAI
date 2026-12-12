@@ -1,4 +1,4 @@
-"""📚 Bulba sees all their presets: list, read, switch, mix; and a preset sent as a file (mainapp/bulba/shelf.py)."""
+"""📚 Penafora sees all their presets: list, read, switch, mix; and a preset sent as a file (mainapp/bulba/shelf.py)."""
 import io
 import json
 import zipfile

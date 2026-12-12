@@ -1,6 +1,6 @@
 /* A round ↓ button that appears when you've scrolled up from the latest messages, and takes you back down.
    NAScrollDown.attach(listElement, {above: elementItShouldSitAbove}). Works whether the list scrolls itself
-   (the chat, Bulba on a computer) or the whole page scrolls (Bulba on a phone). */
+   (the chat, Penafora on a computer) or the whole page scrolls (Penafora on a phone). */
 (function () {
 const CSS = `/* ↓ back to the latest message (static/js/scrolldown.js) */
 .na-scroll-down { position: fixed; z-index: 40; width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(167, 139, 250, .6);
@@ -21,7 +21,7 @@ window.NAScrollDown = {
         btn.setAttribute('aria-label', 'Scroll down to the latest message');
         btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16.5l-6-6 1.4-1.4 4.6 4.6 4.6-4.6L18 10.5z"/></svg>';
         btn.hidden = true;
-        if (!document.getElementById('naScrollDownCss')) {  // here, not in a stylesheet: Bulba's panel in a chat has none
+        if (!document.getElementById('naScrollDownCss')) {  // here, not in a stylesheet: Penafora's panel in a chat has none
             const style = document.createElement('style');
             style.id = 'naScrollDownCss';
             style.textContent = CSS;

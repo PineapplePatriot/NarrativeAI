@@ -1,4 +1,4 @@
-"""🧭 Story direction: the card's, a chat's own, imports from tags, the prompt line, Bulba (story_direction.py)."""
+"""🧭 Story direction: the card's, a chat's own, imports from tags, the prompt line, Penafora (story_direction.py)."""
 import json
 
 from django.contrib.auth import get_user_model

@@ -408,7 +408,7 @@ def with_directed(message, note):
 
 
 def polish_of(message):
-    """Bulba's polish on the version on screen, if its text hasn't changed since: {"original", "fixes"}."""
+    """Penafora's polish on the version on screen, if its text hasn't changed since: {"original", "fixes"}."""
     rec = _extras(message).get("polish") or {}
     return rec if rec.get("original") and rec.get("text") == message[2] else None
 

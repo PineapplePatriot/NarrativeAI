@@ -124,7 +124,7 @@ class MessengerActionTests(TestCase):
 
 
 class RegenerateAndSetupTests(MessengerActionTests):
-    """↻ Try again with a note, and 🥔 Bulba's setup for characters not yet adapted for texting."""
+    """↻ Try again with a note, and 🪶 Penafora's setup for characters not yet adapted for texting."""
     test_the_page_opens = test_uploads_answer_json = test_texting_and_message_actions = None
     test_group_chats_profiles_and_settings = None
 
@@ -152,7 +152,7 @@ class RegenerateAndSetupTests(MessengerActionTests):
         from mainapp import messenger
         tid = self.thread()
         member = self.post(action="load_thread", thread_id=tid).json()["thread"]["members"][0]
-        self.assertFalse(member["set_up"])  # the chat offers Bulba's setup
+        self.assertFalse(member["set_up"])  # the chat offers Penafora's setup
         self.post(action="modernize_bulba", char_slug=self.rose.slug, mode="modern_au", hint="she runs a night florist")
         self.rose.refresh_from_db()
         self.assertTrue(messenger.is_set_up(self.rose))
@@ -166,7 +166,7 @@ class RegenerateAndSetupTests(MessengerActionTests):
 
 
 class BulbaJsonTests(TestCase):
-    """Bulba's answers for the messenger: thinking, fences and cut-off answers still give a profile."""
+    """Penafora's answers for the messenger: thinking, fences and cut-off answers still give a profile."""
     def test_reading_lenient_json(self):
         from mainapp.messenger import _read_json
         self.assertEqual(_read_json('<think>hmm {not this}</think>```json\n{"bio": "hi", "n": 1}\n```'), {"bio": "hi", "n": 1})
@@ -449,7 +449,7 @@ class SetupLookAndLoreTests(TestCase):
 
 
 class SplitAndGroupTests(MessengerActionTests):
-    """✂️ A card with several people → separate characters and a group chat; 🥔 the group's shared scenario."""
+    """✂️ A card with several people → separate characters and a group chat; 🪶 the group's shared scenario."""
     test_the_page_opens = test_uploads_answer_json = test_texting_and_message_actions = None
     test_group_chats_profiles_and_settings = None
 

@@ -15,9 +15,9 @@
     const wait = (ms) => new Promise(r => setTimeout(r, calm() ? Math.min(ms, 60) : ms));
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const TIER = { common: 'Common', rare: 'Rare', legendary: 'Legendary' };
-    const KINDS = { gardener: 'Gardeners', skin: 'Things to throw', hat: "Bulba's hats", trail: 'Cursor trails', companion: 'Companions', frame: 'Name frames', stickers: 'Sticker packs',
+    const KINDS = { gardener: 'Gardeners', skin: 'Things to throw', hat: "Penafora's hats", trail: 'Cursor trails', companion: 'Companions', frame: 'Name frames', stickers: 'Sticker packs',
                     badge: 'Badges', decor: 'Garden decorations', seed: 'Seeds', oddity: 'Oddities' };
-    const WEAR = { hat: 'Put it on Bulba', trail: 'Use it', badge: 'Wear it', companion: 'Hang it up', frame: 'Wear it' };
+    const WEAR = { hat: 'Put it on Penafora', trail: 'Use it', badge: 'Wear it', companion: 'Hang it up', frame: 'Wear it' };
     let state = null, busy = false;
     // 🏮 Banners: the seasonal one (while it runs) and the standard one; the one you look at is the one you pull on
     let bannerId = (() => { try { return localStorage.getItem('na-mach-banner') || ''; } catch (e) { return ''; } })();
@@ -68,7 +68,7 @@
         $('machCompostBtn').disabled = busy || !enough;
         if ($('sumSpins')) $('sumSpins').textContent = s.spins.toLocaleString();
         if ($('sumCompost')) $('sumCompost').textContent = `${have} / ${need}`;
-        // Bulba's Promise: on the standard banner any legendary; on a seasonal one, which featured legendary
+        // Penafora's Promise: on the standard banner any legendary; on a seasonal one, which featured legendary
         const sel = $('machPromise');
         if (sel.dataset.banner !== B.id) {
             sel.dataset.banner = B.id;
@@ -90,7 +90,7 @@
         } else {
             sel.value = s.promise || '';
             const promised = s.promise && prize(s.promise);
-            $('machPromiseNote').textContent = !promised ? 'Pick a legendary and Bulba promises you get it: a coin flip on your next legendary, and a sure thing on the one after if the flip goes wrong.'
+            $('machPromiseNote').textContent = !promised ? 'Pick a legendary and Penafora promises you get it: a coin flip on your next legendary, and a sure thing on the one after if the flip goes wrong.'
                 : s.promise_sure ? `Your next legendary is guaranteed to be ${promised.emoji} ${promised.name}.`
                 : `Your next legendary is a 50/50 for ${promised.emoji} ${promised.name}. If it isn't, the one after is.`;
         }
@@ -112,7 +112,7 @@
         if (B.id === 'standard') {
             const legends = s.prizes.filter(p => p.tier === 'legendary' && !p.banner && p.now);
             body = `<div class="mb-art mb-art-standard"><div class="mb-title"><small>The Sauce-o-Matic</small><h3>🎰 Standard</h3>
-                <p>${esc(B.tagline)} Bulba's Promise picks the legendary you're after.</p></div>
+                <p>${esc(B.tagline)} Penafora's Promise picks the legendary you're after.</p></div>
                 <div class="mb-show">${legends.map(p => `<div class="mb-feat legendary small" title="${esc(p.note)}"><span class="e">${pe(p)}</span><b>${esc(p.name)}</b></div>`).join('')}</div></div>`;
         } else {
             const L = (B.featured.legendary || []).map(prize), R = (B.featured.rare || []).map(prize);
@@ -146,9 +146,9 @@
         $('machOdds').innerHTML = `<table>${Object.entries(s.odds).map(([t, n]) => `<tr><td><b>${TIER[t]}</b></td><td>${n}%</td>
             <td class="muted">${s.prizes.filter(p => p.tier === t && p.now).length} things</td></tr>`).join('')}</table>
             <ul><li>At least one rare (or better) every ${s.pity.rare_at} pulls, and a legendary by pull ${s.pity.legend_at} at the latest.</li>
-            <li><b>Bulba's Promise</b>: choose a legendary. Each legendary is it half the time, and if it isn't, the next one is.</li>
+            <li><b>Penafora's Promise</b>: choose a legendary. Each legendary is it half the time, and if it isn't, the next one is.</li>
             <li>Getting something you keep only one of again turns it into compost (♻ ${s.compost_spin} compost = 1 spin). Seeds and garden things stack.</li>
-            <li>A golden splat (1 in 500) thrown at a chat or Bulba is a free spin.</li>
+            <li>A golden splat (1 in 500) thrown at a chat or Penafora is a free spin.</li>
             <li>The garden helps too: filled orders pay tomatoes toward your next spin, and a rare mutation is a free spin.</li>
             <li><b>Banners</b>: a seasonal banner runs for a few months with its own featured things (a legendary there is featured half the
               time, surely after a miss; rares too) and its own pity count. Its things are only on it, only while it runs. Everything
@@ -300,7 +300,7 @@
     }
     function extra(r) {
         const p = prize(r.id), lines = [];
-        if (r.promise === 'promise') lines.push('🤝 Bulba kept the promise.');
+        if (r.promise === 'promise') lines.push('🤝 Penafora kept the promise.');
         if (r.promise === 'lost') lines.push('Not the promised one. Your next legendary will be.');
         if (r.dup) lines.push(`Already had it: ♻ +${r.compost} compost`);
         else if (['seed', 'decor'].includes(p.kind)) lines.push('Into the garden basket.');
@@ -380,7 +380,7 @@
         const promise = results.find(r => r.promise);
         $('machTenSum').textContent = [count('legendary') && `${count('legendary')} legendary`, count('rare') && `${count('rare')} rare`,
             count('common') && `${count('common')} common`, compost && `♻ +${compost} compost`,
-            promise && (promise.promise === 'promise' ? '🤝 Bulba kept the promise' : 'the promised one comes next time')].filter(Boolean).join(' · ');
+            promise && (promise.promise === 'promise' ? '🤝 Penafora kept the promise' : 'the promised one comes next time')].filter(Boolean).join(' · ');
         advance = null;
         bar('Done', false);
         await press();

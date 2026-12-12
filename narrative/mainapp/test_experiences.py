@@ -441,7 +441,7 @@ class StorybookTests(SimpleTestCase):
 
 
 class DesignedTrackerTests(SimpleTestCase):
-    """Custom tracker fields Bulba designs: look, colour, what moves them, levels that steer the writing."""
+    """Custom tracker fields Penafora designs: look, colour, what moves them, levels that steer the writing."""
     FIELD = {"label": "Patience", "type": "meter", "min": 0, "max": 100, "look": "ring", "color": "#f472b6",
              "icon": "⏳", "raises": ["13 answers precisely"], "lowers": ["Wasted time", "Flattery"],
              "levels": [{"from": 60, "to": 100, "name": "Indulgent", "note": "He explains at length."},

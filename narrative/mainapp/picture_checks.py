@@ -1,8 +1,8 @@
 """
-Bulba's check of a drawn picture, and "draw, check, redraw once if it's wrong".
+Penafora's check of a drawn picture, and "draw, check, redraw once if it's wrong".
 
 Image models still slip: a third arm, merged hands, six fingers, a face that isn't the reference's, people in a
-picture of an empty room. After a picture is drawn, Bulba looks at it (with the reference pictures when there are
+picture of an empty room. After a picture is drawn, Penafora looks at it (with the reference pictures when there are
 any) and lists what's wrong in plain sentences. When something is, the picture is drawn once more and the one
 with fewer problems is kept. The check is a text call with pictures attached; only the redraw costs a picture.
 
@@ -36,7 +36,7 @@ PROMPT = (
 
 
 def check(user, kind, drawn, refs=(), outfit="", people="", what=""):
-    """{"ok": True/False/None, "issues": [...]}: None when Bulba couldn't look at it."""
+    """{"ok": True/False/None, "issues": [...]}: None when Penafora couldn't look at it."""
     from mainapp.bulba import vision
     refs = list(refs or [])[:3]
     try:
@@ -53,16 +53,16 @@ def check(user, kind, drawn, refs=(), outfit="", people="", what=""):
                                     max_tokens=2000, temperature=0.1)
     except (ValueError, ai_client.AIError) as exc:
         log.info("picture check skipped: %s", exc)
-        return {"ok": None, "issues": ["Bulba couldn't look at this picture to check it."]}
+        return {"ok": None, "issues": ["Penafora couldn't look at this picture to check it."]}
     raw = messenger._read_json(answer or "")
     if not isinstance(raw.get("problems"), list):
-        return {"ok": None, "issues": ["Bulba couldn't read this picture to check it."]}
+        return {"ok": None, "issues": ["Penafora couldn't read this picture to check it."]}
     issues = [" ".join(str(p).split())[:200] for p in raw["problems"] if str(p).strip()][:6]
     return {"ok": not issues, "issues": issues}
 
 
 def draw_checked(user, prompt, references=None, kind="scene", outfit="", people="", what="", checker=None, draw=None):
-    """Draw, have Bulba check it, and draw once more if something is wrong; keep the picture with fewer problems.
+    """Draw, have Penafora check it, and draw once more if something is wrong; keep the picture with fewer problems.
 
     `checker(drawn) -> review` replaces the generic check (looks use their own, which counts arms and hands).
     Returns (picture bytes, total cost, review), where review also says whether it was redrawn.

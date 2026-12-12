@@ -127,7 +127,7 @@ document.addEventListener("click", (event) => {
         case "branch":
             if (index !== null) openBranchModal(index);
             break;
-        case "polish": {  // 🧹: Bulba's polish on this reply, now (shown while it fixes some habit)
+        case "polish": {  // 🧹: Penafora's polish on this reply, now (shown while it fixes some habit)
             const el = btn.closest('.message');
             runPolish(el, true, Number(el && el.dataset.index !== undefined ? el.dataset.index : index));
             break;
@@ -444,7 +444,7 @@ let isGenerating = false;
 // A reply that's written but still being polished or translated: nothing new starts until it's finished
 let finishing = 0;
 function isBusy(say = false) {
-    if (finishing && say) showChatNotice('One moment: Bulba is still finishing the last reply.');
+    if (finishing && say) showChatNotice('One moment: Penafora is still finishing the last reply.');
     return isGenerating || finishing > 0;
 }
 let placeholderBefore = null;
@@ -454,7 +454,7 @@ function lockWhileFinishing() {
     messagesContainer.classList.add('finishing');
     if (placeholderBefore === null) {
         placeholderBefore = messageInput.placeholder;
-        messageInput.placeholder = 'Bulba is finishing the reply…';
+        messageInput.placeholder = 'Penafora is finishing the reply…';
     }
 }
 function unlockFinished() {
@@ -466,7 +466,7 @@ function unlockFinished() {
 }
 let currentRequest = null;
 let deleteMessageIndex = -1;
-// Bulba's helpers in the chat (Write for me, ideas, wording a note, condensing) are waits too
+// Penafora's helpers in the chat (Write for me, ideas, wording a note, condensing) are waits too
 const SLOW_ACTIONS = new Set(['expand', 'ideas', 'note_ideas', 'word_note', 'condense', 'polish', 'translate']);
 let slowJobs = 0;
 const pageFetch = window.fetch.bind(window);
@@ -691,7 +691,7 @@ async function requestReply(body) {
 function updateSpending(s) {
     if (!s) return;
     const line = document.getElementById('spendingLine'), fill = document.getElementById('spendingFill');
-    if (line) line.textContent = `$${s.spent.toFixed(2)} of $${s.limit.toFixed(2)} used (chat, Bulba and background jobs)`;
+    if (line) line.textContent = `$${s.spent.toFixed(2)} of $${s.limit.toFixed(2)} used (chat, Penafora and background jobs)`;
     if (fill) fill.style.width = `${Math.min(100, s.spent / s.limit * 100)}%`;
 }
 
@@ -955,11 +955,11 @@ function saveMessage(index) {
         return;
     }
 
-    // Send edit request to server (a translated reply: Bulba updates the English the story continues from)
+    // Send edit request to server (a translated reply: Penafora updates the English the story continues from)
     const translated = !!(window.READING_LANGUAGE && messageText.dataset.original);
     const saveBtn = message.querySelector('.save-btn');
     if (translated) {
-        setStage(message, '🌐 Bulba is updating the English version…', true);
+        setStage(message, '🌐 Penafora is updating the English version…', true);
         if (saveBtn) saveBtn.disabled = true;
     }
     fetch(window.location.href, {
@@ -986,7 +986,7 @@ function saveMessage(index) {
                 editTextarea.value = newText;
                 if (data.original) messageText.dataset.original = encodeURIComponent(data.original);
                 cancelEdit(index);
-                if (data.watch && window.Watch) Watch.refresh(data.watch);  // edited a polished reply: Bulba asks why
+                if (data.watch && window.Watch) Watch.refresh(data.watch);  // edited a polished reply: Penafora asks why
             } else {
                 if (data.resync) { showChatNotice(data.error); reloadFor('an edit found the chat changed since the page loaded', 900); }
                 else showChatError(data.keep_draft ? data.error + ' Your edit is still here: press Save to try again.'
@@ -1183,7 +1183,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 })();
 
-// The pen menu's two parts: the director's note for the next reply (send it, have Bulba word it, or have Bulba
+// The pen menu's two parts: the director's note for the next reply (send it, have Penafora word it, or have Penafora
 // come up with one), and redoing the last reply (shortcuts, wording, rewrite)
 (function () {
     const input = document.getElementById('guidanceInput');
@@ -1196,7 +1196,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         const d = await resp.json();
         updateSpending(d.spending);
-        if (!d.success) throw new Error(d.error || 'Bulba could not do it.');
+        if (!d.success) throw new Error(d.error || 'Penafora could not do it.');
         return d;
     };
     const busy = async (btn, label, work) => {
@@ -1209,7 +1209,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const wordIt = (btn, box, rewrite) => btn.onclick = () => {
         const wish = box.value.trim();
         if (!wish) { box.focus(); box.placeholder = 'Write roughly what you want first, then press this.'; return; }
-        busy(btn, '🥔 Wording…', async () => { box.value = (await post({ action: 'word_note', text: wish, rewrite })).note; });
+        busy(btn, '🪶 Wording…', async () => { box.value = (await post({ action: 'word_note', text: wish, rewrite })).note; });
     };
     wordIt(document.getElementById('wordNoteBtn'), input, false);
     wordIt(document.getElementById('wordRedoBtn'), redo, true);
@@ -1335,7 +1335,7 @@ async function expandInput(more = false) {
         takeDraft();  // it's in the box now: the server can forget it
         messageInput.value = d.success ? d.text : draft;
         if (!d.success) showChatNotice(d.error || 'Could not write it.');
-        else if (d.polished) showChatNotice(`🧹 Bulba fixed ${d.polished} thing${d.polished === 1 ? '' : 's'} in it, as you asked.`);
+        else if (d.polished) showChatNotice(`🧹 Penafora fixed ${d.polished} thing${d.polished === 1 ? '' : 's'} in it, as you asked.`);
         updateSpending(d.spending);
     } catch (err) { messageInput.value = draft; showChatNotice(err.message); }
     finally {
@@ -1929,7 +1929,7 @@ branchModal.addEventListener('click', (e) => { if (e.target === branchModal) clo
             ${dot(c, false, 'data-pick')}<b style="color:${palette[c] ? palette[c][0] : 'inherit'}">${esc(who)}</b>
             <button type="button" class="icon-btn" data-remove title="Forget">✕</button>
             ${open === who ? `<div class="dialogue-colors">${names.map(n => dot(n, n === c)).join('')}</div>` : ''}</div>`).join('')
-            || '<small class="skin-note">No one yet: Bulba sets them up with the look, or add one.</small>';
+            || '<small class="skin-note">No one yet: Penafora sets them up with the look, or add one.</small>';
         document.body.dataset.dialogue = state.mode;
         document.body.className = document.body.className.replace(/\b(has-you|you-[a-z]+)\b/g, '').trim();
         if (state.you) document.body.classList.add('has-you', 'you-' + state.you);
@@ -2173,7 +2173,7 @@ branchModal.addEventListener('click', (e) => { if (e.target === branchModal) clo
     };
 })();
 
-// --- Bulba in the chat: a side panel (full screen on phones) with Bulba looking at this chat ---
+// --- Penafora in the chat: a side panel (full screen on phones) with Penafora looking at this chat ---
 (function () {
     const drawer = document.getElementById('bulbaDrawer');
     const btn = document.getElementById('bulbaBtn');
@@ -2185,17 +2185,17 @@ branchModal.addEventListener('click', (e) => { if (e.target === branchModal) clo
         btn.classList.toggle('active', open);
     };
     btn.onclick = () => toggle(drawer.hidden);
-    // On a chat page the top bar's Bulba means "Bulba about this chat", not the setup conversation
+    // On a chat page the top bar's Penafora means "Penafora about this chat", not the setup conversation
     document.querySelector('.na-links a[href$="/bulba/"]')?.addEventListener('click', (e) => {
         e.preventDefault();
         toggle(true);
     });
     // Coming back from the setup page's list (?bulba=1): open the panel straight away
     if (new URLSearchParams(window.location.search).get('bulba') === '1') toggle(true);
-    // From another page with something to ask (?bulba_ask=...): Bulba opens with it typed, not sent
+    // From another page with something to ask (?bulba_ask=...): Penafora opens with it typed, not sent
     const askFromUrl = new URLSearchParams(window.location.search).get('bulba_ask');
     if (askFromUrl) setTimeout(() => window.askBulba && window.askBulba(askFromUrl.slice(0, 600)), 0);
-    // Open Bulba with something already typed for it (it isn't sent until they press Send)
+    // Open Penafora with something already typed for it (it isn't sent until they press Send)
     window.askBulba = (draft) => {
         if (!frame.src) {
             frame.src = drawer.dataset.src + (draft ? `?draft=${encodeURIComponent(draft)}` : '');
@@ -2205,7 +2205,7 @@ branchModal.addEventListener('click', (e) => { if (e.target === branchModal) clo
             if (draft) frame.contentWindow.postMessage({ bulbaDraft: draft }, window.location.origin);
         }
     };
-    // A Bulba Watch note: open Bulba with that note loaded (Bulba explains it and proposes a fix)
+    // A Penafora Watch note: open Penafora with that note loaded (Penafora explains it and proposes a fix)
     window.openBulbaNote = (id) => {
         if (!frame.src) {
             frame.src = drawer.dataset.src + `?note=${encodeURIComponent(id)}`;
@@ -2218,15 +2218,15 @@ branchModal.addEventListener('click', (e) => { if (e.target === branchModal) clo
     document.getElementById('bulbaClose').onclick = () => toggle(false);
     window.addEventListener('message', (e) => {
         if (e.origin !== window.location.origin || !e.data) return;
-        if (e.data.watch && window.Watch) { Watch.refresh(e.data.watch); return; }  // Bulba opened a note
+        if (e.data.watch && window.Watch) { Watch.refresh(e.data.watch); return; }  // Penafora opened a note
         if (!e.data.bulba) return;
-        if (e.data.bulba === 'reply') {  // Bulba's rewrite is now the last reply: show it (Bulba stays open)
+        if (e.data.bulba === 'reply') {  // Penafora's rewrite is now the last reply: show it (Penafora stays open)
             const url = new URL(window.location.href);
             url.searchParams.set('bulba', '1');
             window.location.href = url.toString();
             return;
         }
-        showChatNotice(e.data.bulba === 'undo' ? 'Bulba undid its change.' : 'Bulba changed your setup: the next reply uses it.');
+        showChatNotice(e.data.bulba === 'undo' ? 'Penafora undid its change.' : 'Penafora changed your setup: the next reply uses it.');
     });
 })();
 
@@ -2275,7 +2275,7 @@ function showChatNotice(text) {
         if (!d.success) { showChatNotice(d.error || 'Could not change the layout.'); return; }
         document.body.classList.toggle('layout-book', d.layout === 'book');
         choice.querySelectorAll('[data-layout]').forEach(x => x.classList.toggle('on', x.dataset.layout === d.layout));
-        if (d.watch && window.Watch) Watch.refresh(d.watch);  // the book without director mode: Bulba may offer it
+        if (d.watch && window.Watch) Watch.refresh(d.watch);  // the book without director mode: Penafora may offer it
     });
     // In the book, your messages are small markers between chapters: click one to read or edit it
     document.getElementById('messagesContainer')?.addEventListener('click', (e) => {
@@ -2356,14 +2356,14 @@ document.addEventListener('load', e => {
 document.querySelectorAll('img.character-sprite').forEach(img => { if (img.complete) markStanding(img); });
 
 
-// Bulba's ideas (an extra): three ways to go on. Playing: things you could say or do (send as they are, or
+// Penafora's ideas (an extra): three ways to go on. Playing: things you could say or do (send as they are, or
 // have them written out in your voice). Directing: things that could happen next.
 async function showIdeas() {
     const box = document.getElementById('ideasBox'), btn = document.getElementById('ideasBtn');
     if (!box || isGenerating) return;
     if (!box.hidden && !box.dataset.busy) { box.hidden = true; return; }
     box.hidden = false; box.dataset.busy = '1';
-    box.innerHTML = '<div class="ideas-head">🥔 Bulba is thinking…</div>';
+    box.innerHTML = '<div class="ideas-head">🪶 Penafora is thinking…</div>';
     if (btn) btn.disabled = true;
     try {
         const resp = await fetch(window.location.href, {
@@ -2375,7 +2375,7 @@ async function showIdeas() {
         updateSpending(d.spending);
         const directing = d.mode === 'director';
         const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-        box.innerHTML = `<div class="ideas-head">🥔 ${directing ? 'What could happen next' : 'You could…'}
+        box.innerHTML = `<div class="ideas-head">🪶 ${directing ? 'What could happen next' : 'You could…'}
                 <button type="button" class="ideas-x" title="Close">✕</button></div>` +
             d.ideas.map((idea, i) => `<div class="idea"><span>${esc(idea)}</span><span class="idea-actions">
                 <button type="button" data-idea="${i}" data-how="use">Use</button>
@@ -2393,7 +2393,7 @@ async function showIdeas() {
             else { messageInput.style.height = 'auto'; messageInput.style.height = messageInput.scrollHeight + 'px'; messageInput.focus(); }
         };
     } catch (err) {
-        box.innerHTML = `<div class="ideas-head">🥔 ${err.message} <button type="button" class="ideas-x">✕</button></div>`;
+        box.innerHTML = `<div class="ideas-head">🪶 ${err.message} <button type="button" class="ideas-x">✕</button></div>`;
         box.onclick = e => { if (e.target.closest('.ideas-x')) box.hidden = true; };
     } finally {
         delete box.dataset.busy;
@@ -2401,7 +2401,7 @@ async function showIdeas() {
     }
 }
 
-// --- Bulba's polish (mainapp/bulba/polish.py): the habits they asked to have fixed, rewritten in each new reply ---
+// --- Penafora's polish (mainapp/bulba/polish.py): the habits they asked to have fixed, rewritten in each new reply ---
 function lastAssistant() {
     const all = document.querySelectorAll('.message.assistant:not(#typingMessage)');
     return all[all.length - 1];
@@ -2433,14 +2433,14 @@ function setPolish(messageEl, info, busy = false) {
     const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const list = (info.fixes || []).map(f => `<li><s>${esc(f.before)}</s>${f.after ? ` → ${esc(f.after)}` : ' (removed)'}</li>`).join('');
     const echoOnly = (info.fixes || []).length && info.fixes.every(f => f.habit === 'echoing_user');
-    const title = echoOnly ? '🧹 Bulba cut your message where the reply repeated it'
-        : `🧹 Bulba fixed ${info.count} thing${info.count === 1 ? '' : 's'}`;
+    const title = echoOnly ? '🧹 Penafora cut your message where the reply repeated it'
+        : `🧹 Penafora fixed ${info.count} thing${info.count === 1 ? '' : 's'}`;
     line.innerHTML = `<details><summary>${title}</summary><ul>${list}</ul></details>
         <button type="button" class="link" data-polish="toggle">Show original</button>
         <button type="button" class="link" data-polish="undo">Undo fixes</button>
         ${info.verdict ? '' : `<span class="polish-rate">Better?
             <button type="button" class="link" data-polish="up" title="Yes, the fixes work">👍</button>
-            <button type="button" class="link" data-polish="down" title="No: rewrite it again, stop fixing this, or tell Bulba what's wrong">👎</button></span>`}`;
+            <button type="button" class="link" data-polish="down" title="No: rewrite it again, stop fixing this, or tell Penafora what's wrong">👎</button></span>`}`;
 }
 
 // now: they just pressed "Fix this automatically", so this reply is polished too and they hear why if it isn't
@@ -2543,7 +2543,7 @@ document.getElementById('aiSawBox')?.addEventListener('toggle', async (e) => {
             + block('📖 Lore that fired', d.lore.fired.length ? esc(d.lore.fired.join(', ')) : `<i>${d.lore.book ? 'nothing this time' : 'no worldbook'}</i>`)
             + ((d.recalled || []).length ? block('🔁 Brought back from earlier', d.recalled.map(r => `<p><b>${esc(r.who)}:</b> ${esc(r.text)}</p>`).join('')
                 + '<p class="tool-help">Old messages that had fallen out of the AI\'s context, matched to the current scene (free).</p>') : '')
-            + '<p class="tool-help">Something wrong here? Bulba can fix the summary or the pinned note: ask it in the 🥔 panel.</p>';
+            + '<p class="tool-help">Something wrong here? Penafora can fix the summary or the pinned note: ask it in the 🪶 panel.</p>';
     } catch (err) { box.textContent = err.message; }
 });
 
@@ -2687,7 +2687,7 @@ document.getElementById('personaHint')?.addEventListener('click', (e) => {
     if (b.dataset.personaHint === 'bulba' && window.askBulba) window.askBulba('Help me make my persona: who I am in this story.');
 });
 
-// 🔞 Mature content: switched straight in the active preset (Bulba's own model won't do it)
+// 🔞 Mature content: switched straight in the active preset (Penafora's own model won't do it)
 document.getElementById('matureToggle')?.addEventListener('change', async (e) => {
     const box = e.target, on = box.checked;
     if (on && !await NADialog.confirm('Mature content is for adults only. Are you 18 or older?',
@@ -3005,12 +3005,12 @@ document.getElementById('presetHint')?.addEventListener('click', async (e) => {
     hint.remove();
     if (d.text) showChatNotice(d.text);
     if (['switch', 'undo', 'rebuild'].includes(action) && d.ok) {
-        if (action === 'rebuild') showChatNotice(d.text + ' Changed your mind? Ask Bulba, or pick the previous one on the Presets page.');
+        if (action === 'rebuild') showChatNotice(d.text + ' Changed your mind? Ask Penafora, or pick the previous one on the Presets page.');
         reloadFor('the preset changed', 1600);
     }
 });
 
-// "✨ Make your own look with Bulba" and other links that open in-chat Bulba with a first message
+// "✨ Make your own look with Penafora" and other links that open in-chat Penafora with a first message
 document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-ask-bulba]');
     if (b && window.askBulba) { e.preventDefault(); window.askBulba(b.dataset.askBulba); }
@@ -3128,7 +3128,7 @@ document.querySelectorAll('details.tool-group[data-group]').forEach(d => {
 })();
 
 
-// ⭐ Favourite messages: a star on every message keeps a copy here to read again; Bulba can say what made it work
+// ⭐ Favourite messages: a star on every message keeps a copy here to read again; Penafora can say what made it work
 (function favourites() {
     const box = document.getElementById('favBox'); if (!box) return;
     const list = document.getElementById('favList'), count = document.getElementById('favCount');
@@ -3166,7 +3166,7 @@ document.querySelectorAll('details.tool-group[data-group]').forEach(d => {
             <div class="fav-head"><b>${escapeHtml(f.who || '')}</b> <small>· message ${f.i + 1} · starred ${escapeHtml(f.at || '')}</small></div>
             <div class="fav-text">${escapeHtml(f.text).replace(/\n/g, '<br>')}</div>
             <div class="fav-acts"><button type="button" class="link-btn" data-fav-go="${f.i}">↪ Show in the chat</button>
-            ${f.role !== 'user' ? `<button type="button" class="link-btn" data-fav-why="${f.i}">🥔 What made it great?</button>` : ''}
+            ${f.role !== 'user' ? `<button type="button" class="link-btn" data-fav-why="${f.i}">🪶 What made it great?</button>` : ''}
             <button type="button" class="link-btn" data-fav-off="${f.i}" title="Unstar">✕</button></div></div>`).join('')
             : '<p class="tool-help">None yet.</p>';
     }

@@ -1,6 +1,6 @@
 /* Stories: long-form visual novels that start from scratch, played scene by scene.
  *
- * The list of your stories; a new story's sheet (your wishes, the cast, the setting, who you play), where Bulba
+ * The list of your stories; a new story's sheet (your wishes, the cast, the setting, who you play), where Penafora
  * proposes the title, premise, world, side characters and opening for you to edit before anything is kept; and a
  * story's page: chapters reached, scenes to reread, the story bible, and the plan (hidden unless you ask for it).
  * "Play the next scene" opens the Scenes casting sheet fed from the story.
@@ -55,7 +55,7 @@
       const root = this.root();
       if (!root) return;
       const body = this.view === "new" ? this.newSheet() : this.view === "story" ? this.storyPage() : this.listPage();
-      // the page stays where you are when it redraws (asking Bulba, showing the plan…), unless it's a different page
+      // the page stays where you are when it redraws (asking Penafora, showing the plan…), unless it's a different page
       const same = this._drawn === this.view + ":" + (this.story?.id || "");
       const scrolled = same ? [root, root.parentElement, ...root.querySelectorAll(".ep-stage, .cast-sheet")].map((el) => el && el.scrollTop) : null;
       root.innerHTML = `<div class="ep-stage cast-stage story-stage"><div class="cast-backdrop"></div>
@@ -71,7 +71,7 @@
       return `<header class="cast-head">
           <span class="cast-kicker">Stories</span>
           <h2>Stories</h2>
-          <p class="cast-muted">Long visual novels that start from nothing, scene after scene. Bulba keeps the world, who stands where and what's still open, and steers toward a plan you only see if you ask.</p>
+          <p class="cast-muted">Long visual novels that start from nothing, scene after scene. Penafora keeps the world, who stands where and what's still open, and steers toward a plan you only see if you ask.</p>
           <div class="cast-ask"><button type="button" class="ep-btn ep-btn-primary" onclick="STORIES.startNew()">New story</button></div>
         </header>
         ${list === null ? `<p class="cast-muted">Loading your stories…</p>` : !list.length ? `<section class="cast-part"><p class="cast-muted">No stories yet.</p></section>` :
@@ -129,12 +129,12 @@
           <div class="cast-top"><span class="cast-kicker">Stories · new</span>
             <span class="cast-links"><button type="button" class="ep-btn ep-btn-quiet" onclick="STORIES.backToList()">All stories</button></span></div>
           <h2>A new story</h2>
-          <p class="cast-muted">Tell Bulba what you'd like. It proposes the story; you change anything before it's kept.</p>
+          <p class="cast-muted">Tell Penafora what you'd like. It proposes the story; you change anything before it's kept.</p>
         </header>
         <section class="cast-part">
           <label class="cast-field"><span>What do you want from this story? <span class="cast-muted">(a premise, a genre, a wish, or nothing)</span></span>
             <textarea class="ep-input" data-st="wishes" rows="3" placeholder="A slow mystery in a flooded city; we're rivals who end up working together…">${esc(d.wishes)}</textarea></label>
-          <h3 class="cast-sub">The cast <span class="cast-muted">(up to 6; Bulba can add side characters)</span></h3>
+          <h3 class="cast-sub">The cast <span class="cast-muted">(up to 6; Penafora can add side characters)</span></h3>
           <div class="cast-chips">${chars.map((c) => `<button type="button" class="cast-chip ${d.cast.includes(c.slug) ? "is-on" : ""}" aria-pressed="${d.cast.includes(c.slug)}"
             onclick="STORIES.toggleCast('${esc(c.slug)}')">${esc(c.name)}</button>`).join("") || `<span class="cast-muted">You have no characters yet.</span>`}</div>
           <div class="cast-grid">
@@ -142,15 +142,15 @@
             <label class="cast-field"><span>Tone <span class="cast-muted">(optional)</span></span><input class="ep-input" data-st="tone" value="${esc(d.tone)}" placeholder="slow burn, dry humour…"></label>
           </div>
           <h3 class="cast-sub">How you play it</h3>
-          <label class="cast-check"><input type="radio" name="stMode" data-st="mode" value="episodes" ${d.mode !== "roleplay" ? "checked" : ""}> Episodes: each scene is cast with Bulba first; short turns, choices if you like</label>
+          <label class="cast-check"><input type="radio" name="stMode" data-st="mode" value="episodes" ${d.mode !== "roleplay" ? "checked" : ""}> Episodes: each scene is cast with Penafora first; short turns, choices if you like</label>
           <label class="cast-check"><input type="radio" name="stMode" data-st="mode" value="roleplay" ${d.mode === "roleplay" ? "checked" : ""}> Roleplay: only the first scene is planned; you write one to three paragraphs and get about as much back</label>
           <h3 class="cast-sub">Who you play</h3>
           <label class="cast-check"><input type="radio" name="stPersona" data-st="pmode" value="usual" ${d.persona.mode === "usual" ? "checked" : ""} onchange="STORIES.keep(); STORIES.render()"> As usual: ${esc(name)}</label>
           <label class="cast-check"><input type="radio" name="stPersona" data-st="pmode" value="story" ${d.persona.mode === "story" ? "checked" : ""} onchange="STORIES.keep(); STORIES.render()"> Someone for this story</label>
           ${d.persona.mode === "story" ? `<div class="cast-grid"><input class="ep-input" data-st="pname" value="${esc(d.persona.name)}" placeholder="Name">
             <textarea class="ep-input" data-st="pdesc" rows="2" placeholder="Who they are, how they look">${esc(d.persona.description)}</textarea></div>` : ""}
-          <div class="cast-ask"><button type="button" class="ep-btn ep-btn-primary" onclick="STORIES.ask()" ${d.asking ? "disabled" : ""}>🥔 ${s ? "Ask Bulba again" : "Ask Bulba to set it up"}</button></div>
-          ${d.asking ? `<div class="cast-bulba" role="status"><span class="cast-potato" aria-hidden="true">🥔</span><span>Bulba is setting up your story<span class="cast-dots"><i>.</i><i>.</i><i>.</i></span></span></div>` : ""}
+          <div class="cast-ask"><button type="button" class="ep-btn ep-btn-primary" onclick="STORIES.ask()" ${d.asking ? "disabled" : ""}>🪶 ${s ? "Ask Penafora again" : "Ask Penafora to set it up"}</button></div>
+          ${d.asking ? `<div class="cast-bulba" role="status"><span class="cast-potato" aria-hidden="true">🪶</span><span>Penafora is setting up your story<span class="cast-dots"><i>.</i><i>.</i><i>.</i></span></span></div>` : ""}
           ${d.error ? `<div class="cast-bulba cast-error" role="alert">${esc(d.error)}</div>` : ""}
         </section>
         ${s ? this.setupParts(s) : ""}`;
@@ -158,14 +158,14 @@
 
     setupParts(s) {
       const d = this.draft;
-      const list = (key, label, hint) => `<section class="cast-part"><h3>${label} <span class="cast-badge is-bulba">Bulba</span></h3>
+      const list = (key, label, hint) => `<section class="cast-part"><h3>${label} <span class="cast-badge is-bulba">Penafora</span></h3>
         <p class="cast-muted">${hint}</p><textarea class="ep-input" data-st="${key}" rows="${Math.min(10, Math.max(3, (s[key] || []).length + 1))}">${esc((s[key] || []).join("\n"))}</textarea></section>`;
-      return `<section class="cast-part"><h3>The story <span class="cast-badge is-bulba">Bulba</span></h3>
+      return `<section class="cast-part"><h3>The story <span class="cast-badge is-bulba">Penafora</span></h3>
           <label class="cast-field">Title<input class="ep-input" data-st="title" value="${esc(s.title)}"></label>
           <label class="cast-field">Premise<textarea class="ep-input" data-st="premise" rows="4">${esc(s.premise)}</textarea></label>
           <label class="cast-field">How it opens<textarea class="ep-input" data-st="opening" rows="2">${esc(s.opening)}</textarea></label></section>
         ${list("world", "The world", "Facts every scene keeps true, one per line.")}
-        <section class="cast-part"><h3>Side characters <span class="cast-badge is-bulba">Bulba</span></h3>
+        <section class="cast-part"><h3>Side characters <span class="cast-badge is-bulba">Penafora</span></h3>
           <p class="cast-muted">Made for this story only: they never show up in your library or on the phone. Their first look is drawn from the appearance written here, or from a picture if you add one.</p>
           ${(s.side_characters || []).map((c, i) => `<div class="cast-outfit">${this.pictureSlot(c.picture, `STORIES.sidePicture(${i}, this)`, `STORIES.sidePicture(${i}, null)`)}
             <div class="cast-grid"><input class="ep-input" data-side="${i}" data-field="name" value="${esc(c.name)}" aria-label="Name">
@@ -195,7 +195,7 @@
     dropSide(i) {this.keep(); this.draft.setup.side_characters.splice(i, 1); this.render();},
 
     async discard() {
-      if (!(await EpDialog.confirm("Throw away Bulba's setup? Your wishes and cast stay.", {ok: "Throw it away"}))) return;
+      if (!(await EpDialog.confirm("Throw away Penafora's setup? Your wishes and cast stay.", {ok: "Throw it away"}))) return;
       this.keep(); this.draft.setup = null; this.render();
     },
 
@@ -253,10 +253,10 @@
           </div>
         </header>
         ${(s.missing || []).length ? `<section class="cast-part"><h3>Not in the story yet</h3>
-          <p class="cast-muted">These scenes finished, but Bulba couldn't add them to the story then.</p>
+          <p class="cast-muted">These scenes finished, but Penafora couldn't add them to the story then.</p>
           ${s.missing.map((m) => `<div class="cast-outfit"><b>${esc(m.title || "A scene")}</b><span>${esc(m.summary)}</span>
             <div class="cast-actions"><button type="button" class="ep-btn" onclick="STORIES.catchUp('${esc(m.id)}', this)">Add it to the story</button></div></div>`).join("")}</section>` : ""}
-        ${(s.new_people || []).length ? `<section class="cast-part"><h3>Bulba noticed <span class="cast-badge is-bulba">Bulba</span></h3>
+        ${(s.new_people || []).length ? `<section class="cast-part"><h3>Penafora noticed <span class="cast-badge is-bulba">Penafora</span></h3>
           <p class="cast-muted">People who came up and may matter again. Added, they become this story's own characters with their own looks.</p>
           ${s.new_people.map((p) => `<div class="cast-outfit"><b>${esc(p.name)}</b> <span class="cast-muted">${esc(p.role)}</span><span>${esc(p.appearance)}</span>
             <div class="cast-actions"><button type="button" class="ep-btn" onclick="STORIES.newPerson('${esc(p.name)}', true)">Add to the story</button>
@@ -271,7 +271,7 @@
                 ${sc.chapter_card?.title ? `<div class="story-card-mini"><b>Chapter ${sc.chapter_card.chapter} closed: ${esc(sc.chapter_card.title)}</b><span>${esc(sc.chapter_card.text)}</span></div>` : ""}`).join("")}
             </div>`).join("") : `<p class="cast-muted">${esc(bible.opening || "The first scene hasn't been played yet.")}</p>`}
         </section>
-        <details class="cast-part cast-play"><summary><h3>The story so far, as Bulba keeps it</h3></summary>
+        <details class="cast-part cast-play"><summary><h3>The story so far, as Penafora keeps it</h3></summary>
           <h3 class="cast-sub">The world</h3>${bl(bible.world)}
           <h3 class="cast-sub">Where people stand</h3>${bl(bible.relations)}
           <h3 class="cast-sub">Open threads</h3>${bl(bible.threads)}
@@ -353,7 +353,7 @@
 
     setMode(mode) {return this.update({action: "story_edit", story_id: this.story.id, mode});},
     newPerson(name, add) {return this.update({action: "story_new_person", story_id: this.story.id, name, add});},
-    async catchUp(id, btn) {btn.disabled = true; btn.textContent = "Bulba is reading it…"; await this.update({action: "story_catch_up", story_id: this.story.id, episode_id: id});},
+    async catchUp(id, btn) {btn.disabled = true; btn.textContent = "Penafora is reading it…"; await this.update({action: "story_catch_up", story_id: this.story.id, episode_id: id});},
 
     resumeOpen() {
       VN_SCENES.story = this.packForScenes(); VN_SCENES.tab = "stage"; VN_SCENES.lastFinaleEntry = null;

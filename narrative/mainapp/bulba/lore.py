@@ -1,4 +1,4 @@
-"""Bulba and the story's world: an uploaded card, and lorebooks it writes from wiki research."""
+"""Penafora and the story's world: an uploaded card, and lorebooks it writes from wiki research."""
 import copy
 
 from mainapp import lorebook
@@ -8,7 +8,7 @@ MAX_ENTRIES = 60  # (a loredump; the lorebook's type sets the real limit: bulba/
 
 
 def target_character(session):
-    """The character Bulba is working on: the chat's, the one they asked about, or the newest one made or
+    """The character Penafora is working on: the chat's, the one they asked about, or the newest one made or
     imported in this setup."""
     from mainapp.models import Character
     if session.chat_id:
@@ -37,7 +37,7 @@ def _clip(text, n):
 
 
 def card_report(character):
-    """What Bulba reads about an imported card (it then checks it against the character guide)."""
+    """What Penafora reads about an imported card (it then checks it against the character guide)."""
     from mainapp import regex_rules
     lines = [f"Name: {character.name}",
              f"Description ({len(character.description)} characters):\n{_clip(character.description, 4000)}"]
@@ -67,7 +67,7 @@ def card_report(character):
 
 
 # 🧭 After any new character (made, uploaded or brought in from a card site), whatever they chose to do with the
-# card itself (use it as it is, change it, modernize it), Bulba goes on to what makes it a story, one step at a time
+# card itself (use it as it is, change it, modernize it), Penafora goes on to what makes it a story, one step at a time
 from mainapp.bulba.flow import AFTER_NEW_CARD  # noqa: E402  (the order lives in bulba/flow.py)
 
 
@@ -77,12 +77,12 @@ def import_card(session, upload):
     from mainapp.bulba.agent import _proposal
     character = cards.import_file(session.user, upload.read(), upload.name)
     p = _proposal(session, "character", f"Character: {character.name} (your card)",
-                  ["Imported from your file. Bulba can suggest changes; nothing else was touched."],
+                  ["Imported from your file. Penafora can suggest changes; nothing else was touched."],
                   {"imported": True, "name": character.name})
     p["status"] = "applied"
     p["undo"] = {"created": character.id, "worldbook": character.worldbook_id}
     p["result"] = {"slug": character.slug}
-    session.focus = character  # an imported card is the one Bulba works on now
+    session.focus = character  # an imported card is the one Penafora works on now
     return character, p
 
 
@@ -118,7 +118,7 @@ def tool_propose_lorebook(session, args):
     if len(entries) > most:
         return {"error": f"A {label} lorebook has at most {most} entries; you wrote {len(entries)}. Keep the most "
                          f"important ones, or ask whether they want a bigger kind."}, []
-    from mainapp.bulba import polish  # the known AI habits out of Bulba's own lore, in one pass
+    from mainapp.bulba import polish  # the known AI habits out of Penafora's own lore, in one pass
     cleaned = polish.clean_written(session.user, {f"e{i}": e["content"] for i, e in enumerate(entries)}, "lorebook")
     for i, e in enumerate(entries):
         e["content"] = cleaned.get(f"e{i}", e["content"])
@@ -180,7 +180,7 @@ def undo(session, p):
 # ---------------------------------------------------------------------------
 
 def tool_work_on_character(session, args):
-    """Setup only: point Bulba at one of the user's existing characters (its card and lorebook)."""
+    """Setup only: point Penafora at one of the user's existing characters (its card and lorebook)."""
     from mainapp.models import Character
     name = str(args.get("name") or "").strip()
     mine = Character.objects.filter(author=session.user, side_story__isnull=True)

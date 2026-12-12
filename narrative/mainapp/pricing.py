@@ -1,4 +1,4 @@
-"""Per-token prices from OpenRouter's public model list, for cost estimates before something runs (Bulba's setup
+"""Per-token prices from OpenRouter's public model list, for cost estimates before something runs (Penafora's setup
 form). Cached for a few hours; when the list can't be read there is simply no estimate, never a guessed one."""
 import logging
 

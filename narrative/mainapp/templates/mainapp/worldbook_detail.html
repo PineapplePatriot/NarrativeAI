@@ -6,8 +6,8 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>{{ worldbook.title }} - Worldbook</title>
-  <link rel="stylesheet" href="{% static 'mainapp/css/worldbook_detail.css' %}?v=4">
-    <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=9">
+  <link rel="stylesheet" href="{% static 'mainapp/css/worldbook_detail.css' %}?v=5">
+    <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=10">
     <link rel="stylesheet" href="{% static 'css/base.css' %}?v=5">
 </head>
 <body class="na-body">
@@ -67,7 +67,7 @@
       </div>
 
       <div class="card" id="expandCard">
-        <h3 class="card-title">🥔 Expand with Bulba</h3>
+        <h3 class="card-title">🪶 Expand with Penafora</h3>
         <label class="test-note">Based on <small>(the work and the point in the story; empty for your own world)</small>
           <input id="wbBasedOn" maxlength="200" placeholder="e.g. Genshin Impact, Sumeru arc"/></label>
         <div class="expand-what">
@@ -75,9 +75,9 @@
           <label class="check"><input type="checkbox" id="xLore"/> More lore in entries</label>
           <label class="check"><input type="checkbox" id="xNew"/> New entries the book is missing</label>
         </div>
-        <p class="hint">With “Based on” filled, Bulba looks the work up on the web first (a few cents). For your own
+        <p class="hint">With “Based on” filled, Penafora looks the work up on the web first (a few cents). For your own
           world it suggests what fits the book, marked as invented. You pick what to add; nothing is saved until you press Save.</p>
-        <button class="btn primary full" id="expandBtn" type="button">🥔 Expand the book</button>
+        <button class="btn primary full" id="expandBtn" type="button">🪶 Expand the book</button>
         <div id="expandResult"></div>
       </div>
 
@@ -107,10 +107,10 @@
           </label>
         </div>
         <div class="forms-box" id="formsBox">
-          <h4 class="card-title">🥔 Word forms</h4>
-          <p class="hint">Endings are caught by themselves, but some words change inside (Київ → Києві). Bulba can add
+          <h4 class="card-title">🪶 Word forms</h4>
+          <p class="hint">Endings are caught by themselves, but some words change inside (Київ → Києві). Penafora can add
             those forms to the keywords; you see them before anything is saved.</p>
-          <button class="btn full" id="formsBtn" type="button">🥔 Add word forms</button>
+          <button class="btn full" id="formsBtn" type="button">🪶 Add word forms</button>
           <div id="formsResult"></div>
         </div>
         <details class="advanced">
@@ -184,7 +184,7 @@
       </div>
     </details>
     <div class="entry-expand">
-      <button class="btn" id="entryExpandBtn" type="button">🥔 Expand this entry</button>
+      <button class="btn" id="entryExpandBtn" type="button">🪶 Expand this entry</button>
       <span class="hint">More keywords and any missing facts, from the web when “Based on” is filled.</span>
       <div id="entryExpandResult"></div>
     </div>
@@ -205,7 +205,7 @@
     expand: "{% url 'worldbook_expand' worldbook.slug %}",
   };
 </script>
-<script src="{% static 'mainapp/js/worldbook_detail.js' %}?v=7"></script>
+<script src="{% static 'mainapp/js/worldbook_detail.js' %}?v=8"></script>
 <script>window.NA_PAGE_TOUR = {name: 'worldbook', auto: true};</script>
 </body>
 </html>

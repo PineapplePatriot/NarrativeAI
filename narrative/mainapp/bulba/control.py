@@ -189,7 +189,7 @@ def note_tail(user):
 
 
 # ---------------------------------------------------------------------------
-# In a chat: Bulba can switch it (with the layout that goes with it)
+# In a chat: Penafora can switch it (with the layout that goes with it)
 # ---------------------------------------------------------------------------
 
 def tool_propose_control(session, args):

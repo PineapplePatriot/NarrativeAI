@@ -6,9 +6,9 @@
     {% if embed %}<base target="_top">{% endif %}{# beside Quick setup: links open in the whole window (the chat page can't open inside a frame) #}
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bulba - Narrative AI</title>
+    <title>Penafora - Narrative AI</title>
     <link rel="stylesheet" href="{% static 'mainapp/css/bulba.css' %}?v=22">
-    <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=9">
+    <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=10">
     <link rel="stylesheet" href="{% static 'css/base.css' %}?v=5">
 </head>
 <body class="na-body {% if embed %}embed{% endif %}">
@@ -16,8 +16,8 @@
 {% if bulba_data %}
 {% if embed %}
 <header class="embed-head">
-    <span class="potato">🥔</span>
-    <b>Bulba</b><span class="embed-sub">{% if chat_obj %}· your chat with {{ chat_obj.character.name }}{% elif thread_obj %}· texting “{{ thread_obj.title }}”{% else %}· helping with your setup{% endif %}</span>
+    <span class="potato">🪶</span>
+    <b>Penafora</b><span class="embed-sub">{% if chat_obj %}· your chat with {{ chat_obj.character.name }}{% elif thread_obj %}· texting “{{ thread_obj.title }}”{% else %}· helping with your setup{% endif %}</span>
     <span class="embed-actions">
         {% if chat_obj %}<a class="ghost-link" href="{% url 'bulba_transcript' %}?chat={{ chat_obj.id }}">Transcript</a>
         {% endif %}{% if chat_obj or thread_obj %}<button type="button" class="link" data-restart>Start over</button>{% endif %}
@@ -32,7 +32,7 @@
             <button type="button" class="link" id="miniSkip" title="Skipping leaves less of the setup tuned to you">Skip this step ⤼</button>
         </div>
         <div class="log" id="log"></div>
-        <div class="thinking" id="thinking" hidden><span class="potato">🥔</span> <span id="thinkingText">Thinking…</span></div>
+        <div class="thinking" id="thinking" hidden><span class="potato">🪶</span> <span id="thinkingText">Thinking…</span></div>
         <form class="picture-form" id="pictureForm" hidden>
             <input type="file" id="pictureFile" accept="image/png,image/jpeg,image/webp,image/gif,.json,.docx,.txt,.md,application/json" multiple hidden>
             <template id="pictureAsTpl"><div class="picture-kind">
@@ -52,7 +52,7 @@
             </div></template>
             <datalist id="pkMoods">{% for m in "neutral,happy,sad,angry,surprised,scared,confused,calm,scheming"|split:"," %}<option value="{{ m }}">{% endfor %}</datalist>
             <div class="picture-list" id="pictureList"></div>
-            <input type="text" id="pictureText" maxlength="2000" placeholder="What should Bulba do with them? (optional)">
+            <input type="text" id="pictureText" maxlength="2000" placeholder="What should Penafora do with them? (optional)">
             <div class="picture-actions">
                 <button type="button" class="ghost" id="pictureAdd">➕ Add pictures</button>
                 <button type="submit" id="pictureSend" disabled>Send</button>
@@ -61,9 +61,9 @@
             <small class="help">Add one or several and say what each one is: the character (a mood picture, or just for how they look), something for your chat's look, or anything else. Then Send.</small>
         </form>
         <form class="composer" id="composer">
-            <button type="button" class="attach" id="attachBtn" title="Show Bulba a picture (or add one as the character's, a mood or a background), or send a preset file (.json, .docx, .txt, .md) to switch to or mix from">📎</button>
+            <button type="button" class="attach" id="attachBtn" title="Show Penafora a picture (or add one as the character's, a mood or a background), or send a preset file (.json, .docx, .txt, .md) to switch to or mix from">📎</button>
             <span class="composer-field">
-                <textarea id="input" rows="1" placeholder="{% if embed and chat_obj %}What's off in this chat?{% elif embed and thread_obj %}What should be different in these texts?{% else %}Talk to Bulba…{% endif %}"></textarea>
+                <textarea id="input" rows="1" placeholder="{% if embed and chat_obj %}What's off in this chat?{% elif embed and thread_obj %}What should be different in these texts?{% else %}Talk to Penafora…{% endif %}"></textarea>
                 <button type="button" class="grow-btn" id="growBtn" title="A bigger box, for longer texts" aria-label="Bigger box">⤢</button>
             </span>
             <button type="submit" id="sendBtn">Send</button>
@@ -74,18 +74,18 @@
             <h3>Setting up <span id="modelName"></span></h3>
             <p class="progress-line" id="progressLine"></p>
             <p class="skip-tip" id="skipTip" hidden>You can skip any step: press <b>Skip this step</b>, or just tell
-                Bulba. Each step you skip leaves less of the setup tuned to you, so replies may fit your taste less well.</p>
+                Penafora. Each step you skip leaves less of the setup tuned to you, so replies may fit your taste less well.</p>
             <ol class="stages" id="stages"></ol>
             <button type="button" class="ghost skip-btn" id="skipBtn" hidden>Skip this step ⤼</button>
-            <a class="ghost-link quick-switch" href="{% url 'quick_setup' %}" title="A short form instead; Bulba is still one click away for each part">⚡ Too long? Switch to the quick setup</a>
+            <a class="ghost-link quick-switch" href="{% url 'quick_setup' %}" title="A short form instead; Penafora is still one click away for each part">⚡ Too long? Switch to the quick setup</a>
             <div id="panelChat"></div>
         </section>
         <section>
             <h3>Spending</h3>
-            <p class="spend">Bulba: <b id="spent"></b> of <span id="budget"></span> <button type="button" class="link" id="budgetBtn">change</button></p>
+            <p class="spend">Penafora: <b id="spent"></b> of <span id="budget"></span> <button type="button" class="link" id="budgetBtn">change</button></p>
             <div class="meter"><div class="meter-fill" id="meterFill"></div></div>
             <form class="budget-form" id="budgetForm" hidden>
-                <label for="budgetInput">Bulba's limit for this setup, in dollars</label>
+                <label for="budgetInput">Penafora's limit for this setup, in dollars</label>
                 <div class="budget-row"><input type="number" id="budgetInput" min="0.5" max="50" step="0.5">
                     <button type="submit">Save</button><button type="button" class="ghost" id="budgetCancel">Cancel</button></div>
                 <p class="help" id="budgetNote"></p>
@@ -93,21 +93,21 @@
             <p class="help" id="monthLine"></p>
         </section>
         <section>
-            <h3>What Bulba noted</h3>
+            <h3>What Penafora noted</h3>
             <ul class="prefs" id="prefs"></ul>
         </section>
         {% if in_chats %}
         <section>
-            <h3>Bulba in your chats</h3>
+            <h3>Penafora in your chats</h3>
             <ul class="in-chats">
                 {% for c in in_chats %}<li><a href="{{ c.url }}">{{ c.title }} →</a></li>{% endfor %}
             </ul>
-            <p class="help">Conversations you started with the 🥔 button inside a chat. They stay with that chat.</p>
+            <p class="help">Conversations you started with the 🪶 button inside a chat. They stay with that chat.</p>
         </section>
         {% endif %}
         <section>
             <a class="ghost-link" href="{% url 'bulba_transcript' %}">Download transcript</a>
-            <p class="help">Everything said, noted and proposed in this conversation (no keys), for sharing when Bulba does something odd.</p>
+            <p class="help">Everything said, noted and proposed in this conversation (no keys), for sharing when Penafora does something odd.</p>
             <button type="button" class="ghost" id="restartBtn">Start over</button>
         </section>
     </aside>
@@ -115,17 +115,17 @@
 {{ bulba_data|json_script:"bulba-data" }}
 <script>const BULBA_API = "{% url 'bulba_api' %}{% if embed and chat_obj %}?chat={{ chat_obj.id }}{% elif embed and thread_obj %}?thread={{ thread_obj.id }}{% endif %}";
 const QUICK_URL = "{% url 'quick_setup' %}";</script>
-<script src="{% static 'js/costs.js' %}?v=1"></script>
-{% if embed %}<script src="{% static 'js/tomato.js' %}?v=16" data-pit="{% url 'tomato_pit' %}" data-state="{% url 'tomato_state' %}"></script>{% endif %}
+<script src="{% static 'js/costs.js' %}?v=2"></script>
+{% if embed %}<script src="{% static 'js/tomato.js' %}?v=17" data-pit="{% url 'tomato_pit' %}" data-state="{% url 'tomato_state' %}"></script>{% endif %}
 <script src="{% static 'mainapp/js/bulba.js' %}?v={% now 'U' %}"></script>
-<script src="{% static 'js/scrolldown.js' %}?v=1"></script>
+<script src="{% static 'js/scrolldown.js' %}?v=2"></script>
 <script>NAScrollDown.attach(document.getElementById('log'), {above: document.getElementById('composer')});</script>
 {% if not embed %}<script>window.NA_PAGE_TOUR = {name: 'bulba', auto: true, delay: 1200};</script>{% endif %}
 {% else %}
 <main class="bulba-empty">
-    <div class="potato big">🥔</div>
-    <h1>Bulba doesn't know your model</h1>
-    <p>Bulba only knows the models on the welcome page ({{ known_models|join:", " }}).
+    <div class="potato big">🪶</div>
+    <h1>Penafora doesn't know your model</h1>
+    <p>Penafora only knows the models on the welcome page ({{ known_models|join:", " }}).
        Pick one of those on the <a href="{% url 'users:welcome' %}">welcome page</a>, or set things up yourself on the
        <a href="{% url 'users:extras' %}">Extras</a> and <a href="{% url 'presets' %}">Presets</a> pages.</p>
 </main>

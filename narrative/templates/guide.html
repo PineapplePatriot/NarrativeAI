@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Guide - Narrative AI</title>
     <link rel="stylesheet" href="{% static 'css/main.css' %}">
-    <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=9">
+    <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=10">
     <style>
         .guide { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; line-height: 1.6; }
         .guide h1 { font-size: 2rem; margin-bottom: 6px; }
@@ -34,12 +34,12 @@
 <main class="guide na-page na-narrow">
     <h1 class="na-title">How to try Narrative AI</h1>
     <p class="lead na-sub">A roleplay app: you chat with characters, and the app keeps the story consistent, with presets,
-        worldbooks, trackers, summaries and a setup assistant (a potato called Bulba). Five minutes is enough to see
+        worldbooks, trackers, summaries and a setup assistant (a quill called Penafora). Five minutes is enough to see
         the main ideas.</p>
 
     <ul class="toc">
         <li><a href="#tour">5-minute tour</a></li>
-        <li><a href="#bulba">Bulba</a></li>
+        <li><a href="#bulba">Penafora</a></li>
         <li><a href="#chat">The chat page</a></li>
         <li><a href="#extras">Extras</a></li>
         <li><a href="#presets">Presets and more</a></li>
@@ -54,10 +54,10 @@
         <li><b>Try another version.</b> The arrows under the AI's last reply make a new version (a "swipe"); the
             old one is kept, so you can flip between them.</li>
         <li><b>Steer it.</b> Press the pen <kbd>✎</kbd> next to the message box. Type a rough wish in
-            <i>Director's note</i> ("she dodges the question"), press <kbd>🥔 Word it for me</kbd> to have Bulba
+            <i>Director's note</i> ("she dodges the question"), press <kbd>🪶 Word it for me</kbd> to have Penafora
             phrase it, then <kbd>↻ Rewrite last reply</kbd>.</li>
-        <li><b>Ask Bulba why.</b> If replies feel off (too long, too nice, writing your actions), press
-            <kbd>🥔 Bulba</kbd> in the chat's header and say so in plain words. Bulba looks at the chat, the preset
+        <li><b>Ask Penafora why.</b> If replies feel off (too long, too nice, writing your actions), press
+            <kbd>🪶 Penafora</kbd> in the chat's header and say so in plain words. Penafora looks at the chat, the preset
             and the character, explains the cause and proposes one fix, which you can preview, apply and undo.</li>
         <li><b>See the story state.</b> The <kbd>▤</kbd> button above the chat opens the trackers: where and when the
             scene is, who's there, relationships, and so on.</li>
@@ -65,51 +65,51 @@
     <p class="tip">Thinking models (MiMo, Claude) show what they thought before replying in a folded
         <i>Thoughts</i> box above the reply. Handy when a reply surprises you.</p>
 
-    <h2 id="bulba">Bulba, the setup potato</h2>
-    <p>Most roleplay apps hand you a wall of settings. Bulba asks what you like instead, shows you short samples
+    <h2 id="bulba">Penafora, the setup quill</h2>
+    <p>Most roleplay apps hand you a wall of settings. Penafora asks what you like instead, shows you short samples
         written by your own model, and builds the setup from your answers.</p>
     <ul>
-        <li><b>Setup</b> (<kbd>🥔 Bulba</kbd> in the top bar): extras, how replies should read (with A/B samples),
+        <li><b>Setup</b> (<kbd>🪶 Penafora</kbd> in the top bar): extras, how replies should read (with A/B samples),
             your preset, who you are in the story, and the character. It can import a character card you already
             have, research a character or world from fandom wikis, write a worldbook for it, pick a background, music and
             dialogue colour, and suggest story extras that fit. At the end it sums up what was set up and where to change
             it, with downloads of your preset, card and worldbook (they work in SillyTavern too). The side panel shows
             which step you're on and roughly how many questions are left, and <kbd>Skip this step</kbd> skips anything
             (each skipped step is one less thing tuned to you).</li>
-        <li><b>Extras in one form:</b> the full setup starts with one form for summaries, trackers, pictures, Bulba
+        <li><b>Extras in one form:</b> the full setup starts with one form for summaries, trackers, pictures, Penafora
             Watch, who fixes the habits you approve, and the background model, and the story extras (dice, letters, the
-            ideas button) come in a second form with Bulba's picks ticked. Quicker, and cheaper than asking one by one.
-            After the preset, Bulba asks once about formatting you always fix by hand (text rules), and at the end it
+            ideas button) come in a second form with Penafora's picks ticked. Quicker, and cheaper than asking one by one.
+            After the preset, Penafora asks once about formatting you always fix by hand (text rules), and at the end it
             lists what's waiting for you in the chat (director's notes, Condense, What the AI saw, the microphone).</li>
-        <li><b>Fast route:</b> in a hurry? Pick a feel (back-and-forth, rich scene or director seat), Bulba applies the
+        <li><b>Fast route:</b> in a hurry? Pick a feel (back-and-forth, rich scene or director seat), Penafora applies the
             tested ready setup for your model, then only asks who you are in the story and who you want to talk to.
-            Or skip Bulba entirely: after you pick your model, the welcome page offers the same ready presets as they are.</li>
-        <li><b>In a chat</b> (<kbd>🥔 Bulba</kbd> in the chat header): fixes what bugs you in that chat. It prefers
+            Or skip Penafora entirely: after you pick your model, the welcome page offers the same ready presets as they are.</li>
+        <li><b>In a chat</b> (<kbd>🪶 Penafora</kbd> in the chat header): fixes what bugs you in that chat. It prefers
             tested wording from well-known community presets over writing its own.</li>
         <li>It can also fine-tune: model settings like reply length, which trackers a character has, alternate
             greetings, and making the other mood pictures from one.</li>
-        <li><b>Story systems</b> (ask Bulba): rules the app keeps so the story can't rush or forget them. A slow
+        <li><b>Story systems</b> (ask Penafora): rules the app keeps so the story can't rush or forget them. A slow
             <b>meter</b> such as Trust moves one step at most per scene and then holds for a few replies (and can fade
             back if neglected); a <b>story clock</b> moves with what happens; <b>events</b> arrive when the clock reaches
             them ("Day 3, 20:00: the masquerade"); an opt-in <b>random table</b> lets chance decide what you asked it to.
             Only scenes you keep count: a swiped, rewritten or edited reply moves nothing, and deleting messages rewinds.
             They show at the top of the <kbd>▤</kbd> panel, cost nothing extra (they ride on the tracker update) and
-            Bulba can explain them in a chat ("why is he still cold?"). You can also set them up by hand on the
+            Penafora can explain them in a chat ("why is he still cold?"). You can also set them up by hand on the
             character's tracker page (⚙ in the panel).</li>
-        <li><b>Bulba Watch</b> (on by default): after every reply, free checks catch sentences that keep starting the
-            same way and phrases repeated word for word; every few replies, Bulba also reads the latest ones for habits that
+        <li><b>Penafora Watch</b> (on by default): after every reply, free checks catch sentences that keep starting the
+            same way and phrases repeated word for word; every few replies, Penafora also reads the latest ones for habits that
             keep repeating, such as the same sentence shapes, over-explaining, big wise lines a moment hasn't earned, or a
             character acting out of character. It learns what you like from the replies you rewrite or edit, and notices
             when you take much longer than usual to reply. The same read catches a reply getting the past wrong (retelling events inaccurately, leaving out what mattered, inventing details),
-            and new facts worth keeping in the card or worldbook (Bulba proposes them; you Apply). One slip is nothing; when something keeps happening, the
-            <kbd>🥔 Bulba</kbd> button gets a number and a small note offers to look at it together. <i>I don't mind
-            this</i> stops that note for good; <i>Fix this automatically</i> turns on <b>Bulba's polish</b> for it: every new
-            reply, swipe or continued reply gets a quick pass that rewrites just the sentences with that habit (Bulba's
+            and new facts worth keeping in the card or worldbook (Penafora proposes them; you Apply). One slip is nothing; when something keeps happening, the
+            <kbd>🪶 Penafora</kbd> button gets a number and a small note offers to look at it together. <i>I don't mind
+            this</i> stops that note for good; <i>Fix this automatically</i> turns on <b>Penafora's polish</b> for it: every new
+            reply, swipe or continued reply gets a quick pass that rewrites just the sentences with that habit (Penafora's
             model by default, or your chat model; a small extra call each time), with <i>Show original</i> and
-            <i>Undo fixes</i> under the reply ("Write my message" gets the same polish). You can also ask Bulba in a chat
+            <i>Undo fixes</i> under the reply ("Write my message" gets the same polish). You can also ask Penafora in a chat
             to fix one message ("fewer metaphors in that reply"): Apply puts the fixed version in the chat. On the Extras page you can see what it learned about your taste (reword or remove any line), bring back habits you muted, or switch it off; one chat can switch it off from its first note.</li>
         <li>Every change is a proposal with <kbd>Apply</kbd> and <kbd>Undo</kbd>. Nothing changes until you apply it.</li>
-        <li><b>Transcript</b> downloads the whole conversation with Bulba (never any keys), for reporting odd behaviour.</li>
+        <li><b>Transcript</b> downloads the whole conversation with Penafora (never any keys), for reporting odd behaviour.</li>
     </ul>
 
     <h2 id="chat">The chat page</h2>
@@ -130,7 +130,7 @@
     <ul>
         <li><b>Director's note:</b> steers the next reply. <kbd>▶ Send</kbd> sends it on its own (the story goes on
             without a message from you) or with the message you wrote; <i>Word it for me</i> turns a rough idea into a clear
-            note; <i>Be creative</i> has Bulba write two: what would naturally happen, and a twist. The note becomes a
+            note; <i>Be creative</i> has Penafora write two: what would naturally happen, and a twist. The note becomes a
             🎬 message of its own in the chat: edit or delete it like any message, and Regenerate keeps it in mind.
             The AI always reads it as a direction, never as something said in the story.</li>
         <li><b>Redo the last reply:</b> shortcuts (area, thoughts, skip time, talk, shorter) or your own words, then
@@ -139,13 +139,13 @@
         <li><b>Story memory:</b> the summary (for long chats), the trackers, which lore entries the last reply used,
             and <i>What the AI saw</i>: everything the last reply got besides the preset and the messages. In long chats,
             <b>recall</b> brings back up to three older messages that had fallen out of the AI's context when the scene
-            mentions them again (rare words only; free). Bulba in the chat
+            mentions them again (rare words only; free). Penafora in the chat
             sees the same and can fix a summary piece or the pinned note (Apply/Undo).</li>
         <li><b>Actions:</b> continue the last reply, spellcheck your message.</li>
         <li><b>This chat:</b> who you are in this chat, the dialogue colour, the layout (chat bubbles, or a
             <i>book</i> where replies read as chapters and your messages fold away), and this month's spending.</li>
-        <li>When you steer more than you play (director's notes, or messages Bulba Watch reads as directions), or switch to the
-            book layout, Bulba offers <b>director mode</b> once per chat: one click, with Undo.</li>
+        <li>When you steer more than you play (director's notes, or messages Penafora Watch reads as directions), or switch to the
+            book layout, Penafora offers <b>director mode</b> once per chat: one click, with Undo.</li>
     </ul>
 
     <h2 id="extras">Extras <span style="font-weight:400;font-size:.9rem">(on the home page)</span></h2>
@@ -158,7 +158,7 @@
         <li><b>Story extras</b>: when the scene calls for it, the app draws a letter, a phone screen, a noticeboard
             with rumours, a relationship milestone or a scrapbook keepsake right inside the reply. Suggested actions
             add buttons under each reply for when you're stuck.</li>
-        <li><b>Bulba's ideas</b>: a 🥔 button next to the message box for when you're stuck: three ways to go on
+        <li><b>Penafora's ideas</b>: a 🪶 button next to the message box for when you're stuck: three ways to go on
             (what you could say or do, or, when you direct the story, what could happen next).</li>
         <li><b>Background jobs</b>: summaries and trackers can run on a cheaper model than your chat.</li>
     </ul>
@@ -175,7 +175,7 @@
 
     <h2 id="costs">Costs</h2>
     <p>Every reply is paid on the connected OpenRouter key. The pen menu shows this month's total, and the app stops
-        at the monthly limit ($100). Bulba shows what it has spent in its side panel.</p>
+        at the monthly limit ($100). Penafora shows what it has spent in its side panel.</p>
 
     <h2>Credits</h2>
     <ul class="credits">

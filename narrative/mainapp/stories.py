@@ -1,14 +1,14 @@
 """
 Stories: long-form visual novels started from scratch (no phone chat), played scene by scene.
 
-Bulba sets a story up from the user's wishes: title, premise, the world in concrete facts, side characters it makes
+Penafora sets a story up from the user's wishes: title, premise, the world in concrete facts, side characters it makes
 for the story (real characters, kept out of the library and the phone), where everyone stands, open threads, how it
 opens, and an arc of chapters with turning points and a direction for the ending. The arc stays hidden unless the
 user asks to see it; the storyteller gets the current chapter's goal and next turning point as quiet direction,
 never as something to announce, and the user's choices may bend it.
 
 Each scene is an ordinary episode (casting, stage, looks, Watch) with the story as its context. When a scene ends it
-is kept (StoryScene), and Bulba updates the story bible (world facts, where people stand, open threads, the timeline,
+is kept (StoryScene), and Penafora updates the story bible (world facts, where people stand, open threads, the timeline,
 where the scene ended) and the arc's progress; a finished chapter gets a chapter card.
 """
 import json
@@ -24,7 +24,7 @@ MODES = ("episodes", "roleplay")
 SIDE_FIELDS = (("name", 80), ("role", 300), ("appearance", 600), ("personality", 600), ("speech", 300))
 MAX_SIDE = 4
 
-SETUP_PROMPT = """You are Bulba, setting up a long-form interactive visual-novel story for the user. Plain words: no
+SETUP_PROMPT = """You are Penafora, setting up a long-form interactive visual-novel story for the user. Plain words: no
 metaphors, no mood-writing. Characters are people with their own wants, not tropes or types.
 
 The user's wishes: {wishes}
@@ -73,7 +73,7 @@ def persona_of(user, story=None, choice=None):
 
 
 def propose(user, wishes, cast, setting="canon", tone="", persona=None):
-    """Bulba's setup for a new story (one call), trimmed to what fits."""
+    """Penafora's setup for a new story (one call), trimmed to what fits."""
     name, about = persona_of(user, choice=persona)
     lines = []
     for c in cast:
@@ -83,7 +83,7 @@ def propose(user, wishes, cast, setting="canon", tone="", persona=None):
         wishes=_text(wishes, 1500) or "(none: surprise them)", tone=_text(tone, 200) or "(their choice)",
         setting={"canon": "the cast's own world and era", "modern": "the present day (a modern version of the cast)",
                  "original": "an original world made for this story"}.get(setting, setting),
-        persona=f"{name}: {about or '(not described)'}", cast="\n".join(lines) or "(no cast picked: Bulba makes it)",
+        persona=f"{name}: {about or '(not described)'}", cast="\n".join(lines) or "(no cast picked: Penafora makes it)",
         max_side=MAX_SIDE), need=("title", "premise", "arc"), max_tokens=4000)
     return clean_setup(raw)
 
@@ -137,7 +137,7 @@ def create(user, setup, cast, setting="canon", persona=None, style=None, mode="e
 
 
 def add_side(story, side):
-    """A side character of this story from Bulba's (or the user's) description (and a picture, if one was added)."""
+    """A side character of this story from Penafora's (or the user's) description (and a picture, if one was added)."""
     side = {**{k: _text(side.get(k), n) for k, n in SIDE_FIELDS}, "picture": side.get("picture") or ""}
     person = Character.objects.create(author=story.author, name=side["name"] or "Someone", slug=_slug(side["name"]),
                                       side_story=story)
@@ -291,7 +291,7 @@ none. Describe them as the scene showed them."""
 
 
 def record_scene(user, scene, finished):
-    """Keep a finished scene in its story and let Bulba update the bible and the arc's place. Returns StoryScene."""
+    """Keep a finished scene in its story and let Penafora update the bible and the arc's place. Returns StoryScene."""
     story = Story.objects.filter(author=user, pk=scene.get("story_id") or 0).first()
     if story is None:
         return None
@@ -397,7 +397,7 @@ def pack(story, full=False):
 
 
 def missing(story, state):
-    """Finished episodes of this story that never made it in (Bulba's update failed): offered again."""
+    """Finished episodes of this story that never made it in (Penafora's update failed): offered again."""
     kept = set(story.scenes.values_list("episode_id", flat=True))
     return [{"id": g["id"], "title": g.get("title") or "", "summary": (g.get("summary") or "")[:300]}
             for g in state.get("gallery") or []
@@ -417,12 +417,12 @@ def catch_up(user, story, episode_id):
 
 
 def take_new_person(story, name, add=True):
-    """Add a person Bulba noticed as a side character, or let them go (and don't offer them again)."""
+    """Add a person Penafora noticed as a side character, or let them go (and don't offer them again)."""
     bible = dict(story.bible or {})
     offered = [p for p in bible.get("new_people") or [] if isinstance(p, dict)]
     person = next((p for p in offered if p.get("name", "").lower() == str(name or "").strip().lower()), None)
     if person is None:
-        raise ValueError("Bulba isn't offering that person any more.")
+        raise ValueError("Penafora isn't offering that person any more.")
     bible["new_people"] = [p for p in offered if p is not person]
     made = None
     if add:

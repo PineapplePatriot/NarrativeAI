@@ -214,7 +214,7 @@
     },
 
     seenLine(p) {
-      const names = (keys) => keys.map((k) => esc(this.person(k).name) + ((p.knows_auto || {})[k] ? `<span title="Bulba noticed: ${esc((p.knows || {})[k])} (${esc(p.knows_auto[k])})">🥔</span>` : "")).join(", ");
+      const names = (keys) => keys.map((k) => esc(this.person(k).name) + ((p.knows_auto || {})[k] ? `<span title="Penafora noticed: ${esc((p.knows || {})[k])} (${esc(p.knows_auto[k])})">🪶</span>` : "")).join(", ");
       const knows = Object.keys(p.knows || {});
       if (p.account === "main" && !knows.length && !(this.data.follows || {})[p.author]) return "";
       const parts = [];
@@ -441,7 +441,7 @@
         const how = (p.knows || {})[c.key];
         return `<label class="sx-know"><input type="checkbox" data-k="${esc(c.key)}" ${follows || how !== undefined ? "checked" : ""} ${follows ? "disabled" : ""}>
           <span><b>${esc(c.name)}</b> ${follows ? `<span class="sx-muted">follows the account</span>` : ""}
-            ${(p.knows_auto || {})[c.key] ? `<span class="sx-muted">🥔 Bulba noticed, from ${esc(p.knows_auto[c.key])}</span>` : ""}</span>
+            ${(p.knows_auto || {})[c.key] ? `<span class="sx-muted">🪶 Penafora noticed, from ${esc(p.knows_auto[c.key])}</span>` : ""}</span>
           ${follows ? "" : `<input class="sx-input" data-how="${esc(c.key)}" value="${esc(how || "")}" placeholder="How they found out (optional)">`}</label>`;
       }).join("");
       EpDialog.open({title: p.account === "aita" ? "Who knows it's them" : "Who knows about this post", wide: true,

@@ -1,5 +1,5 @@
 """
-🍅 Tomatoes thrown "in the wild": at a chat or at Bulba while waiting for a reply (static/js/tomato.js). They're
+🍅 Tomatoes thrown "in the wild": at a chat or at Penafora while waiting for a reply (static/js/tomato.js). They're
 what the leaderboard ranks and, later, what pays for spins. Throws in the Tomato Pit's own field and on the splat
 wall count only towards the personal total (views.tomato_state), so an auto-clicker on the Pit wins nothing.
 
@@ -22,7 +22,7 @@ BOARD_TZ = "Europe/London"
 
 RATE = 12       # throws a second: faster than anyone's clicking, slower than a script's
 BURST = 60      # allowed on top, whatever the time since the last sync
-DAY_MAX = 5000  # chat + Bulba throws counted per day
+DAY_MAX = 5000  # chat + Penafora throws counted per day
 BOARD_SIZE = 20
 
 
@@ -33,7 +33,7 @@ def score_of(user):
 
 
 def allowed(score, now):
-    """How many chat + Bulba throws one sync may add right now."""
+    """How many chat + Penafora throws one sync may add right now."""
     if score.synced_at is None:
         by_time = BURST * 5  # the first sync ever: a few minutes' worth thrown before syncs began
     else:
@@ -88,7 +88,7 @@ def settle(now=None):
 
 
 def add_wild(user, sent):
-    """Count `sent` chat + Bulba throws (bounded as above); returns the saved score."""
+    """Count `sent` chat + Penafora throws (bounded as above); returns the saved score."""
     from mainapp.models import TomatoScore
     now = timezone.now()
     settle(now)  # a new month: last month's prizes first, while its numbers are still there

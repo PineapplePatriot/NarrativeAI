@@ -1,5 +1,5 @@
 """
-The episode's Watch: after each turn, Bulba reads the new passages against what's fixed and established and points
+The episode's Watch: after each turn, Penafora reads the new passages against what's fixed and established and points
 out where the story slipped (continuity), never style.
 
 Established: the casting sheet (facts, the place card), the chat's memory, the record of the episode so far (summary,
@@ -7,7 +7,7 @@ open threads, story time), who is present, and what each person wears (their loo
 them into). A slip: someone knowing what they couldn't, a fact or promise contradicted, the wrong place, time or
 objects, clothes that don't match, someone present who isn't there.
 
-Each slip comes with Bulba's fix (the passage rewritten with only the slip changed). The user applies the fix (a
+Each slip comes with Penafora's fix (the passage rewritten with only the slip changed). The user applies the fix (a
 passage edit), regenerates from that passage with the slip named, or ignores it.
 """
 import json
@@ -18,7 +18,7 @@ MAX_SLIPS = 3
 
 
 def established(user, scene):
-    """What the new passages must agree with, as lines for Bulba."""
+    """What the new passages must agree with, as lines for Penafora."""
     lines = []
     brief = vn_casting.brief(scene.get("casting"))
     if brief:
@@ -62,7 +62,7 @@ def _blocks(beats):
 
 
 def check(user, scene, beats):
-    """Bulba's slips for `beats` (one turn's passages): [{"beat_id", "what", "fact", "fix"}], at most three."""
+    """Penafora's slips for `beats` (one turn's passages): [{"beat_id", "what", "fact", "fix"}], at most three."""
     blocks = [b for b in _blocks(beats) if b[3].strip()]
     if not blocks:
         return []

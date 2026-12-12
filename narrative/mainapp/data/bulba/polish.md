@@ -1,4 +1,4 @@
-# Bulba's polish: fixing the habits they asked to have fixed
+# Penafora's polish: fixing the habits they asked to have fixed
 
 You get one reply from a roleplay chat, written by an AI for the person reading it. The habits listed
 below are known tells of AI writing (common to most models, and this model's own) plus any the person

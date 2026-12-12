@@ -1,4 +1,4 @@
-/* Cost estimates for the chat's memory (context size), summaries and trackers: Bulba's setup forms and the Extras
+/* Cost estimates for the chat's memory (context size), summaries and trackers: Penafora's setup forms and the Extras
    page. Prices are OpenRouter's per-token rates ([input, output]), passed in by the page; none means no estimate,
    never a guess. A chat message rereads the whole memory once the chat fills it and gets ~800 tokens back. */
 window.NACosts = (function () {

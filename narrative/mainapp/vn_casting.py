@@ -1,7 +1,7 @@
 """
-Casting: Bulba prepares an episode before it starts, so the things that must stay the same are fixed up front.
+Casting: Penafora prepares an episode before it starts, so the things that must stay the same are fixed up front.
 
-Bulba reads the chat (memory, recent texts, "📍 Right now", the phone's remembered places, a Pulse plan), each
+Penafora reads the chat (memory, recent texts, "📍 Right now", the phone's remembered places, a Pulse plan), each
 person's episode looks and the recent episodes, and proposes a casting sheet: who is there, the place written out
 (time, light, weather, the objects that stay put) with a backdrop to use or to draw, each person's outfit item by
 item (an existing look, or a new one), the facts the episode must keep true, how it opens, and one optional
@@ -40,7 +40,7 @@ def _story_data(story):
 
 
 def context(user, thread, chars, pulse_event=None, director=False, story=None):
-    """Everything Bulba reads for the casting sheet, and what the sheet's choices are checked against."""
+    """Everything Penafora reads for the casting sheet, and what the sheet's choices are checked against."""
     if story is not None:
         from mainapp import stories
         thread, pulse_event = None, None
@@ -70,7 +70,7 @@ def context(user, thread, chars, pulse_event=None, director=False, story=None):
             "phone_places": data.get("places") or {}, "recent": recent, "pulse": pulse_event or {}}
 
 
-PROMPT = """You are Bulba, preparing the casting sheet for an in-person visual-novel episode that continues a texting chat.
+PROMPT = """You are Penafora, preparing the casting sheet for an in-person visual-novel episode that continues a texting chat.
 Everything you write is shown to the user and stays fixed for the whole episode, so be exact and concrete.
 Plain words only: no metaphors, no mood-writing, no adjectives that don't describe something visible.
 
@@ -122,7 +122,7 @@ def _lines(items):
 
 
 def propose(user, thread, chars, pulse_event=None, wish="", director=False, story=None):
-    """Bulba's casting sheet (one call to Bulba's model), checked against what really exists."""
+    """Penafora's casting sheet (one call to Penafora's model), checked against what really exists."""
     ctx = context(user, thread, chars, pulse_event, director, story=story)
     sc = ctx["scene"]
     people = ctx["people"] + ([ctx["me"]] if director else [])
@@ -152,7 +152,7 @@ def _for_story(prompt, story):
     bible = story.bible or {}
     last = bible.get("last") or {}
     first = not story.scenes.exists()
-    head = ("You are Bulba, preparing the casting sheet for the NEXT SCENE of a long-form visual-novel story "
+    head = ("You are Penafora, preparing the casting sheet for the NEXT SCENE of a long-form visual-novel story "
             f"(\"{story.title}\", {story.tone or 'its own tone'}). There is no phone chat: the story bible below is the truth.\n"
             + ("This is the FIRST scene. Its opening: " + (bible.get("opening") or story.premise[:400]) + "\n" if first else
                f"The last scene ended at {last.get('place') or '?'}, {last.get('time') or '?'}, with "

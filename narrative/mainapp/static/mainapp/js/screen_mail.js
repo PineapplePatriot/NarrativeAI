@@ -155,7 +155,7 @@
       return `<div class="ml-compose-tools">
         <label class="ml-btn ml-keep" title="Attach a photo or a text file">📎 Upload<input type="file" id="mailFile" accept="image/*,.txt,.md,.csv,.json" hidden></label>
         <button type="button" class="ml-btn" data-act="sources" title="Photos, files and documents from this chat">🗂 From the chat</button>
-        <button type="button" class="ml-btn" data-act="write" title="Type a rough draft (or nothing) and Bulba writes a proper letter">✍️ Write for me</button>
+        <button type="button" class="ml-btn" data-act="write" title="Type a rough draft (or nothing) and Penafora writes a proper letter">✍️ Write for me</button>
         <span class="ml-grow"></span>
         <button type="button" class="ml-btn ml-primary" data-act="${this.view === "new" ? "send-new" : "send"}">${this.busy === "send" ? "Sending…" : "Send"}</button></div>`;
     },
@@ -163,7 +163,7 @@
       return `<div class="ml-reply">
         <textarea class="ml-input" data-draft="reply" rows="4" placeholder="Write back…">${esc(this.draft.reply || "")}</textarea>
         ${this.attachRow()}${this.tools()}
-        ${this.busy && this.busy !== "send" ? `<p class="ml-muted ml-status">${esc({write: "Bulba is writing…", now: "They're writing back…", draw: "Drawing…", sources: "Looking through the chat…", upload: "Uploading…"}[this.busy] || "…")}</p>` : ""}</div>`;
+        ${this.busy && this.busy !== "send" ? `<p class="ml-muted ml-status">${esc({write: "Penafora is writing…", now: "They're writing back…", draw: "Drawing…", sources: "Looking through the chat…", upload: "Uploading…"}[this.busy] || "…")}</p>` : ""}</div>`;
     },
 
     composeView() {
@@ -182,7 +182,7 @@
           ${this.attachRow()}
           <label class="ml-check"><input type="checkbox" id="mailAsk" ${d.noReply ? "" : "checked"}> They write back (in their own time)</label>
           ${this.tools()}
-          ${this.busy && this.busy !== "send" ? `<p class="ml-muted ml-status">${esc({write: "Bulba is writing…", sources: "Looking through the chat…", upload: "Uploading…"}[this.busy] || "…")}</p>` : ""}</div>`;
+          ${this.busy && this.busy !== "send" ? `<p class="ml-muted ml-status">${esc({write: "Penafora is writing…", sources: "Looking through the chat…", upload: "Uploading…"}[this.busy] || "…")}</p>` : ""}</div>`;
     },
 
     settingsView() {

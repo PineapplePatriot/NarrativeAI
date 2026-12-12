@@ -8,12 +8,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Narrative AI - Chat with {{character.name}}</title>
-    <link rel="stylesheet" href="{% static 'mainapp/css/chat_page.css' %}?v=59">
-    <link rel="stylesheet" href="{% static 'mainapp/css/tracker_looks.css' %}?v=4">
+    <link rel="stylesheet" href="{% static 'mainapp/css/chat_page.css' %}?v=60">
+    <link rel="stylesheet" href="{% static 'mainapp/css/tracker_looks.css' %}?v=5">
     <link rel="stylesheet" href="{% static 'mainapp/css/chat_skins.css' %}?v=5">
     {% if look %}{% if look_fonts %}<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="{{ look_fonts }}">{% endif %}
     <style id="lookStyle">{{ look_css|safe }}</style>{% endif %}
-    <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=9">
+    <link rel="stylesheet" href="{% static 'css/topbar.css' %}?v=10">
     <link rel="stylesheet" href="{% static 'css/base.css' %}?v=5">
 </head>
 
@@ -45,7 +45,7 @@
                 </div>
                 <div class="header-actions">
                     <button class="header-btn" id="chatsBtn" onclick="Chats.toggle()" title="Your chats with {{ character.name }}"><span class="emoji-icon">💬</span> Chats</button>
-                    <button class="header-btn" id="bulbaBtn" title="Something off? Ask Bulba"><span class="emoji-icon">🥔</span> Bulba</button>
+                    <button class="header-btn" id="bulbaBtn" title="Something off? Ask Penafora"><span class="emoji-icon">🪶</span> Penafora</button>
                     <button class="header-btn" onclick="openMediaModal('bg')" title="Background"><svg class="icon" viewBox="0 0 24 24"><path d="M21,19V5C21,3.89 20.1,3 19,3H5A2,2 0 0,0 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19M8.5,13.5L11,16.51L14.5,12L19,18H5L8.5,13.5Z"/></svg> BG</button>
                     <button class="header-btn music-toggle" id="playPauseBtn" type="button" hidden onclick="togglePlay()" title="Play the music">▶</button>
                     <button class="header-btn" onclick="openMediaModal('music')" title="Music"><svg class="icon" viewBox="0 0 24 24"><path d="M21,3V15.5A3.5,3.5 0 0,1 17.5,19A3.5,3.5 0 0,1 14,15.5A3.5,3.5 0 0,1 17.5,12C18.04,12 18.55,12.12 19,12.34V6.47L9,8.6V17.5A3.5,3.5 0 0,1 5.5,21A3.5,3.5 0 0,1 2,17.5A3.5,3.5 0 0,1 5.5,14C6.04,14 6.55,14.12 7,14.34V6L21,3Z"/></svg> Music</button>
@@ -90,7 +90,7 @@
                             <button class="message-btn condense" type="button" data-action="condense"
                                 data-index="{{ forloop.counter0 }}" title="Condense for the AI: it gets a short version, you still see all of it">🗜</button>
                             {% if sender == "assistant" %}<button class="message-btn polish-btn" type="button" data-action="polish"
-                                data-index="{{ forloop.counter0 }}" title="Polish this reply: Bulba rewrites the habits you asked it to fix">🧹</button>{% endif %}
+                                data-index="{{ forloop.counter0 }}" title="Polish this reply: Penafora rewrites the habits you asked it to fix">🧹</button>{% endif %}
 
                             <button class="message-btn branch" type="button" data-action="branch"
                                 data-index="{{ forloop.counter0 }}" title="Branch: a new chat from this message">
@@ -186,8 +186,8 @@
                         <textarea class="tool-input" id="guidanceInput" rows="3" placeholder="e.g. She dodges the question; the storm reaches the harbour"></textarea>
                         <div class="tool-grid three">
                             <button class="tool-action-btn" id="sendNoteBtn" title="Send it now: on its own, or with the message you wrote">▶ Send</button>
-                            <button class="tool-action-btn" id="wordNoteBtn" title="Bulba turns your rough idea into a clear note (costs a little)">🥔 Word it for me</button>
-                            <button class="tool-action-btn" id="noteIdeasBtn" title="Bulba writes two notes from scratch: what would happen, and a twist (costs a little)">✨ Be creative</button>
+                            <button class="tool-action-btn" id="wordNoteBtn" title="Penafora turns your rough idea into a clear note (costs a little)">🪶 Word it for me</button>
+                            <button class="tool-action-btn" id="noteIdeasBtn" title="Penafora writes two notes from scratch: what would happen, and a twist (costs a little)">✨ Be creative</button>
                         </div>
                         <div class="note-ideas" id="noteIdeas" hidden></div>
                         <p class="tool-help">Send it on its own and the story goes on without a message from you, or write your
@@ -201,7 +201,7 @@
                                     next message, in your voice. You're still a character in the story.</div>
                                 <div><b>🎬 Director's note</b> <small>(above)</small>: one instruction from outside the story, for the next
                                     reply: <i>“the storm reaches the harbour”</i>. Nobody in the story hears it.</div>
-                                <div><b>✨ Be creative · 🥔 Word it for me</b>: Bulba writes that note for you: what could happen next,
+                                <div><b>✨ Be creative · 🪶 Word it for me</b>: Penafora writes that note for you: what could happen next,
                                     a twist, or your rough idea said clearly.</div>
                                 <div><b>🎭 Director mode</b> <small>(the switch)</small>: <i>every</i> message you send becomes a direction,
                                     and the AI narrates the whole scene, your character included, like a book. For when you'd rather
@@ -221,11 +221,11 @@
                             <button class="preset-btn" onclick="setRedo('Keep it short.')">✂️ Shorter</button>
                         </div>
                         <div class="tool-grid two">
-                            <button class="tool-action-btn" id="wordRedoBtn" title="Bulba turns your rough idea into a clear note (costs a little)">🥔 Word it for me</button>
+                            <button class="tool-action-btn" id="wordRedoBtn" title="Penafora turns your rough idea into a clear note (costs a little)">🪶 Word it for me</button>
                             <button class="tool-action-btn" id="rewriteWithNote" title="A new version of the last reply, following this">↻ Rewrite last reply</button>
                         </div>
                         <p class="tool-help">Keeps going wrong every time?
-                            <button type="button" class="link-btn" id="askBulbaFromNote">Ask Bulba to fix it for good</button></p>
+                            <button type="button" class="link-btn" id="askBulbaFromNote">Ask Penafora to fix it for good</button></p>
                     </details>
 
                     <details class="tool-group" data-group="pinned">
@@ -330,7 +330,7 @@
                             <button type="button" class="preset-btn {% if chat_skin_choice == 'none' %}on{% endif %}" data-skin="none">Plain</button>
                         </div>
                         {% if shelf %}
-                        <span class="tool-sublabel">🗂 Your looks <small>(everything you made with Bulba; for this chat)</small></span>
+                        <span class="tool-sublabel">🗂 Your looks <small>(everything you made with Penafora; for this chat)</small></span>
                         <div class="chip-row skin-choice" id="shelfChoice">
                             {% for item in shelf %}<button type="button" class="preset-btn shelf-chip {% if chat_skin_choice == 'shelf:'|add:item.id %}on{% endif %}" data-skin="shelf:{{ item.id }}"
                                 style="--chip: {{ item.look.colors.accent }}"><i style="background: {{ item.look.colors.page }}; border-color: {{ item.look.colors.accent }}"></i>{{ item.look.name }}</button>{% endfor %}
@@ -342,8 +342,8 @@
                                 <button type="button" class="link-btn" data-shelf="remove" data-id="{{ item.id }}">Remove</button></div>{% endfor %}
                         </details>
                         {% endif %}
-                        <small class="skin-note">The first chip follows the character (Bulba sets it with their look: ask for a chat style); the others are for this chat only.
-                            <button type="button" class="link-btn" data-ask-bulba="Make a custom look for this chat page. I'll describe it or send a picture for inspiration.">✨ Make your own look with Bulba</button></small>
+                        <small class="skin-note">The first chip follows the character (Penafora sets it with their look: ask for a chat style); the others are for this chat only.
+                            <button type="button" class="link-btn" data-ask-bulba="Make a custom look for this chat page. I'll describe it or send a picture for inspiration.">✨ Make your own look with Penafora</button></small>
                         {% if adjustable %}<details class="look-adjust" id="lookAdjust">
                             <summary>🎨 Adjust “{{ look.name }}”</summary>
                             <div class="look-adjust-grid">
@@ -362,7 +362,7 @@
                                 <select id="lookPicture">{% for p in look_pictures %}<option value="{{ p.url }}" {% if look.picture == p.url %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></label>
                             <label class="look-adjust-row" id="lookVeilRow" {% if look.background != 'picture' %}hidden{% endif %}>Veil over it <input type="range" id="lookVeil" min="0" max="90" step="5" value="{{ look.veil|default:40 }}"></label>
                             <div class="look-adjust-row"><button type="button" class="tool-action-btn" id="lookAdjustSave">Save</button>
-                                <small class="skin-note">Or ask Bulba for anything else (“a darker background”, “use this picture”).</small></div>
+                                <small class="skin-note">Or ask Penafora for anything else (“a darker background”, “use this picture”).</small></div>
                         </details>{% endif %}
                         <label class="theme-check" {% if not look or look.sound == 'none' %}hidden{% endif %}><input type="checkbox" id="lookSoundToggle" checked> The look's sounds <small>(a small sound when you send and when a reply lands)</small></label>
                         <span class="tool-sublabel">🎨 Speech colours</span>
@@ -426,10 +426,10 @@
                         </div>
                         <small class="skin-note" id="thinkingHelp">{% for o in thinking_options %}{% if o.id == thinking_now %}{{ o.label }}: {{ o.help }}.{% endif %}{% endfor %} Less thinking makes replies quicker and cheaper.</small>
                         {% endif %}
-                        <span class="tool-sublabel">🥔 Bulba Watch</span>
+                        <span class="tool-sublabel">🪶 Penafora Watch</span>
                         <label class="theme-check"><input type="checkbox" id="watchChatToggle" {% if watch_data.on and not watch_data.chat_off %}checked{% endif %}>
-                            On in this chat <small>(Bulba reads replies now and then for habits; all chats: the Extras page)</small></label>
-                        <a class="notebook-shortcut" href="{% url 'users:notebook' %}" target="_blank" rel="noopener">📓 What Bulba watches for and knows about you →</a>
+                            On in this chat <small>(Penafora reads replies now and then for habits; all chats: the Extras page)</small></label>
+                        <a class="notebook-shortcut" href="{% url 'users:notebook' %}" target="_blank" rel="noopener">📓 What Penafora watches for and knows about you →</a>
                         <span class="tool-sublabel">🔞 Mature content <small>(18+, all chats)</small></span>
                         <label class="theme-check"><input type="checkbox" id="matureToggle" {% if mature_on %}checked{% endif %}>
                             Allow adult scenes <small>(switches the preset's mature-content rule on, with a reminder before each reply so the model doesn't refuse)</small></label>
@@ -439,11 +439,11 @@
                         <details class="tool-group" id="favBox" data-group="favs">
                             <summary>⭐ Favourites <small id="favCount"></small></summary>
                             <p class="tool-help">Star a message with ⭐ (beside ✏️ and the others) to keep it here and read it again.
-                                🥔 asks Bulba what made it work, and whether the preset should do more of that (you approve any change).</p>
+                                🪶 asks Penafora what made it work, and whether the preset should do more of that (you approve any change).</p>
                             <div id="favList"></div>
                         </details>
                                                 <div class="spending-line pen-spend" id="spendingLine" data-spent="{{ spending.spent }}" data-limit="{{ spending.limit }}">
-                            ${{ spending.spent|floatformat:2 }} of ${{ spending.limit|floatformat:2 }} used (chat, Bulba and background jobs)</div>
+                            ${{ spending.spent|floatformat:2 }} of ${{ spending.limit|floatformat:2 }} used (chat, Penafora and background jobs)</div>
                         <div class="spending-meter"><div id="spendingFill" style="width: {% widthratio spending.spent spending.limit 100 %}%"></div></div>
                     </div>
                 </div>
@@ -458,7 +458,7 @@
                     <span class="persona-hint-btns"><button type="button" data-preset-hint="switch">Switch</button>
                         <button type="button" class="ghost" data-preset-hint="keep">Keep mine</button></span>
                     {% else %}
-                    <span>🔁 <b>New model, same style?</b> “{{ preset_hint.preset }}” was made for {{ preset_hint.from }}; you now chat with {{ preset_hint.to }}. Rebuild it for {{ preset_hint.to }}?{% if preset_hint.style %} (We don't have a style made for {{ preset_hint.to }} yet, so it uses its closest relative's: {{ preset_hint.style }}.){% endif %} Your onboarding answers, taste, modules, reply length and adult setting come along{% if preset_hint.changes %}, and so do Bulba's {{ preset_hint.changes|length }} change{{ preset_hint.changes|length|pluralize }} ({{ preset_hint.changes|join:"; " }}){% endif %}. Model settings like temperature start from the new model's own.</span>
+                    <span>🔁 <b>New model, same style?</b> “{{ preset_hint.preset }}” was made for {{ preset_hint.from }}; you now chat with {{ preset_hint.to }}. Rebuild it for {{ preset_hint.to }}?{% if preset_hint.style %} (We don't have a style made for {{ preset_hint.to }} yet, so it uses its closest relative's: {{ preset_hint.style }}.){% endif %} Your onboarding answers, taste, modules, reply length and adult setting come along{% if preset_hint.changes %}, and so do Penafora's {{ preset_hint.changes|length }} change{{ preset_hint.changes|length|pluralize }} ({{ preset_hint.changes|join:"; " }}){% endif %}. Model settings like temperature start from the new model's own.</span>
                     <span class="persona-hint-btns"><button type="button" data-preset-hint="rebuild">Rebuild it</button>
                         <button type="button" class="ghost" data-preset-hint="keep">Keep as is</button></span>
                     {% endif %}
@@ -466,15 +466,15 @@
                 {% endif %}
                 {% if persona_hint %}
                 <div class="persona-hint" id="personaHint">
-                    <span>🥔 <b>Who are you in this story?</b> Right now {{ character.name }} only knows your login. Bulba can make you a persona in a minute: a name, a look, a bit of background.</span>
-                    <span class="persona-hint-btns"><button type="button" data-persona-hint="bulba">Make one with Bulba</button>
+                    <span>🪶 <b>Who are you in this story?</b> Right now {{ character.name }} only knows your login. Penafora can make you a persona in a minute: a name, a look, a bit of background.</span>
+                    <span class="persona-hint-btns"><button type="button" data-persona-hint="bulba">Make one with Penafora</button>
                         <a class="ghost persona-hint-link" href="{% url 'users:profile' %}#persona" data-persona-hint="profile">I'll write it myself</a>
                         <button type="button" class="ghost" data-persona-hint="later">Not now</button></span>
                 </div>
                 {% endif %}
                 {% if forms_hint %}
                 <div class="persona-hint" id="formsHint">
-                    <span>🥔 <b>Your worldbook got better at your language.</b> It now catches other endings (дракон → дракона) and reads your director's notes. Some words change inside (Київ → Києві): one press of <b>🥔 Add word forms</b> on the worldbook page covers those too.</span>
+                    <span>🪶 <b>Your worldbook got better at your language.</b> It now catches other endings (дракон → дракона) and reads your director's notes. Some words change inside (Київ → Києві): one press of <b>🪶 Add word forms</b> on the worldbook page covers those too.</span>
                     <span class="persona-hint-btns"><a class="ghost persona-hint-link" href="{{ forms_hint }}#formsBox" target="_blank" rel="noopener" data-forms-hint="open">Open the worldbook</a>
                         <button type="button" class="ghost" data-forms-hint="later">Got it</button></span>
                 </div>
@@ -484,7 +484,7 @@
                     <button class="tools-btn" id="toolsBtn" onclick="toggleTools()" title="Steer the story, and this chat's settings"><span class="tools-badge" aria-hidden="true">⚙</span><svg class="icon" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button>
                     <textarea class="input-field" id="messageInput" placeholder="Continue the story with {{character.name}}…" data-short-placeholder="Your turn…" rows="1"></textarea>
                     <div class="magic-btn-container">
-                        {% if bulba_ideas %}<button class="mini-tool-btn ideas-btn" id="ideasBtn" onclick="showIdeas()" title="Stuck? Bulba suggests three ways to go on">🥔</button>{% endif %}
+                        {% if bulba_ideas %}<button class="mini-tool-btn ideas-btn" id="ideasBtn" onclick="showIdeas()" title="Stuck? Penafora suggests three ways to go on">🪶</button>{% endif %}
                         <button class="mini-tool-btn mic-btn" id="micBtn" type="button" hidden title="Speak your message (your browser turns it into text; nothing is sent until you press send)"><svg viewBox="0 0 24 24" style="width:20px; height:20px; fill:currentColor;"><path d="M12,2A3,3 0 0,1 15,5V11A3,3 0 0,1 12,14A3,3 0 0,1 9,11V5A3,3 0 0,1 12,2M19,11C19,14.53 16.39,17.44 13,17.93V21H11V17.93C7.61,17.44 5,14.53 5,11H7A5,5 0 0,0 12,16A5,5 0 0,0 17,11H19Z" /></svg></button>
                         <button class="mini-tool-btn more-btn" id="moreBtn" type="button" hidden onclick="expandInput(true)" title="Write more: the AI carries your message on from where it ends, as far as the moment needs (what's in the box stays as it is). Cut it where you like it and press again.">➕</button>
                         <button class="mini-tool-btn" id="expandBtn" onclick="expandInput()" title="Write my message: the AI writes it (or fleshes out your draft) in your voice, following the preset and lore"><svg viewBox="0 0 24 24" style="width:20px; height:20px; fill:currentColor;"><path d="M19,19V5H5V19H19M19,3A2,2 0 0,1 21,5V19C21,20.11 20.1,21 19,21H5A2,2 0 0,1 3,19V5A2,2 0 0,1 5,3H19M16.7,9.35L15.7,10.35L13.65,8.3L14.65,7.3C14.86,7.08 15.21,7.08 15.42,7.3L16.7,8.58C16.92,8.79 16.92,9.14 16.7,9.35M7,14.94L13.06,8.88L15.12,10.94L9.06,17H7V14.94Z" /></svg></button>
@@ -660,9 +660,9 @@
     {{ chat_list|json_script:"chats-data" }}
     {{ swipes|json_script:"swipes-data" }}
     {{ display_rules|json_script:"display-rules" }}
-    <aside class="bulba-drawer" id="bulbaDrawer" hidden data-src="{{ bulba_url }}" aria-label="Bulba">
+    <aside class="bulba-drawer" id="bulbaDrawer" hidden data-src="{{ bulba_url }}" aria-label="Penafora">
         <button type="button" class="bulba-close" id="bulbaClose" title="Close">✕</button>
-        <iframe id="bulbaFrame" title="Bulba"></iframe>
+        <iframe id="bulbaFrame" title="Penafora"></iframe>
     </aside>
     {{ trackers_data|json_script:"trackers-data" }}
     {{ watch_data|json_script:"watch-data" }}
@@ -681,7 +681,7 @@
     <script src="{% static 'mainapp/js/memory_panel.js' %}?v={% now 'U' %}"></script>
     {% if look %}{{ look_data|json_script:"look-data" }}<script src="{% static 'mainapp/js/chat_look.js' %}?v={% now 'U' %}"></script>{% endif %}
     <script src="{% static 'mainapp/js/quick_card.js' %}?v={% now 'U' %}" data-url="{% url 'character_quick' character.slug %}?chat={{ chat.id }}"></script>
-    <script src="{% static 'js/scrolldown.js' %}?v=1"></script>
+    <script src="{% static 'js/scrolldown.js' %}?v=2"></script>
     <script>NAScrollDown.attach(document.getElementById('messagesContainer'), {above: document.querySelector('.input-container')});</script>
 
 </body>

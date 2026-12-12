@@ -254,13 +254,13 @@ $('testBtn').onclick = async () => {
     }
 };
 
-// --- 🥔 Word forms and Expand run in the background: a progress bar meanwhile, and the result waits on the server
+// --- 🪶 Word forms and Expand run in the background: a progress bar meanwhile, and the result waits on the server
 // (an hour) if they leave the page; coming back shows it ---
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function progressHtml(text, seconds) {
     return `<div class="job-progress"><div class="job-bar"><span></span></div>
         <p class="muted">${escapeHtml(text)}${seconds ? ` · ${seconds}s` : ''}</p>
-        <p class="hint">You can leave this page: Bulba keeps going, and the suggestions wait here until you add or dismiss them.</p></div>`;
+        <p class="hint">You can leave this page: Penafora keeps going, and the suggestions wait here until you add or dismiss them.</p></div>`;
 }
 let jobsRunning = 0;
 if (window.NATomato) NATomato.watch(() => jobsRunning > 0);  // 🍅 word forms or Expand taking a while
@@ -313,7 +313,7 @@ function showForms(data) {
         render();
     };
 }
-const FORMS_TEXT = 'Bulba is going through the keywords for word forms…';
+const FORMS_TEXT = 'Penafora is going through the keywords for word forms…';
 $('formsBtn').onclick = async () => {
     readSettings();
     const btn = $('formsBtn'), out = $('formsResult');
@@ -323,8 +323,8 @@ $('formsBtn').onclick = async () => {
     finally { btn.disabled = false; }
 };
 
-// --- 🥔 Expand: more keywords, more lore, missing entries; they tick what to add, then Save ---
-const ORIGIN = { web: '🌐 from the web', memory: '🧠 from what Bulba knows', invented: '✨ invented' };
+// --- 🪶 Expand: more keywords, more lore, missing entries; they tick what to add, then Save ---
+const ORIGIN = { web: '🌐 from the web', memory: '🧠 from what Penafora knows', invented: '✨ invented' };
 function sourcesHtml(data) {
     return data.sources && data.sources.length ? `<details class="advanced"><summary>Sources</summary>${data.sources.map(u =>
         `<div><a href="${escapeHtml(u)}" target="_blank" rel="noopener">${escapeHtml(u.replace(/^https?:\/\//, '').slice(0, 60))}</a></div>`).join('')}</details>` : '';
@@ -365,14 +365,14 @@ function showExpand(data) {
         render();
     };
 }
-const EXPAND_TEXT = 'Bulba is going through the book (up to a few minutes)…';
+const EXPAND_TEXT = 'Penafora is going through the book (up to a few minutes)…';
 $('expandBtn').onclick = async () => {
     readSettings();
     const what = [['xKeys', 'keys'], ['xLore', 'lore'], ['xNew', 'new']].filter(([id]) => $(id).checked).map(([, w]) => w);
     const out = $('expandResult'), btn = $('expandBtn');
     if (!what.length) { out.innerHTML = '<p class="muted">Tick at least one.</p>'; return; }
     btn.disabled = true;
-    try { showExpand(await runJob(URLS.expand, { book, what }, out, (book.based_on ? 'Bulba is looking it up and going through the book' : EXPAND_TEXT.replace('…', '')) + '…')); }
+    try { showExpand(await runJob(URLS.expand, { book, what }, out, (book.based_on ? 'Penafora is looking it up and going through the book' : EXPAND_TEXT.replace('…', '')) + '…')); }
     catch (err) { out.innerHTML = `<p class="warn">${escapeHtml(err.message)}</p>`; }
     finally { btn.disabled = false; }
 };
@@ -400,7 +400,7 @@ $('entryExpandBtn').onclick = async () => {
     if (!entry.content.trim() && !entry.keys.length) { out.innerHTML = '<p class="muted">Write a title or keywords first.</p>'; return; }
     if (!entry.content.trim()) entry.content = entry.comment || entry.keys[0];
     btn.disabled = true;
-    out.innerHTML = '<p class="muted">Bulba is on it…</p>';
+    out.innerHTML = '<p class="muted">Penafora is on it…</p>';
     try {
         const data = await postJson(URLS.expand, { book: { title: book.title, description: book.description,
             based_on: book.based_on, entries: [entry] }, what: ['keys', 'lore'], uid: 0 });

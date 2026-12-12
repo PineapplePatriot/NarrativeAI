@@ -704,7 +704,7 @@ def start_scene(user, thread=None, characters=None, location_hint="", looks=None
     from mainapp import vn_casting
     casting = vn_casting.checked(casting, chars, user) if casting else None
     if casting and casting["cast"] and not pulse_event:
-        chars = [c for c in chars if c.slug in casting["cast"]] or chars  # Bulba's sheet says who is there
+        chars = [c for c in chars if c.slug in casting["cast"]] or chars  # Penafora's sheet says who is there
 
     if story is not None:
         from mainapp import stories
@@ -1007,7 +1007,7 @@ return it unchanged. Return ONLY JSON: {{"text": "..."}}"""
 
 def write_out(user, scene, history, note):
     """The player's note ("step closer and tell him the counter-offer") as their character's actual response.
-    "" when Bulba can't (the note is then used as it is)."""
+    "" when Penafora can't (the note is then used as it is)."""
     from mainapp import vn_casting
     player = scene.get("user_participant") or {}
     recent = "\n".join(f"- {b.get('speaker_name') or b.get('speaker')}: {b.get('text')}" for b in history[-8:])
@@ -1231,7 +1231,7 @@ def finish_scene_with_cg(user, cg_hint="", capture_image=True):
                 refs.append(reference)
                 ref_labels.append(f"Reference {len(refs)}: {player['name']} (the user's character)")
     refs.extend(extra_refs[:max(0, 5 - len(refs))])
-    # How each person looks, from what Bulba saw in their look's reference, and what they wear at the end.
+    # How each person looks, from what Penafora saw in their look's reference, and what they wear at the end.
     worn_now = (scene.get("continuity") or {}).get("outfits") or {}
     seen_lines = []
     for c in chars:
@@ -1264,7 +1264,7 @@ def finish_scene_with_cg(user, cg_hint="", capture_image=True):
                 user, full_cg_prompt, refs, kind="scene", what=visual_prompt,
                 people=", ".join(scene.get("character_names") or [lead_char.name]))
             if cg_check.get("ok") is False:
-                image_error = "Saved, but Bulba still sees a problem in the illustration: " + " ".join(cg_check["issues"][:2])
+                image_error = "Saved, but Penafora still sees a problem in the illustration: " + " ".join(cg_check["issues"][:2])
             rel_path = f"messenger/vn_cg/{lead_char.slug}-cg-{uuid.uuid4().hex[:8]}.png"
             saved_path = default_storage.save(rel_path, ContentFile(img_bytes))
             cg_url = default_storage.url(saved_path)

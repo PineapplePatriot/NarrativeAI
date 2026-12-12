@@ -1,11 +1,11 @@
 """
-Bulba's polish (the "desloppifier"): once they've told Bulba Watch that a habit is unwanted ("Fix this
+Penafora's polish (the "desloppifier"): once they've told Penafora Watch that a habit is unwanted ("Fix this
 automatically" on its note), every new reply (a swipe, a regenerated reply, a continued one) gets a quick
 pass that rewrites just the sentences with that habit, before they read on.
 
 - Only the habits they approved, and only when there are any. When every approved habit can be spotted for
   free (same openings, a repeated phrase) and this reply has none, nothing is called.
-- The rewriter (Bulba's model by default, or their chat model if they pick it on the Extras page) sees the
+- The rewriter (Penafora's model by default, or their chat model if they pick it on the Extras page) sees the
   reply, the habits with real quotes from this chat, and the chat's summary: not the whole chat.
 - It answers with small find-and-replace fixes. Code checks each one (the words must be there exactly once;
   story-extra markers and colour tags must survive; not too much may change) and drops any that fail.
@@ -350,7 +350,7 @@ def _examples(chat_obj, label):
 
 
 def _prompt(character, chat_obj, text, others, summary, habits, whose="reply", rejected=()):
-    dislikes = watch.user_data(character.author)["dislikes"]  # their own dislikes, in their (Bulba-worded) words
+    dislikes = watch.user_data(character.author)["dislikes"]  # their own dislikes, in their (Penafora-worded) words
     lines = []
     for label in habits:
         if label == MODEL_KNOWN:
@@ -364,7 +364,7 @@ def _prompt(character, chat_obj, text, others, summary, habits, whose="reply", r
             examples = _examples(chat_obj, label)
             if examples:
                 line += ". Seen in this chat: " + "; ".join(f"“{q}”" for q in examples)
-        else:  # something they asked Bulba for in their own words
+        else:  # something they asked Penafora for in their own words
             line = f"- What they asked for: {label}"
         lines.append(line)
     if "repeated_phrase" in habits:
@@ -433,7 +433,7 @@ def why_not_now(user, chat_obj, messages, index=None):
     if not messages or not 0 <= index < len(messages) or messages[index][0] != "assistant":
         return "There's no reply to polish there."
     if watch.chat_data(chat_obj).get("off"):
-        return "Bulba Watch is off in this chat."
+        return "Penafora Watch is off in this chat."
     habits = approved(user)
     if not habits:
         return "No habits are set to be fixed."
@@ -501,7 +501,7 @@ def dumps(rec):
 
 
 # ---------------------------------------------------------------------------
-# Bulba in a chat: fix one message when asked, or start fixing a habit automatically
+# Penafora in a chat: fix one message when asked, or start fixing a habit automatically
 # ---------------------------------------------------------------------------
 
 def _habit_names(args):
@@ -561,7 +561,7 @@ def tool_fix_automatically(session, args):
     new = [h for h in labels if h not in mine["fix"]]
     if not new:
         return {"result": "Those are already fixed automatically."}, []
-    who = "your chat model" if mine.get("fix_model") == "chat" else "Bulba's model"
+    who = "your chat model" if mine.get("fix_model") == "chat" else "Penafora's model"
     summary = ["From now on, every new reply gets a quick polish for:", *[f"  {watch.title_of(h)}" for h in new],
                f"Rewritten by {who}: a small extra call when a reply needs it. Stop any time on the Extras page."]
     p = agent._proposal(session, "auto_fix", "Fix automatically: " + ", ".join(watch.title_of(h).lower() for h in new),
@@ -627,13 +627,13 @@ def tool_defs(fn, STR):
             "message": {"type": "integer", "description": "Which one, counting back: 1 = the latest (default)"},
             "whose": {"type": "string", "enum": ["reply", "theirs"], "description": "The AI's reply (default) or their message"},
             "why": STR}, ["habits"]),
-        fn("fix_automatically", "Start fixing habits automatically in every new reply (Bulba's polish). Only when "
+        fn("fix_automatically", "Start fixing habits automatically in every new reply (Penafora's polish). Only when "
            "they say they want that habit gone for good; they confirm with Apply.",
            {"habits": habits, "why": STR}, ["habits"]),
     ]
 
 
-# --- Bulba's own drafts (a character card, lore entries): the known slop out before anyone sees them ---
+# --- Penafora's own drafts (a character card, lore entries): the known slop out before anyone sees them ---
 SECTION = "§§ {} §§"
 
 
@@ -661,7 +661,7 @@ def clean_written(user, fields, what="character card", force=False):
     try:
         answer = ai_client.complete(user, "polish", [
             {"role": "system", "content": INSTRUCTIONS.read_text(encoding="utf-8")},
-            {"role": "user", "content": f"## Habits to fix\n{lines}\n\n## A {what} Bulba drafted (not a reply: fix the "
+            {"role": "user", "content": f"## Habits to fix\n{lines}\n\n## A {what} Penafora drafted (not a reply: fix the "
                                         "same habits in its prose; keep every fact, name, {{char}}/{{user}} and the "
                                         f"§§ section lines exactly)\n{combined}"}],
             max_tokens=4000, temperature=0, response_format={"type": "json_object"})

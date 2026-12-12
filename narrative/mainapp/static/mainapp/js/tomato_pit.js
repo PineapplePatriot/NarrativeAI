@@ -379,7 +379,7 @@
     redraw();
 })();
 
-/* 🏆 The leaderboard: chat + Bulba tomatoes of everyone who chose to be on it (mainapp/tomatoes.py). */
+/* 🏆 The leaderboard: chat + Penafora tomatoes of everyone who chose to be on it (mainapp/tomatoes.py). */
 (function () {
     const box = document.getElementById('boardBox');
     if (!box) return;
@@ -404,7 +404,7 @@
         }
         if ($('sumWild')) {
             $('sumWild').textContent = fmt(b.me.wild);
-            $('sumRank').textContent = b.me.wild ? (b.me.on_board ? `at chats · #${b.me.rank}` : `at chats · you'd be #${b.me.rank}`) : 'at chats and Bulba';
+            $('sumRank').textContent = b.me.wild ? (b.me.on_board ? `at chats · #${b.me.rank}` : `at chats · you'd be #${b.me.rank}`) : 'at chats and Penafora';
         }
         $('boardJoin').checked = !!b.me.on_board;
         $('boardRank').textContent = !b.me.wild ? 'Throw at a slow reply to get on the board.'

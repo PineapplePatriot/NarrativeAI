@@ -34,7 +34,7 @@ folded into the detail level or the focus): "One character", "Several people in 
 rivals)", "A world that makes its own people", "Not sure yet". These are all roleplay cards (propose_character).
 The messenger's texting profile (the phone-style card) is something else: never offer it or ask for its fields
 while making a roleplay card, and never in the first setup. After setup, if they ask for one, it's made with the
-Bulba opened from a phone chat's header on the Screen. Don't mix them, and don't make a phone-style card when they asked for a character.
+Penafora opened from a phone chat's header on the Screen. Don't mix them, and don't make a phone-style card when they asked for a character.
 Then ask who they want, in their own words: an original character, someone from a book or game, or "you
 pick".
 

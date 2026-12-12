@@ -80,7 +80,7 @@ class RegisterUserForm(UserCreationForm):
 
     class Meta:
         model = get_user_model()
-        # Who they are in stories (the persona) is made with Bulba, or asked once in their first chat
+        # Who they are in stories (the persona) is made with Penafora, or asked once in their first chat
         fields = ['username', 'email', 'first_name', 'password1', "password2"]
         labels = {'email': 'Email', 'first_name': "First name"}
 
@@ -99,7 +99,7 @@ class RegisterUserForm(UserCreationForm):
 class ProfileUserForm(forms.ModelForm):
     class Meta:
         model = User
-        # The persona (who they are in stories): Bulba can make it, they can edit it here; each chat can still
+        # The persona (who they are in stories): Penafora can make it, they can edit it here; each chat can still
         # have its own (the pen menu)
         fields = ['photo', 'first_name', 'date_birth', 'username', 'email', 'display_language',
                   'persona_name', 'persona_description', 'persona_photo_neutral']

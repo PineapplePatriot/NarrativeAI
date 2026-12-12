@@ -76,7 +76,7 @@ A word ban never fixes a decision problem: removing "possessive" doesn't stop po
 - Never a blanket ban on normal language (contrast, metaphor, questions, pauses).
 - Positive instruction for something missing; one short example for rhythm or register; a card line for the
   character's voice; editing a few early replies when the chat itself teaches the habit (models copy the history).
-- Bulba's polish (the automatic fix) for leftover surface habits in otherwise good replies.
+- Penafora's polish (the automatic fix) for leftover surface habits in otherwise good replies.
 - Expression vs decision: "don't call him possessive" changes words; "don't turn every disagreement into an
   ownership claim" changes behaviour. If they *want* the dynamic, ask which part bothers them.
 - Watch for overcorrection: removing all wit, making every sentence long, or a "no new events" rule that leaves

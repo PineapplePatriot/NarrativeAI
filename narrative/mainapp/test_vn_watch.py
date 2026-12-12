@@ -279,4 +279,4 @@ class StagecraftTests(EpisodeWatchTests):
 
 def ai_client_error():
     from mainapp import ai_client
-    return ai_client.AIError("no Bulba in tests")
+    return ai_client.AIError("no Penafora in tests")

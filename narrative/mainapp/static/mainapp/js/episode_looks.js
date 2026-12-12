@@ -131,14 +131,14 @@
         const flagged = look ? Object.entries(look.moods).filter(([, e]) => e.flag) : [];
         const review = look?.review || {};
         const checks = look ? `
-          ${review.ok === false ? `<div class="ep-check is-bad"><strong>Bulba checked the neutral picture</strong>
+          ${review.ok === false ? `<div class="ep-check is-bad"><strong>Penafora checked the neutral picture</strong>
               <ul>${(review.issues || []).map((i) => `<li>${esc(i)}</li>`).join("")}</ul>
               <button type="button" class="ep-btn" onclick="EPISODE_LOOKS.redraw(${look.id}, 'all', this)">Redraw the look · ${Object.keys(look.moods).length} pictures</button></div>`
-            : review.ok === true ? `<p class="ep-check is-good">Bulba checked the neutral picture: two arms, same person, outfit there.</p>`
+            : review.ok === true ? `<p class="ep-check is-good">Penafora checked the neutral picture: two arms, same person, outfit there.</p>`
             : review.issues?.length ? `<p class="ep-check">${esc(review.issues[0])}</p>` : ""}
           ${flagged.map(([mood, e]) => `<div class="ep-check is-bad"><strong>“${esc(mood)}”</strong> ${esc(e.flag)}
               <button type="button" class="ep-btn" onclick="EPISODE_LOOKS.redraw(${look.id}, '${esc(mood)}', this)">Redraw “${esc(mood)}” · 1 picture</button></div>`).join("")}
-          ${look.identity ? `<details class="ep-seen"><summary>What Bulba saw in the reference</summary><p>${esc(look.identity)}</p></details>` : ""}` : "";
+          ${look.identity ? `<details class="ep-seen"><summary>What Penafora saw in the reference</summary><p>${esc(look.identity)}</p></details>` : ""}` : "";
         return `
           <div class="ep-look-row" data-key="${esc(m.key)}">
             <div class="ep-look-head">
@@ -213,7 +213,7 @@
       const row = btn.closest(".ep-look-row");
       const name = row.querySelector("[data-new-name]").value.trim();
       const outfit = row.querySelector("[data-new-outfit]").value.trim();
-      const carried = (this.pendingMoods || {})[key];  // the episode's moods, when this came from Bulba's casting
+      const carried = (this.pendingMoods || {})[key];  // the episode's moods, when this came from Penafora's casting
       return this.createFrom(key, name, outfit, btn, carried?.moods, carried?.notes);
     },
 
@@ -253,7 +253,7 @@
       return this.run(btn, "Cutting out…", async () => {this.replace(await this.cutLook(look, strength, all));});
     },
 
-    /* Draw these moods for a look (with Bulba's notes on how this person shows them), then cut them out. */
+    /* Draw these moods for a look (with Penafora's notes on how this person shows them), then cut them out. */
     drawMoods(id, moods, notes, btn) {
       return this.run(btn, "Drawing moods…", async () => {
         const data = await post({action: "episode_look_moods", look_id: id, moods, mood_notes: notes || {}});
@@ -264,7 +264,7 @@
     },
 
     /* The picture-model comparison: the same outfit and moods drawn by several OpenRouter models, side by side with
-       what each cost, how long it took and what Bulba's check found. Trials stay out of episodes until kept. */
+       what each cost, how long it took and what Penafora's check found. Trials stay out of episodes until kept. */
     compareModels(key) {
       const self = this;
       const member = this.member(key);
@@ -288,7 +288,7 @@
               <span class="ep-card-meta">${money(l.cost || 0)}${timing ? ` · ${timing}s` : ""}</span>
               <div class="ep-trial-pics">${Object.entries(l.moods).map(([mood, e]) => `<figure class="ep-thumb ${e.flag ? "ep-flagged" : ""}" title="${esc(e.flag || mood)}">
                   <img src="${esc(e.url)}" alt="${esc(mood)}"><figcaption>${e.flag ? "⚠ " : ""}${esc(mood)}</figcaption></figure>`).join("")}</div>
-              <p class="ep-check ${review.ok === false ? "is-bad" : review.ok ? "is-good" : ""}">${review.ok === true ? "Bulba's check: fine"
+              <p class="ep-check ${review.ok === false ? "is-bad" : review.ok ? "is-good" : ""}">${review.ok === true ? "Penafora's check: fine"
                 : review.ok === false ? esc((review.issues || []).join(" ")) : "Not checked"}</p>
               <div class="ep-note-actions">
                 <button type="button" class="ep-btn ep-btn-primary" data-keep="${l.id}">Keep this one</button>
@@ -298,7 +298,7 @@
         }).join("");
         body.innerHTML = `
           <p class="ep-dialog-p">The same outfit and moods, drawn by several picture models from your OpenRouter credits. Each
-            trial is a full look (neutral + the moods) with Bulba's check. Keep the one you like; it becomes an ordinary look.</p>
+            trial is a full look (neutral + the moods) with Penafora's check. Keep the one you like; it becomes an ordinary look.</p>
           ${state.error ? `<p class="ep-check is-bad">${esc(state.error)}</p>` : ""}
           ${state.trials.length ? `<div class="ep-trials">${results}</div>
             <div class="ep-dialog-actions"><button type="button" class="ep-btn ep-btn-quiet" data-drop-all>Delete all trials</button></div>` : ""}
@@ -404,7 +404,7 @@
       });
     },
 
-    /* The mood manager: every mood with its picture and Bulba's line on how this person shows it; redraw one (with
+    /* The mood manager: every mood with its picture and Penafora's line on how this person shows it; redraw one (with
        or without a note), redraw the whole look, remove one, add new ones. */
     manageMoods(id, focus) {
       const self = this;
@@ -415,7 +415,7 @@
         const missing = ["happy", "sad", "angry", "surprised", "flustered", "smug", "thoughtful", "worried", "tired",
           "annoyed", "embarrassed", "determined", "amused", "cold", "hurt"].filter((m) => !(m in look.moods));
         body.innerHTML = `
-          <p class="ep-dialog-p">Every mood is an edit of the neutral picture. Bulba's line under each says how
+          <p class="ep-dialog-p">Every mood is an edit of the neutral picture. Penafora's line under each says how
             <strong>this</strong> person shows it; change it to make a mood quieter or stronger, then redraw.
             Drawn with ${esc(look.model_name || "the app's default")}.</p>
           <div class="ep-moods">
@@ -425,7 +425,7 @@
                 <div class="ep-mood-body">
                   <strong>${esc(mood)}${e.pose ? ` <span class="ep-badge">pose</span>` : ""}${e.flag ? ` <span class="ep-mood-flag">⚠ ${esc(e.flag)}</span>` : ""}</strong>
                   ${mood === "neutral" ? `<span class="cast-muted">The base of every mood. Redrawing it redraws the whole look.</span>`
-                    : e.pose ? `<span class="cast-muted">A pose: the arms may move, so Bulba checks it for extra limbs.</span>`
+                    : e.pose ? `<span class="cast-muted">A pose: the arms may move, so Penafora checks it for extra limbs.</span>`
                     : `<textarea class="ep-input" data-note rows="2" placeholder="How this person shows it, e.g. a thin one-sided smile, eyes barely narrowed">${esc(notes[mood] || "")}</textarea>`}
                   <input class="ep-input" data-redo-note placeholder="Note for a redraw (optional): what was wrong, what to change">
                   <div class="ep-note-actions">
@@ -444,7 +444,7 @@
             <button type="button" class="ep-btn ep-btn-primary" data-act="add">Draw the new moods</button>
           </div>
           <div class="ep-add-moods">
-            <label class="ep-dialog-text">Add poses, for a little movement on stage (one picture each, checked by Bulba)
+            <label class="ep-dialog-text">Add poses, for a little movement on stage (one picture each, checked by Penafora)
               <input class="ep-input" data-add-pose placeholder="arms crossed, hand to chin"></label>
             <div class="cast-chips">${(self.poses || []).filter((p) => !(p in look.moods)).map((p) => `<button type="button" class="cast-chip" data-suggest-pose="${esc(p)}">${esc(p)}</button>`).join("")}</div>
             <button type="button" class="ep-btn" data-act="add-pose">Draw the poses</button>

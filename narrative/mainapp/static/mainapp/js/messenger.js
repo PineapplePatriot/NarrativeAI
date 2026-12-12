@@ -469,7 +469,7 @@
         } else {
           inner.push(
             '<div class="tg-sticker-emoji-art">' +
-              '<span class="big">' + esc(st.emoji || "🥔") + "</span>" +
+              '<span class="big">' + esc(st.emoji || "🪶") + "</span>" +
               '<span class="lbl">' + esc(st.label || st.name || "Sticker") + "</span>" +
             "</div>"
           );
@@ -642,11 +642,11 @@
       );
     }
 
-    // 🥔 Bulba Watch: something it noticed in their latest text, with a one-tap fix (Not now hides it)
+    // 🪶 Penafora Watch: something it noticed in their latest text, with a one-tap fix (Not now hides it)
     var wn = t.watch;
     var wnSkipped = function (id) { try { return localStorage.getItem("na-tg-watch-" + id) === "1"; } catch (e) { return false; } };
     if (wn && !wnSkipped(wn.message_id) && !(STATE.failed && STATE.failed.thread === t.id)) {
-      out.push('<div class="tg-watch"><span>🥔 <b>Bulba noticed:</b> ' + esc(wn.text) + "</span>" +
+      out.push('<div class="tg-watch"><span>🪶 <b>Penafora noticed:</b> ' + esc(wn.text) + "</span>" +
         '<button type="button" class="tg-watch-fix" onclick="TG.watchFix()">' + (wn.kind === "continuity" ? "↻ Fix that message" : "↻ Rewrite without it") + "</button>" +
         '<button type="button" class="tg-watch-x" onclick="TG.watchSkip()">Not now</button></div>');
     }
@@ -685,7 +685,7 @@
     }
     tabs.innerHTML = packs.map(function (p) {
       var first = list.find(function (s) { return (s.pack || "Stickers") === p; }) || {};
-      var icon = first.url ? (first.video || /\.webm$/i.test(first.url) ? "🎞️" : '<img src="' + esc(first.url) + '" alt="">') : esc((first.emoji || "🥔").slice(0, 2));
+      var icon = first.url ? (first.video || /\.webm$/i.test(first.url) ? "🎞️" : '<img src="' + esc(first.url) + '" alt="">') : esc((first.emoji || "🪶").slice(0, 2));
       return '<button type="button" class="' + (p === stickerPack ? "on" : "") + '" data-pack="' + esc(p) + '" title="' + esc(p) + '">' + icon + "<span>" + esc(p) + "</span></button>";
     }).join("");
     tabs.onclick = function (e) {
@@ -708,7 +708,7 @@
         }
         return (
           '<div class="tg-tray-item" onclick="TG.sendStickerByIndex(' + idx + ')">' +
-            '<span class="emo">' + esc(s.emoji || "🥔") + "</span>" +
+            '<span class="emo">' + esc(s.emoji || "🪶") + "</span>" +
             '<span class="nm">' + esc(s.label || s.name || "Sticker") + "</span>" +
           "</div>"
         );
@@ -734,7 +734,7 @@
       if (!members.length) {
         body.innerHTML =
           '<p style="color:var(--tg-muted);font-size:13px;">No characters available yet.</p>' +
-          '<button type="button" class="tg-bulba-btn" onclick="TG.openCreateCharModal()">🥔 Create Messenger Character with Bulba</button>';
+          '<button type="button" class="tg-bulba-btn" onclick="TG.openCreateCharModal()">🪶 Create Messenger Character with Penafora</button>';
         return;
       }
       var cur = members.find(function (m) { return m.slug === selectedDrawerCharSlug; }) || members[0];
@@ -808,7 +808,7 @@
         charPicker +
         '<div class="tg-bulba-box">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;">' +
-            '<div style="font-weight:700;font-size:13px;">🥔 Automatic Setup with Bulba</div>' +
+            '<div style="font-weight:700;font-size:13px;">🪶 Automatic Setup with Penafora</div>' +
             '<button type="button" class="tg-fmt-btn" style="font-size:11px;" onclick="TG.openCreateCharModal()">+ New Character</button>' +
           "</div>" +
           '<div style="font-size:12px;color:#cbd5e1;">Modernize ' + esc(cur.name) + " into a Modern AU or draft a texting setup without touching their main roleplay card.</div>" +
@@ -837,14 +837,14 @@
           '<div class="tg-field-group">' +
             "<label>Visual Art Style Lock (kept consistent on selfies, food & scenery photos)</label>" +
             '<input type="text" class="tg-input" id="drwCharArtStyle" value="' + esc(cur.art_style_notes || "") + '" placeholder="Empty = anime realism, matching their pictures. Pick one below or write your own">' +
-            '<div class="tg-style-chips"><button type="button" class="tg-fmt-btn" onclick="TG.styleFromPictures(this)" title="Bulba looks at their picture and writes its style">🥔 Match their pictures</button>' + ART_STYLES.map(function (s) {
+            '<div class="tg-style-chips"><button type="button" class="tg-fmt-btn" onclick="TG.styleFromPictures(this)" title="Penafora looks at their picture and writes its style">🪶 Match their pictures</button>' + ART_STYLES.map(function (s) {
               return '<button type="button" class="tg-fmt-btn" title="' + esc(s[1]) + '" onclick="document.getElementById(\'drwCharArtStyle\').value=this.title">' + esc(s[0]) + "</button>";
             }).join("") + "</div>" +
           "</div>" +
           '<button type="button" class="tg-bulba-btn" onclick="TG.generateCharRefsFromDesc(this)">🍌 Generate Neutral + Reference Pics from Description</button>' +
           '<div class="tg-field-group" style="margin-top:8px;"><label>📚 Worldbook for this setup <small style="font-weight:400;color:var(--tg-muted)">(read when its words come up; the roleplay lorebook stays as it is)</small></label>' +
             ((cur.lore || []).length ? loreList(cur.lore, selectedDrawerCharSlug || cur.slug || "") : '<div style="font-size:12px;color:var(--tg-muted)">None yet.</div>') +
-            '<button type="button" class="tg-fmt-btn" style="align-self:flex-start" onclick="TG.loreFromDrawer(this)">📚 ' + ((cur.lore || []).length ? "Write it again with Bulba" : "Write it with Bulba") + "</button></div>" +
+            '<button type="button" class="tg-fmt-btn" style="align-self:flex-start" onclick="TG.loreFromDrawer(this)">📚 ' + ((cur.lore || []).length ? "Write it again with Penafora" : "Write it with Penafora") + "</button></div>" +
         "</div>" +
         '<div class="tg-bulba-box" style="background:rgba(167,139,250,0.06);border-color:rgba(167,139,250,0.25);">' +
           '<div style="font-weight:700;font-size:13px;">🎤 ElevenLabs Voice (on OpenRouter or Direct Key)</div>' +
@@ -957,7 +957,7 @@
             '<button type="button" class="tg-fmt-btn" onclick="TG.addEvent()">+ Add</button>' +
           "</div>" +
           '<div style="display:flex;flex-direction:column;gap:4px;margin-top:6px;">' +
-            '<button type="button" class="tg-fmt-btn" style="align-self:flex-start" onclick="TG.suggestInto(\'reminders\', this, function (x) { TG.addEvent(x); })">🥔 Find plans in the chat</button>' +
+            '<button type="button" class="tg-fmt-btn" style="align-self:flex-start" onclick="TG.suggestInto(\'reminders\', this, function (x) { TG.addEvent(x); })">🪶 Find plans in the chat</button>' +
             '<div class="tg-suggest" data-suggest-for="reminders"></div>' +
           "</div>" +
         "</div>" +
@@ -1027,7 +1027,7 @@
               return '<label class="tg-place"><b>' + esc(p) + '</b><textarea class="tg-textarea" rows="2" data-place="' + esc(p) + '">' + esc(t.places[p]) + "</textarea></label>";
             }).join("") + "</details>" : "") +
         "</div>" +
-        '<div class="tg-field-group"><label>📸 Tease photos go this far <small style="font-weight:400;color:var(--tg-muted)">(Bulba can set it too)</small></label><select class="tg-select" id="drwThreadPhotoMood">' +
+        '<div class="tg-field-group"><label>📸 Tease photos go this far <small style="font-weight:400;color:var(--tg-muted)">(Penafora can set it too)</small></label><select class="tg-select" id="drwThreadPhotoMood">' +
           (t.photo_moods || []).map(function (o) { return '<option value="' + o[0] + '"' + (t.photo_mood === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") +
         "</select></div>" +
         '<div class="tg-field-group"><label>🎨 Theme</label><select class="tg-select" id="drwThreadTheme">' +
@@ -1086,10 +1086,10 @@
       '<div class="tg-field-group">' +
         "<label>Your Bio / Status (characters see when you change this!)</label>" +
         '<input type="text" class="tg-input" id="drwMeBio" value="' + esc(u.bio || "") + '" placeholder="Coffee first, questions later.">' +
-        (STATE.active_thread ? '<button type="button" class="tg-fmt-btn" style="align-self:flex-start;margin-top:4px" onclick="TG.suggestInto(\'bio\', this, function (x) { document.getElementById(\'drwMeBio\').value = x; })">🥔 Suggest a bio</button><div class="tg-suggest" data-suggest-for="bio"></div>' : "") +
+        (STATE.active_thread ? '<button type="button" class="tg-fmt-btn" style="align-self:flex-start;margin-top:4px" onclick="TG.suggestInto(\'bio\', this, function (x) { document.getElementById(\'drwMeBio\').value = x; })">🪶 Suggest a bio</button><div class="tg-suggest" data-suggest-for="bio"></div>' : "") +
       "</div>" +
       '<div class="tg-field-group">' +
-        "<label>✍️ How you text (Bulba writes your texts like this; a chat's own persona can override it)</label>" +
+        "<label>✍️ How you text (Penafora writes your texts like this; a chat's own persona can override it)</label>" +
         '<textarea class="tg-textarea" id="drwMeStyle" style="min-height:60px;" placeholder="lowercase, no full stops, lots of “lol”, double-texts when nervous…">' + esc(u.texting_style || "") + "</textarea>" +
         TG.habitChips("drwMeStyle") +
       "</div>" +
@@ -1140,7 +1140,7 @@
     ["Faces", "😀 😁 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😜 🤪 🤨 🧐 😎 🥳 😏 😒 🙄 😬 😮‍💨 🤥 😌 😔 😪 😴 😷 🥵 🥶 🥴 😵 🤯 🤠 😕 😟 🙁 😮 😯 😲 😳 🥺 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 💀 🤡 👻 🤖 🫠 🫡 🤫 🤭 🫢 🤔 🫣"],
     ["Hands", "👍 👎 👌 🤌 ✌️ 🤞 🫶 🤟 🤘 👋 🙌 👏 🙏 🤝 💪 🫵 👉 👈 👆 👇 ✋ 🤚 🖐️ 🫰 ✍️ 💅"],
     ["Hearts", "❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❤️‍🔥 💕 💞 💓 💗 💖 💘 💝 💋 ✨ 🔥 💯 💢 💥 💫 💤 💬 👀"],
-    ["Things", "☕ 🍵 🍷 🍺 🍕 🍜 🍣 🍰 🍫 🍓 🌹 🌸 🌙 ☀️ 🌧️ ⛈️ ❄️ 🎉 🎁 🎮 🎧 📚 📝 💻 📱 🔬 🧪 💊 🚗 ✈️ 🏠 🐱 🐶 🦊 🐍 🥔"],
+    ["Things", "☕ 🍵 🍷 🍺 🍕 🍜 🍣 🍰 🍫 🍓 🌹 🌸 🌙 ☀️ 🌧️ ⛈️ ❄️ 🎉 🎁 🎮 🎧 📚 📝 💻 📱 🔬 🧪 💊 🚗 ✈️ 🏠 🐱 🐶 🦊 🐍 🪶"],
   ];
 
   // 🎨 Picture styles to pick from (or write your own); empty = anime realism, matching their pictures
@@ -1298,7 +1298,7 @@
       '<button type="button" class="tg-regen-x" onclick="TG.openRedo(null)" aria-label="Close">✕</button></div></div></div>';
   }
 
-  // --- 🥔 A group chat's shared scenario, once everyone is set up for texting ---
+  // --- 🪶 A group chat's shared scenario, once everyone is set up for texting ---
   var groupState = {};
   function groupScenarioCard(t) {
     if (!t.is_group) return "";
@@ -1310,17 +1310,17 @@
     if (gs.step === "offer") {
       body = "<p>Everyone's set up. Want me to write how you all ended up in one group chat, and what's going on as it starts?</p>" +
         '<textarea rows="2" oninput="TG.groupType(' + t.id + ', this.value)" placeholder="Steer it (optional): how you all know each other, what the group is for… Empty: I\'ll suggest one.">' + esc(gs.hint) + "</textarea>" +
-        '<div class="tg-setup-row"><button type="button" class="tg-setup-go" onclick="TG.groupWrite(' + t.id + ')">🥔 Write it</button>' +
+        '<div class="tg-setup-row"><button type="button" class="tg-setup-go" onclick="TG.groupWrite(' + t.id + ')">🪶 Write it</button>' +
         '<button type="button" class="tg-setup-ghost" onclick="TG.groupSkip(' + t.id + ')">Not now</button></div>';
     } else if (gs.step === "busy") {
-      body = "<p>Working out how you all know each other… 🥔</p>";
+      body = "<p>Working out how you all know each other… 🪶</p>";
     } else {
       body = "<p><b>" + esc(t.title) + "</b>: " + esc(t.scenario_override || "") + "</p>" +
         '<textarea rows="2" oninput="TG.groupFixType(' + t.id + ', this.value)" placeholder="What\'s off? Tell me and I\'ll fix it">' + esc(gs.fix || "") + "</textarea>" +
         '<div class="tg-setup-row"><button type="button" class="tg-setup-go" onclick="TG.groupDone(' + t.id + ')">👍 Keep it</button>' +
         '<button type="button" class="tg-setup-ghost" onclick="TG.groupFix(' + t.id + ')">↻ Fix what I said / another take</button></div>';
     }
-    return '<div class="tg-setup"><div class="tg-setup-head">🥔 <b>Bulba</b> · the group</div>' + body + err + "</div>";
+    return '<div class="tg-setup"><div class="tg-setup-head">🪶 <b>Penafora</b> · the group</div>' + body + err + "</div>";
   }
 
   // 📇 One person's card: the texting profile, every picture they have, their roleplay card (filled in after)
@@ -1341,7 +1341,7 @@
       '<h4>📖 Their roleplay card</h4><div id="' + rpId + '" class="tg-card-rp">Loading…</div>' +
       '<div class="tg-card-actions"><button type="button" class="tg-setup-go" onclick="document.getElementById(\'tgCard\').classList.remove(\'open\'); selectedDrawerCharSlugSet(\'' + esc(m.slug) + '\'); TG.openDrawer(\'char\')">⚙️ Edit texting setup & pictures</button>' +
       '<a class="tg-setup-ghost" href="' + esc(m.edit_url || "#") + '" target="_blank" rel="noopener">✏️ Edit their card ↗</a>' +
-      '<button type="button" class="tg-setup-ghost" onclick="document.getElementById(\'tgCard\').classList.remove(\'open\'); TG.openBulba()">🥔 Ask Bulba</button></div>';
+      '<button type="button" class="tg-setup-ghost" onclick="document.getElementById(\'tgCard\').classList.remove(\'open\'); TG.openBulba()">🪶 Ask Penafora</button></div>';
   }
   function fillRoleplayCard(m, rpId) {
     fetch(window.TG_CFG.quick.replace("__slug__", encodeURIComponent(m.slug)), { credentials: "same-origin" })
@@ -1363,7 +1363,7 @@
   var startSkipped = {}, startState = {};
   var newChatKind = "chat";
   var photoEdit = {};  // ✏️ message id → the photo description being changed before it's drawn
-  // 🥔 a button while Bulba works: the same size, greyed, with three moving dots (never a longer label)
+  // 🪶 a button while Penafora works: the same size, greyed, with three moving dots (never a longer label)
   function thinking(btn, on) {
     if (!btn) return;
     btn.disabled = !!on;
@@ -1389,8 +1389,8 @@
   function personaPicBlock(t) {
     return '<div class="tg-persona-pic">' + ((t.persona || {}).photo ? '<img src="' + esc(t.persona.photo) + '" alt="" onclick="TG.viewImage(this.src)">' : '<span class="tg-persona-nopic">🎭</span>') +
             '<div><b>Your picture in this chat</b><small>Used for photos of you here and in its episodes. Drawn from who you are in this chat (⚙️ Chat settings), or your usual persona.</small>' +
-            '<div class="tg-setup-row"><button type="button" class="tg-setup-ghost" onclick="TG.personaPicture(\'chat\', this)">🥔 Draw it, in this chat\'s art style</button>' +
-            '<button type="button" class="tg-setup-ghost" onclick="TG.personaPicture(\'plain\', this)">🥔 Draw it from the words alone</button>' +
+            '<div class="tg-setup-row"><button type="button" class="tg-setup-ghost" onclick="TG.personaPicture(\'chat\', this)">🪶 Draw it, in this chat\'s art style</button>' +
+            '<button type="button" class="tg-setup-ghost" onclick="TG.personaPicture(\'plain\', this)">🪶 Draw it from the words alone</button>' +
             '<label class="tg-setup-ghost">📤 Upload<input type="file" accept="image/*" hidden onchange="TG.personaUpload(this.files[0])"></label></div></div></div>';
   }
   // ✉️ A copy of the chat from the server, plus what's been sent here that it doesn't have yet (a message still on
@@ -1424,16 +1424,16 @@
         return '<button type="button" onclick="TG.' + pick + '(' + t.id + ', ' + i + ')">' + esc(x) + "</button>";
       }).join("") + "</div>" : "";
     };
-    // 🥔 someone being brought onto the phone here: Bulba's setup above already asks what this is about
+    // 🪶 someone being brought onto the phone here: Penafora's setup above already asks what this is about
     var onboarding = (t.members || []).some(function (m) {
       return (!m.set_up && !setupSkipped(m.slug)) || (setupState[m.slug] && setupState[m.slug].step !== "done");
     });
     return '<div class="tg-setup tg-start" id="tgStart"><div class="tg-setup-head">🧭 <b>Before you start</b></div>' +
-      // 🥔 this chat's own story: what it's about (each chat has its own, even with someone already set up)
+      // 🪶 this chat's own story: what it's about (each chat has its own, even with someone already set up)
       (onboarding ? "" :
       "<p><b>📍 What's this chat about?</b> <small>(optional)</small></p>" +
       '<textarea rows="2" placeholder="How you know each other here, what\'s going on when it starts…" oninput="TG.startSet(' + t.id + ', \'scenario\', this.value, true)">' + esc(st.scenario) + "</textarea>" +
-      '<div class="tg-setup-row"><button type="button" class="tg-setup-ghost" onclick="TG.startIdeas(' + t.id + ', \'scenario\', this)">🥔 Ideas from Bulba</button></div>' +
+      '<div class="tg-setup-row"><button type="button" class="tg-setup-ghost" onclick="TG.startIdeas(' + t.id + ', \'scenario\', this)">🪶 Ideas from Penafora</button></div>' +
       ideas(st.scenarioIdeas, "startUseScenario")) +
       "<p><b>🧠 Memory.</b> Should " + (t.is_group ? "they" : who) + " remember what happened in your roleplay chats?</p>" +
       '<div class="tg-start-row">' + radio("share", "true", st.share, "Yes, share story memory") + radio("share", "false", !st.share, "No, texting stands apart") + "</div>" +
@@ -1454,7 +1454,7 @@
         radio("own", "true", st.own, "Someone else, for this chat only") + "</div>" +
       (st.own ? '<input type="text" class="tg-input" placeholder="Name" value="' + esc(st.name) + '" oninput="TG.startSet(' + t.id + ', \'name\', this.value, true)">' +
         '<textarea rows="3" placeholder="Who you are in this chat: age, job, how you know them, anything they should know" oninput="TG.startSet(' + t.id + ', \'desc\', this.value, true)">' + esc(st.desc) + "</textarea>" +
-        '<div class="tg-setup-row"><button type="button" class="tg-setup-ghost" onclick="TG.startIdeas(' + t.id + ', \'persona\', this)">🥔 Ideas from Bulba</button>' +
+        '<div class="tg-setup-row"><button type="button" class="tg-setup-ghost" onclick="TG.startIdeas(' + t.id + ', \'persona\', this)">🪶 Ideas from Penafora</button>' +
         '<button type="button" class="tg-setup-ghost" onclick="TG.pickKnownPersona(' + t.id + ', this)">🎭 Someone I\'ve played before</button></div>' +
         ideas(st.personaIdeas, "startUsePersona") : "") +
       '<div class="tg-setup-row"><button type="button" class="tg-setup-go" onclick="TG.startSave(' + t.id + ')">Start texting</button>' +
@@ -1462,7 +1462,7 @@
       '<p class="tg-card-small">All of it can be changed later in Time & Look.</p></div>';
   }
 
-  // --- 🥔 Bulba's setup: a character who isn't set up for texting yet gets an offer at the top of the chat ---
+  // --- 🪶 Penafora's setup: a character who isn't set up for texting yet gets an offer at the top of the chat ---
   var setupState = {};  // slug → {step: offer|busy|review|look|drawing|done, mode, hint, outfit, error}
   function setupSkipped(slug) { try { return localStorage.getItem("na-tg-setup-skip-" + slug) === "1"; } catch (e) { return false; } }
   function loreList(lore, slug) {  // 📚 the entries, short; with a slug, each can be removed
@@ -1501,12 +1501,12 @@
         (st.ideas && st.ideas.length ? '<div class="tg-suggest">' + st.ideas.map(function (x, i) {
           return '<button type="button" onclick="TG.setupUseIdea(\'' + slug + '\', ' + i + ')">' + esc(x) + "</button>";
         }).join("") + "</div>" : "") +
-        '<div class="tg-setup-row"><button type="button" class="tg-setup-go" onclick="TG.setupRun(\'' + slug + '\')">🥔 Set them up</button>' +
+        '<div class="tg-setup-row"><button type="button" class="tg-setup-go" onclick="TG.setupRun(\'' + slug + '\')">🪶 Set them up</button>' +
         '<button type="button" class="tg-setup-ghost" onclick="TG.setupSkip(\'' + slug + '\')">Not now</button></div>';
     } else if (st.step === "busy") {
-      body = "<p>Thinking about who " + n + " is on a phone… 🥔</p>";
+      body = "<p>Thinking about who " + n + " is on a phone… 🪶</p>";
     } else if (st.step === "review") {
-      body = "<p>Here's " + n + " for texting" + (st.bulbaUpdated ? ' <span class="tg-setup-fresh">🥔 updated with Bulba</span>' : "") + ":</p><dl class=\"tg-setup-draft\">" +
+      body = "<p>Here's " + n + " for texting" + (st.bulbaUpdated ? ' <span class="tg-setup-fresh">🪶 updated with Penafora</span>' : "") + ":</p><dl class=\"tg-setup-draft\">" +
         "<dt>Handle & bio</dt><dd>" + esc(m.handle || "") + " · " + esc(m.bio || "") + "</dd>" +
         "<dt>Why you text</dt><dd>" + esc(m.scenario || "") + "</dd>" +
         "<dt>Who they are here</dt><dd>" + esc(m.modern_persona || "") + "</dd>" +
@@ -1514,16 +1514,16 @@
         "<dt>How they look</dt><dd>" + esc(m.appearance_notes || "") + "</dd></dl>" +
         (st.notes && st.notes.changes && st.notes.changes.length ? '<p class="tg-setup-sub">Changed from the roleplay card:</p><ul class="tg-setup-list">' +
           st.notes.changes.map(function (c) { return "<li>" + esc(c) + "</li>"; }).join("") + "</ul>" : "") +
-        (st.notes && st.notes.questions && st.notes.questions.length ? '<p class="tg-setup-sub">🥔 Your call (answer below, or keep my choice):</p><ul class="tg-setup-list">' +
+        (st.notes && st.notes.questions && st.notes.questions.length ? '<p class="tg-setup-sub">🪶 Your call (answer below, or keep my choice):</p><ul class="tg-setup-list">' +
           st.notes.questions.map(function (q) { return "<li>" + esc(q) + "</li>"; }).join("") + "</ul>" : "") +
         '<textarea id="tgSetupFix" rows="2" oninput="TG.setupType(\'' + slug + '\', \'fix\', this.value)" placeholder="What\'s off? Tell me and I\'ll fix it, e.g. we met at a night pharmacy, not at work">' + esc(st.fix || "") + "</textarea>" +
         '<div class="tg-setup-row"><button type="button" class="tg-setup-go" onclick="TG.setupKeep(\'' + slug + '\')">👍 Keep it</button>' +
         '<button type="button" class="tg-setup-ghost" onclick="TG.setupFix(\'' + slug + '\')">↻ Fix what I said / another take</button>' +
-        '<button type="button" class="tg-setup-ghost" onclick="TG.talkSetup(\'' + slug + '\')">🥔 Talk it through</button>' +
+        '<button type="button" class="tg-setup-ghost" onclick="TG.talkSetup(\'' + slug + '\')">🪶 Talk it through</button>' +
         '<button type="button" class="tg-setup-ghost" onclick="TG.openDrawer(\'char\')">✏️ Adjust by hand</button></div>';
     } else if (st.step === "lore" || st.step === "loring") {  // 📚 a worldbook for this setup
       var lore = m.lore || [];
-      body = st.step === "loring" ? "<p>Writing the worldbook… 📚🥔</p>"
+      body = st.step === "loring" ? "<p>Writing the worldbook… 📚🪶</p>"
         : lore.length
         ? "<p>📚 " + n + "'s worldbook for this setup (the chat reads an entry when its words come up):</p>" + loreList(lore) +
           '<div class="tg-setup-row"><button type="button" class="tg-setup-go" onclick="TG.setupStep(\'' + slug + '\', \'persona\')">👍 Keep it</button>' +
@@ -1557,7 +1557,7 @@
         "Say hi, or press 🎲 <b>Let them text</b> and " + n + " goes first.</p>" +
         '<div class="tg-setup-row"><button type="button" class="tg-setup-ghost" onclick="TG.setupClose(\'' + slug + '\')">Close</button></div>';
     }
-    return '<div class="tg-setup" id="tgSetup"><div class="tg-setup-head">🥔 <b>Bulba</b></div>' + body + err + "</div>";
+    return '<div class="tg-setup" id="tgSetup"><div class="tg-setup-head">🪶 <b>Penafora</b></div>' + body + err + "</div>";
   }
 
   function syncCharCatalog(charSlug, updatedProf) {
@@ -1785,7 +1785,7 @@
       var h = document.getElementById("tgSetupHint"); if (h) st.hint = h.value;
       st.mode = mode; renderActiveThread();
     },
-    // 🥔 Bulba for this chat, in a side panel (mainapp/bulba/texting.py); what's applied there shows here at once
+    // 🪶 Penafora for this chat, in a side panel (mainapp/bulba/texting.py); what's applied there shows here at once
     openBulba: function () {
       var t = STATE.active_thread;
       if (!t) return;
@@ -2030,7 +2030,7 @@
       if (!quiet) renderActiveThread();
     },
     startLater: function (id) { startSkipped[id] = true; renderActiveThread(); },
-    startIdeas: function (id, what, btn) {  // 🥔 Bulba's ideas for this chat's scenario, or who you are in it
+    startIdeas: function (id, what, btn) {  // 🪶 Penafora's ideas for this chat's scenario, or who you are in it
       var st = startState[id]; if (!st) return;
       thinking(btn, true);
       apiPost({ action: "suggest", thread_id: id, what: what, hint: what === "persona" ? st.scenario || "" : "" }).then(function (res) {
@@ -2239,7 +2239,7 @@
         '<button type="button" class="tg-card-x" data-x aria-label="Close">✕</button>' +
         "<h3>🎨 Make a picture to send</h3>" +
         '<textarea id="tgMakeDesc" rows="3" placeholder="What the photo shows: me at the bus stop in the rain, holding the umbrella you lent me…">' + esc(mk.desc || "") + "</textarea>" +
-        '<div class="tg-make-suggest"><button type="button" class="tg-fmt-btn" data-suggest-btn>🥔 Suggest from the chat</button><div class="tg-suggest" data-suggest-for="my_picture"></div></div>' +
+        '<div class="tg-make-suggest"><button type="button" class="tg-fmt-btn" data-suggest-btn>🪶 Suggest from the chat</button><div class="tg-suggest" data-suggest-for="my_picture"></div></div>' +
         (STATE.persona_photo ? '<label class="tg-start-opt' + (mk.withMe ? " on" : "") + '"><input type="checkbox" data-me ' + (mk.withMe ? "checked" : "") + '> I\'m in it (my persona picture as the reference)</label>'
           : '<p class="tg-card-small">No persona picture yet: add one in your Profile to be in your photos.</p>') +
         '<p class="tg-card-small">References (' + count + " of 5): tap to use. A character's picture puts them in it too.</p>" +
@@ -2465,14 +2465,14 @@
         })
         .catch(function (e) { st.step = "offer"; st.error = e.message; renderActiveThread(); });
     },
-    setupFix: function (slug) {  // what they said is off joins their directions, then Bulba writes it again
+    setupFix: function (slug) {  // what they said is off joins their directions, then Penafora writes it again
       var st = setupState[slug]; if (!st) return;
       var f = document.getElementById("tgSetupFix"), fix = (f ? f.value : st.fix || "").trim();
       if (fix) st.hint = (st.hint ? st.hint + "\n" : "") + "Correction to the last draft: " + fix;
       st.fix = "";
       TG.setupRun(slug);
     },
-    talkSetup: function (slug) {  // 🥔 the panel opens on this draft, with what's still open
+    talkSetup: function (slug) {  // 🪶 the panel opens on this draft, with what's still open
       var st = setupState[slug] || {}, t = STATE.active_thread;
       var m = ((t && t.members) || []).find(function (x) { return x.slug === slug; }) || {};
       TG.openBulba();
@@ -2634,7 +2634,7 @@
           if (STATE.active_thread && STATE.active_thread.id === stid) STATE.active_thread.scene = r.scene;
         }).catch(function () { /* next time */ });
       }
-      if (res.thread && res.thread.continuity_due) {  // 🧩 Bulba checks the story holds together (in the background)
+      if (res.thread && res.thread.continuity_due) {  // 🧩 Penafora checks the story holds together (in the background)
         var ctid = res.thread.id;
         apiPost({ action: "continuity_check", thread_id: ctid }).then(function (r) {
           var t = STATE.active_thread;
@@ -2761,7 +2761,7 @@
       }).catch(function (err) { thinking(btn, false); btn.innerHTML = label; alert(err.message); });
     },
 
-    // 🥔 Stuck? Bulba's ideas, as chips: tap one to use it (it can still be changed before sending)
+    // 🪶 Stuck? Penafora's ideas, as chips: tap one to use it (it can still be changed before sending)
     suggestInto: function (what, btn, use, hint) {
       var t = STATE.active_thread; if (!t) return;
       var box = (btn.parentNode && btn.parentNode.querySelector('.tg-suggest[data-suggest-for="' + what + '"]')) || document.querySelector('.tg-suggest[data-suggest-for="' + what + '"]');
@@ -2788,11 +2788,11 @@
         var comp = document.querySelector(".tg-composer-row"); comp.parentNode.insertBefore(row, comp);
       }
       row.setAttribute("data-suggest-for", "reply");
-      if (row.innerHTML && row.getAttribute("data-was") !== "write") { row.innerHTML = ""; return; }  // tap 🥔 again to hide them
+      if (row.innerHTML && row.getAttribute("data-was") !== "write") { row.innerHTML = ""; return; }  // tap 🪶 again to hide them
       row.setAttribute("data-was", "reply");
       TG.suggestInto("reply", btn, function (x) { var inp = document.getElementById("tgMessageInput"); inp.value = x; inp.focus(); });
     },
-    // ✍️ Write for me: Bulba turns what's typed (a rough draft, or just "say no nicely") into a proper text, or writes one from scratch
+    // ✍️ Write for me: Penafora turns what's typed (a rough draft, or just "say no nicely") into a proper text, or writes one from scratch
     writeForMe: function (btn) {
       var row = document.getElementById("tgSuggestReply");
       if (!row) {
@@ -3188,7 +3188,7 @@
       var orig = btn ? btn.textContent : "";
       if (btn) {
         btn.disabled = true;
-        btn.textContent = "🥔 Bulba is writing…";
+        btn.textContent = "🪶 Penafora is writing…";
       }
       apiPost({
         action: "modernize_bulba",
@@ -3388,13 +3388,13 @@
       var idea = document.getElementById("createCharIdea").value.trim();
       var genPics = document.getElementById("createCharGenPics").checked;
       if (!name && !idea) {
-        alert("Give Bulba at least a character name or concept description.");
+        alert("Give Penafora at least a character name or concept description.");
         return;
       }
       var btn = document.getElementById("createCharSubmitBtn");
       var orig = btn.textContent;
       btn.disabled = true;
-      btn.textContent = genPics ? "🥔 Bulba + 🍌 Nano Banana working…" : "🥔 Bulba is creating character…";
+      btn.textContent = genPics ? "🪶 Penafora + 🍌 Nano Banana working…" : "🪶 Penafora is creating character…";
       apiPost({
         action: "create_char_bulba",
         name: name,
@@ -3762,7 +3762,7 @@
             '<input type="text" class="tg-input" id="storyModalEmoji" style="width:52px;text-align:center;" value="' + esc(target.status_emoji || "✨") + '">' +
             '<input type="text" class="tg-input" id="storyModalText" placeholder="What\'s happening right now?">' +
           "</div>" +
-          (isUser && STATE.active_thread ? '<button type="button" class="tg-fmt-btn" style="align-self:flex-start" onclick="TG.suggestInto(\'status\', this, function (x) { var m = x.match(/^(\\S+)\\s+(.*)$/); var e = document.getElementById(\'storyModalEmoji\'), tx = document.getElementById(\'storyModalText\'); if (m && !/\\w/.test(m[1])) { e.value = m[1]; tx.value = m[2]; } else tx.value = x; })">🥔 Suggest from the chat</button>' +
+          (isUser && STATE.active_thread ? '<button type="button" class="tg-fmt-btn" style="align-self:flex-start" onclick="TG.suggestInto(\'status\', this, function (x) { var m = x.match(/^(\\S+)\\s+(.*)$/); var e = document.getElementById(\'storyModalEmoji\'), tx = document.getElementById(\'storyModalText\'); if (m && !/\\w/.test(m[1])) { e.value = m[1]; tx.value = m[2]; } else tx.value = x; })">🪶 Suggest from the chat</button>' +
             '<div class="tg-suggest" data-suggest-for="status"></div>' : "") +
           '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
             '<span style="display:flex;gap:6px;flex-wrap:wrap;">' +
@@ -3857,7 +3857,7 @@
   if (inpEl && window.matchMedia && matchMedia("(max-width: 860px)").matches) inpEl.placeholder = "Message…";
   if (inpEl) inpEl.addEventListener("input", function () { clearTimeout(TG._reactTimer); TG._lastKey = Date.now(); });
 
-  // Bulba's panel tells us when something changed (a card applied, a reply retried): reload this chat
+  // Penafora's panel tells us when something changed (a card applied, a reply retried): reload this chat
   window.addEventListener("message", function (e) {
     if (e.origin !== window.location.origin || !e.data) return;
     if (e.data.quickBulba === "close") { TG.closeBulba(); return; }

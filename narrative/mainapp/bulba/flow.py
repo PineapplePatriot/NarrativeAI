@@ -1,6 +1,6 @@
 """
-🥔 The order Bulba sets a story up in, and the reminders about proposals still waiting for Apply. One place, used by
-every Bulba (the setup, Bulba in a chat, Bulba on the Screen), so they all agree.
+🪶 The order Penafora sets a story up in, and the reminders about proposals still waiting for Apply. One place, used by
+every Penafora (the setup, Penafora in a chat, Penafora on the Screen), so they all agree.
 """
 
 # 📚 What kind of lorebook: asked before writing one (and the most entries each may have)

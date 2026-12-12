@@ -193,7 +193,7 @@ body.light-style .tls-redacted::before { color: #333; }
     .tlw-orb, .tl-threads li.imminent .tlt-knot, .tls-bar.low i { animation: none; }
 }
 
-/* --- Bulba-designed custom fields: the extra looks (trackers.js designedField) --- */
+/* --- Penafora-designed custom fields: the extra looks (trackers.js designedField) --- */
 .cf-pips { display: flex; flex-wrap: wrap; gap: 3px; margin: 8px 0 4px; font-size: 1.25rem; line-height: 1; }
 .cf-pips span { filter: grayscale(1) brightness(.6); opacity: .3; transition: opacity .3s, filter .3s, transform .3s; }
 .cf-pips span.on { filter: none; opacity: 1; }

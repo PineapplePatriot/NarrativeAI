@@ -50,7 +50,7 @@
         show,
         // After a chat message: the card, once a day at most (the 📝 button is always there)
         // After a chat message: the card, once they've sent AFTER messages, at most once a day, and never on top
-        // of another pop-up (a tour, a Bulba note); the 📝 button is always there
+        // of another pop-up (a tour, a Penafora note); the 📝 button is always there
         afterMessage() {
             if (!window.NA_FEEDBACK) return;
             const sent = Number(store.get('na-feedback-count') || 0) + 1;

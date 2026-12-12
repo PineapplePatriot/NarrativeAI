@@ -226,7 +226,7 @@ PROMPT_HEAD = ("What each person here knows (each acts only on their own lines; 
 
 
 def for_watch(facts):
-    """For Bulba Watch: secrets and false beliefs, so a reply where someone acts on what they can't know is caught."""
+    """For Penafora Watch: secrets and false beliefs, so a reply where someone acts on what they can't know is caught."""
     out = []
     for f in live(facts):
         bits = []

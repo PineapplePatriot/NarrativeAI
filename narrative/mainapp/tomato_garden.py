@@ -3,7 +3,7 @@
 
 - A plot of COLS × ROWS tiles. A tile holds a plant or a decoration.
 - Plants grow over real time (CROPS: hours to ripe), through seed → sprout → leafy → bloom → ripe.
-- Tomatoes thrown at chats and Bulba water the garden: each one adds WATER seconds of growth to every plant
+- Tomatoes thrown at chats and Penafora water the garden: each one adds WATER seconds of growth to every plant
   (mainapp/tomatoes.add_wild calls water()).
 - A ripe plant is harvested for compost (the machine's: 10 compost = a spin). Planting uses up the seed.
 - Decorations are placed from the basket and can go back into it (owned stays owned; placed ones are counted).
@@ -169,7 +169,7 @@ DISHES = (
     {"name": "Ratatouille", "emoji": "🥘", "needs": {"seed_eggplant": 1, "seed_pepper": 1, "seed_tomato": 1}},
     {"name": "Strawberry tart", "emoji": "🍓", "needs": {"seed_strawberry": 3, "seed_sunflower": 1}},
 )
-NEIGHBOURS = ("Signora Rosa", "the bakery", "Old Man Pepper", "the pizzeria", "Bulba (suspicious)", "the soup kitchen",
+NEIGHBOURS = ("Signora Rosa", "the bakery", "Old Man Pepper", "the pizzeria", "Penafora (suspicious)", "the soup kitchen",
               "a very polite crow", "the village fair")
 MUTATION_ODDS = 20
 # crop → its strange variants: (id, emoji, name, rare). A rare one gives a spin; the others triple the compost.
