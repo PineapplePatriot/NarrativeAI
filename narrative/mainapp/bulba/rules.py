@@ -1,5 +1,5 @@
 """
-Penafora and the text rules (find-and-replace rules, mainapp/regex_rules.py) of the active preset and the user's own
+Bulba and the text rules (find-and-replace rules, mainapp/regex_rules.py) of the active preset and the user's own
 list: it reads them all, and proposes changes (switch on/off, add, edit, remove) that they Apply or Undo. The
 card's own rules stay on/off only (tune.propose_card_rules), since they belong to the card's author.
 """

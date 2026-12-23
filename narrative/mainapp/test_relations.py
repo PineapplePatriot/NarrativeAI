@@ -225,3 +225,45 @@ class StartingPointTests(SimpleTestCase):
         R.ensure_pair(s, "Mara", "Ana")
         self.assertEqual(R.missing_pairs(s, ["Mara", "Ilya", "Ana"], "Ana", "mine"), [("Ilya", "Ana"), ("Ana", "Mara"), ("Ana", "Ilya")])
         self.assertEqual(len(R.missing_pairs(s, ["Mara", "Ilya", "Ana"], "Ana", "all")), 5)
+
+
+class FollowUserTests(SimpleTestCase):
+    """A renamed persona keeps its relationships (the friend whose matrix 'moved to another character')."""
+
+    def bonded(self, a, b, events=3):
+        pair = R.new_pair(start_values={"Pr": 15})
+        pair["history"] = [{"turn": i, "events": []} for i in range(events)]
+        return pair
+
+    def test_an_old_chat_moves_the_one_name_left_over(self):
+        s = R.empty()
+        s["pairs"][R.key("Shinso", "Luo")] = self.bonded("Shinso", "Luo")
+        s["pairs"][R.key("Luo", "Shinso")] = self.bonded("Luo", "Shinso")
+        s["pairs"][R.key("Shinso", "Mura")] = R.new_pair()  # seeded as strangers after the rename
+        s["last"] = {"turn": 3, "changes": [{"pair": "Shinso→Luo"}]}
+        self.assertTrue(R.follow_user(s, "Mura", ["Shinso"]))
+        self.assertEqual(sorted(s["pairs"]), ["Mura→Shinso", "Shinso→Mura"])
+        self.assertEqual(R.values(s["pairs"]["Shinso→Mura"])["Pr"], 15)
+        self.assertEqual(s["last"]["changes"][0]["pair"], "Shinso→Mura")
+        self.assertEqual(s["user"], "Mura")
+        self.assertFalse(R.follow_user(s, "Mura", ["Shinso"]))  # nothing left to move
+
+    def test_a_remembered_seat_and_a_new_pair_with_more_story_wins(self):
+        s = R.empty()
+        s["user"] = "Ana"
+        s["pairs"][R.key("Mara", "Ana")] = self.bonded("Mara", "Ana", events=1)
+        s["pairs"][R.key("Mara", "Bea")] = self.bonded("Mara", "Bea", events=5)
+        self.assertTrue(R.follow_user(s, "Bea", ["Mara"]))
+        self.assertEqual(list(s["pairs"]), ["Mara→Bea"])
+        self.assertEqual(len(s["pairs"]["Mara→Bea"]["history"]), 5)
+        self.assertEqual(R.normalize(s)["user"], "Bea")  # remembered when saved
+
+    def test_card_people_never_move(self):
+        s = R.empty()
+        s["pairs"][R.key("Mara", "Ana")] = self.bonded("Mara", "Ana")
+        self.assertFalse(R.follow_user(s, "Bea", ["Mara", "Ana"]))  # Ana is on the card: someone else now
+        self.assertIn("Mara→Ana", s["pairs"])
+        two = R.empty()  # two names left over: can't tell which was the user, so nothing moves
+        two["pairs"][R.key("Mara", "Ana")] = self.bonded("Mara", "Ana")
+        two["pairs"][R.key("Mara", "Cid")] = self.bonded("Mara", "Cid")
+        self.assertFalse(R.follow_user(two, "Bea", ["Mara"]))

@@ -79,7 +79,7 @@
 .profile-logout { float: right; font-size: .85rem; font-weight: 500; color: #fb7185; border: 1px solid rgba(251,113,133,.4);
     border-radius: 999px; padding: 4px 12px; text-decoration: none; margin-top: 6px; }
 .profile-logout:hover { background: rgba(251,113,133,.12); }
-/* The emoji entries (Penafora, Notebook, Pit, Garden) sit together after the plain ones, set apart by a thin line */
+/* The emoji entries (Bulba, Notebook, Pit, Garden) sit together after the plain ones, set apart by a thin line */
 .na-links a.na-emoji-first { margin-left: 6px; position: relative; }
 @media (max-width: 1100px) {
     .na-links a.na-emoji-first { margin: 6px 0 0; border-top: 1px solid rgba(148, 163, 184, 0.14); border-radius: 0 0 8px 8px; padding-top: 14px; }
@@ -106,3 +106,17 @@
     .na-group > summary { display: none; }
     .na-group:not([open]) > .na-group-menu, .na-group-menu { display: flex; position: static; box-shadow: none; border: 0; padding: 0; background: none; min-width: 0; }
 }
+
+/* The open menu on narrow screens: solid, so the page heading doesn't show through it (the bar's blur made the
+   panel look see-through), and the Setup items line up with the others */
+@media (max-width: 1100px) {
+    .na-topbar.open { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgb(15, 17, 28); }
+    .na-links { background: rgb(15, 17, 28); }
+    .na-group-menu a { padding: 12px 14px !important; font-size: 15px; }
+}
+
+/* Every page with the top bar: checkboxes, radios and sliders in the app's purple instead of the browser's blue,
+   and buttons and fields in the page's own font (browsers give them Arial). :where() keeps these weaker than
+   any page's own choice, so the garden, the Pit and custom chat looks keep their colours and fonts. */
+:where(input[type="checkbox"], input[type="radio"], input[type="range"], progress) { accent-color: #7e3af2; }
+:where(button, input, select, textarea, optgroup) { font-family: inherit; }
