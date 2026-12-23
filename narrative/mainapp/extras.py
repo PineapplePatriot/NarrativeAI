@@ -32,7 +32,7 @@ def set_kinds(user, kinds):
 
 
 def ideas_on(user):
-    """Penafora's ideas button next to the message box (Extras page). Off by default."""
+    """Bulba's ideas button next to the message box (Extras page). Off by default."""
     from mainapp.models import ChatSettings
     s = ChatSettings.objects.filter(author=user).first()
     return bool((s.appearance or {}).get("bulba_ideas")) if s else False
