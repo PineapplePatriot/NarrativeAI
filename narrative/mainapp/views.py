@@ -1652,6 +1652,11 @@ def _chat(request, slug):
             state = relations.normalize(chat_state["relations"])
             names = prompt_names(request.user, character, chat_state["persona"])
             user_name = names["user"]
+            if relations.follow_user(state, user_name, relations.cast_of(character)):
+                # the persona's name changed: their relationships came along under the new name
+                chat_state["relations"] = state
+                chat_state["relation_history"] = relations.snapshot(chat_state["relation_history"], state, len(messages))
+                save_messages(messages)
             if action == "relations_hand":
                 try:
                     relations.set_hand(state, str(data.get("pair") or ""), str(data.get("axis") or ""), data.get("value"))
@@ -1669,7 +1674,7 @@ def _chat(request, slug):
             elif action == "relations_reseed" and rel_settings["scope"] != "off":
                 # ↺ start over from where things stand in the card and the story (a chat that began as strangers)
                 cast = relations.cast_of(character)
-                state = {**relations.empty(), "turn": state["turn"]}
+                state = {**relations.empty(), "turn": state["turn"], "user": user_name}
                 try:
                     _seed_relations(request.user, character, chat_state, messages, state, cast, user_name, rel_settings["scope"])
                 except ai_client.AIError as e:

@@ -94,6 +94,26 @@ class MatrixChatTests(TestCase):
         self.assertNotIn("trust", M.story_text(self.user, chat, ""))
         self.assertIn("Talk.", M.story_text(self.user, chat, ""))
 
+    def test_a_renamed_persona_keeps_its_relationships(self):
+        self.post(action="relations_settings", scope="all", view="director")
+        answer = json.dumps({"events": [
+            {"feeler": "Mara", "other": "Ana", "event": "kept_promise", "quote": "I promised I'd bring it back"}]})
+        with mock.patch("mainapp.ai_client.complete", return_value=answer):
+            self.post(action="update_relations")
+        self.user.persona_name = "Bea"  # renamed on the profile
+        self.user.save()
+        from mainapp.utils import build_ai_request
+        text = json.dumps(build_ai_request(self.user, self.c, chat=self.chat), ensure_ascii=False)
+        self.assertIn("Mara → Bea", text)  # the reply already knows, before the matrix is opened
+        with mock.patch("mainapp.ai_client.complete", return_value="{}"):
+            data = self.post(action="relations")
+        pairs = {p["pair"]: p for p in data["pairs"]}
+        self.assertNotIn("Mara→Ana", pairs)
+        self.assertEqual(pairs["Mara→Bea"]["axes"]["Pr"], 6)
+        saved = chats.read(self.chat)["relations"]
+        self.assertEqual(saved["user"], "Bea")
+        self.assertIn("Mara→Bea", saved["pairs"])
+
     def test_regenerate_rewinds_the_matrix(self):
         self.post(action="relations_settings", scope="mine")
         answer = json.dumps({"events": [{"feeler": "Mara", "other": "Ana", "event": "kept_promise",

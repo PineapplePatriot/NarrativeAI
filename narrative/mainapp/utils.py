@@ -105,7 +105,9 @@ def build_ai_request(user, character: Character, chat=None, worldbook_slug=None,
         persona = chat_file_data.get("persona") if isinstance(chat_file_data.get("persona"), dict) else {}
         you = persona.get("name") or getattr(user, "persona_name", None) or user.name or user.username or "Stranger"
         present = [you] + (cast if rel["scope"] == "all" else [])
-        feelings = relations.for_prompt(relations.normalize(chat_file_data["relations"]), cast, present)
+        rel_state = relations.normalize(chat_file_data["relations"])
+        relations.follow_user(rel_state, you, cast)  # a renamed persona keeps its relationships (saved on the next update)
+        feelings = relations.for_prompt(rel_state, cast, present)
         if feelings:
             story_state = (story_state + "\n\n" if story_state else "") + feelings
     # 🧭 Story direction (the chat's own, else the card's): one line that keeps scenes on what the story is about

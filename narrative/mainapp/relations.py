@@ -77,7 +77,7 @@ def axis_meta():
 # --- state ---------------------------------------------------------------------------------------------------------
 
 def empty():
-    return {"pairs": {}, "turn": 0, "last": None}
+    return {"pairs": {}, "turn": 0, "last": None, "user": ""}
 
 
 def key(a, b):
@@ -124,6 +124,7 @@ def normalize(raw):
         return state
     state["turn"] = int(raw.get("turn") or 0)
     state["last"] = raw.get("last") if isinstance(raw.get("last"), dict) else None
+    state["user"] = str(raw.get("user") or "")
     for k, p in (raw.get("pairs") or {}).items():
         if "→" not in str(k) or not isinstance(p, dict):
             continue
@@ -147,6 +148,41 @@ def normalize(raw):
         fresh["start"] = p.get("start") if p.get("start") in STARTS else ""
         state["pairs"][k] = fresh
     return state
+
+
+def follow_user(state, user_name, cast_names):
+    """The user's relationships follow them when the persona's name changes (a new persona in the chat, a rename on
+    the profile): pairs filed under the old name move to the new one instead of staying behind while the new name
+    starts over as strangers. The state remembers whose seat it is ("user"); a chat from before that knew nothing,
+    so there the old name is the one name in the pairs that is neither the card's people nor the user now. A pair
+    the new name already has wins only if it has more of a story than the old one (fresh "strangers" don't).
+    Returns True when something moved."""
+    cast_names = set(cast_names or [])
+    old = state.get("user") or ""
+    if not old:
+        orphans = {n for k in state["pairs"] for n in split_key(k)} - cast_names - {user_name}
+        old = next(iter(orphans)) if len(orphans) == 1 else ""
+    state["user"] = user_name
+    if not old or not user_name or old == user_name or old in cast_names:
+        return False
+    swap = lambda n: user_name if n == old else n
+    moved = False
+    for k in list(state["pairs"]):
+        a, b = split_key(k)
+        if old not in (a, b):
+            continue
+        pair, nk = state["pairs"].pop(k), key(swap(a), swap(b))
+        theirs = state["pairs"].get(nk)
+        if theirs is None or len(theirs["history"]) <= len(pair["history"]):
+            state["pairs"][nk] = pair
+        moved = True
+    last = state.get("last")
+    if moved and last and isinstance(last.get("changes"), list):
+        for c in last["changes"]:
+            if isinstance(c, dict) and "→" in str(c.get("pair")):
+                a, b = split_key(c["pair"])
+                c["pair"] = key(swap(a), swap(b))
+    return moved
 
 
 def ensure_pair(state, a, b, temperament=None):
