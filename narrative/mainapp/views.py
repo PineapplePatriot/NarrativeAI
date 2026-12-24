@@ -1652,7 +1652,9 @@ def _chat(request, slug):
             state = relations.normalize(chat_state["relations"])
             names = prompt_names(request.user, character, chat_state["persona"])
             user_name = names["user"]
-            if relations.follow_user(state, user_name, relations.cast_of(character)):
+            rel_cast = relations.cast_of(character)
+            if (relations.follow_user(state, user_name, rel_cast)
+                    | relations.repair_overwrites(state, chat_state["relation_history"], rel_cast)):
                 # the persona's name changed: their relationships came along under the new name
                 chat_state["relations"] = state
                 chat_state["relation_history"] = relations.snapshot(chat_state["relation_history"], state, len(messages))
