@@ -248,15 +248,27 @@ class FollowUserTests(SimpleTestCase):
         self.assertEqual(s["user"], "Mura")
         self.assertFalse(R.follow_user(s, "Mura", ["Shinso"]))  # nothing left to move
 
-    def test_a_remembered_seat_and_a_new_pair_with_more_story_wins(self):
+    def test_a_bond_the_new_name_has_is_never_overwritten(self):
         s = R.empty()
         s["user"] = "Ana"
-        s["pairs"][R.key("Mara", "Ana")] = self.bonded("Mara", "Ana", events=1)
-        s["pairs"][R.key("Mara", "Bea")] = self.bonded("Mara", "Bea", events=5)
-        self.assertTrue(R.follow_user(s, "Bea", ["Mara"]))
-        self.assertEqual(list(s["pairs"]), ["Mara→Bea"])
-        self.assertEqual(len(s["pairs"]["Mara→Bea"]["history"]), 5)
+        s["pairs"][R.key("Mara", "Ana")] = self.bonded("Mara", "Ana", events=5)
+        s["pairs"][R.key("Mara", "Bea")] = self.bonded("Mara", "Bea", events=1)
+        self.assertFalse(R.follow_user(s, "Bea", ["Mara"]))
+        self.assertEqual(len(s["pairs"]["Mara→Bea"]["history"]), 1)  # Bea's own stays
+        self.assertIn("Mara→Ana", s["pairs"])  # and the old one isn't thrown away
         self.assertEqual(R.normalize(s)["user"], "Bea")  # remembered when saved
+
+    def test_a_seeded_bond_without_history_still_counts(self):
+        # what went wrong on the live site: a pair seeded as "committed" (no history yet) was replaced by a
+        # strangers pair with a wish, moving in from the old name
+        s = R.empty()
+        s["pairs"][R.key("Luo", "Shinso")] = R.seed_pair(s, "Luo", "Shinso", "committed")
+        moving = R.new_pair()
+        moving["dam"]["intent"] = "that he stays away"
+        s["pairs"][R.key("Mura", "Shinso")] = moving
+        R.follow_user(s, "Luo", ["Shinso"])
+        self.assertEqual(s["pairs"]["Luo→Shinso"]["start"], "committed")
+        self.assertIn("Mura→Shinso", s["pairs"])
 
     def test_card_people_never_move(self):
         s = R.empty()
@@ -267,3 +279,34 @@ class FollowUserTests(SimpleTestCase):
         two["pairs"][R.key("Mara", "Ana")] = self.bonded("Mara", "Ana")
         two["pairs"][R.key("Mara", "Cid")] = self.bonded("Mara", "Cid")
         self.assertFalse(R.follow_user(two, "Bea", ["Mara"]))
+
+    def test_the_overwrite_from_the_first_version_is_undone(self):
+        import json as _json
+        before = R.empty()  # a checkpoint from before relationships followed the persona (no "user")
+        R.seed_pair(before, "Luo", "Shinso", "committed")
+        R.seed_pair(before, "Shinso", "Luo", "committed")
+        mura = R.new_pair()
+        mura["dam"]["intent"] = "that he stays away from her fog"
+        before["pairs"][R.key("Mura", "Shinso")] = mura
+        history = [{"at": 10, "state": _json.loads(_json.dumps(before))}]
+        now = R.normalize(_json.loads(_json.dumps(before)))  # what the first version left: Mura's pair on Luo's
+        now["pairs"][R.key("Luo", "Shinso")] = now["pairs"].pop(R.key("Mura", "Shinso"))
+        now["user"] = "Luo"
+        self.assertTrue(R.repair_overwrites(now, history, ["Shinso"]))
+        self.assertEqual(now["pairs"]["Luo→Shinso"]["start"], "committed")
+        self.assertEqual(now["pairs"]["Mura→Shinso"]["dam"]["intent"], "that he stays away from her fog")
+        self.assertFalse(R.repair_overwrites(now, history, ["Shinso"]))  # only once
+
+    def test_the_repair_leaves_a_pair_that_changed_since(self):
+        import json as _json
+        before = R.empty()
+        R.seed_pair(before, "Luo", "Shinso", "committed")
+        before["pairs"][R.key("Mura", "Shinso")] = R.new_pair()
+        before["pairs"][R.key("Mura", "Shinso")]["dam"]["intent"] = "x"
+        history = [{"at": 10, "state": _json.loads(_json.dumps(before))}]
+        now = R.normalize(_json.loads(_json.dumps(before)))
+        now["pairs"][R.key("Luo", "Shinso")] = now["pairs"].pop(R.key("Mura", "Shinso"))
+        now["pairs"]["Luo→Shinso"]["history"].append({"turn": 11, "events": []})  # the story went on
+        now["user"] = "Luo"
+        self.assertFalse(R.repair_overwrites(now, history, ["Shinso"]))
+        self.assertNotIn("Mura→Shinso", now["pairs"])

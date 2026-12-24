@@ -77,7 +77,7 @@ def axis_meta():
 # --- state ---------------------------------------------------------------------------------------------------------
 
 def empty():
-    return {"pairs": {}, "turn": 0, "last": None, "user": ""}
+    return {"pairs": {}, "turn": 0, "last": None, "user": "", "repaired": False}
 
 
 def key(a, b):
@@ -125,6 +125,7 @@ def normalize(raw):
     state["turn"] = int(raw.get("turn") or 0)
     state["last"] = raw.get("last") if isinstance(raw.get("last"), dict) else None
     state["user"] = str(raw.get("user") or "")
+    state["repaired"] = bool(raw.get("repaired"))
     for k, p in (raw.get("pairs") or {}).items():
         if "→" not in str(k) or not isinstance(p, dict):
             continue
@@ -150,6 +151,13 @@ def normalize(raw):
     return state
 
 
+def blank(pair):
+    """A pair with nothing in it yet: no history, started as strangers (or nothing), nothing set by hand, no
+    impression, no wish. Only these give way when relationships move to a new name."""
+    return (not pair.get("history") and (pair.get("start") or "") in ("", "strangers") and not pair.get("hand")
+            and not (pair.get("impression") or {}).get("text") and not (pair.get("dam") or {}).get("intent"))
+
+
 def follow_user(state, user_name, cast_names):
     """The user's relationships follow them when the persona's name changes (a new persona in the chat, a rename on
     the profile): pairs filed under the old name move to the new one instead of staying behind while the new name
@@ -171,10 +179,11 @@ def follow_user(state, user_name, cast_names):
         a, b = split_key(k)
         if old not in (a, b):
             continue
-        pair, nk = state["pairs"].pop(k), key(swap(a), swap(b))
+        nk = key(swap(a), swap(b))
         theirs = state["pairs"].get(nk)
-        if theirs is None or len(theirs["history"]) <= len(pair["history"]):
-            state["pairs"][nk] = pair
+        if theirs is not None and not blank(theirs):
+            continue  # the new name has its own bond here: never overwrite it, the old pair stays where it is
+        state["pairs"][nk] = state["pairs"].pop(k)
         moved = True
     last = state.get("last")
     if moved and last and isinstance(last.get("changes"), list):
@@ -183,6 +192,39 @@ def follow_user(state, user_name, cast_names):
                 a, b = split_key(c["pair"])
                 c["pair"] = key(swap(a), swap(b))
     return moved
+
+
+def _same(p, q):
+    pick = lambda x: json.dumps({k: x.get(k) for k in ("axes", "history", "dam", "impression", "hand")}, sort_keys=True)
+    return pick(p) == pick(q)
+
+
+def repair_overwrites(state, history, cast_names):
+    """Once per chat: undo what the first version of follow_user did when it let a pair moving in from an old name
+    replace a bond the user's name already had (seeded, no history yet). The last checkpoint from before follow_user
+    (no "user" in it) still has that bond; where the pair there now is exactly the one that moved in, the bond goes
+    back and the moved pair returns to its old name. Pairs that changed since are left alone. True when it fixed any."""
+    if state.get("repaired") or not state.get("user"):
+        return False
+    state["repaired"] = True
+    before = next((normalize(h["state"]) for h in reversed(history or []) if isinstance(h, dict)
+                   and isinstance(h.get("state"), dict) and not h["state"].get("user")), None)
+    if not before:
+        return False
+    me, cast_names = state["user"], set(cast_names or [])
+    others = {n for k in before["pairs"] for n in split_key(k)} - cast_names - {me}
+    fixed = False
+    for k in list(state["pairs"]):
+        a, b = split_key(k)
+        if me not in (a, b) or k not in before["pairs"] or blank(before["pairs"][k]):
+            continue
+        for old in others:
+            ok = key(old if a == me else a, old if b == me else b)
+            if ok in before["pairs"] and ok not in state["pairs"] and _same(state["pairs"][k], before["pairs"][ok]):
+                state["pairs"][ok], state["pairs"][k] = state["pairs"][k], before["pairs"][k]
+                fixed = True
+                break
+    return fixed
 
 
 def ensure_pair(state, a, b, temperament=None):
